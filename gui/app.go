@@ -7,7 +7,11 @@
 
 package gui
 
-import "github.com/gosuda/go-pui/internal/macos"
+import (
+	"time"
+
+	"github.com/gosuda/go-pui/internal/macos"
+)
 
 // App is the running application.
 type App struct {
@@ -16,6 +20,11 @@ type App struct {
 	effects []func() // run when the outermost update ends
 	drawing *Window  // the window being rendered
 	stopped bool     // a listener stopped the current event
+
+	keymap  keymap
+	actions []actionListener
+	// after calls fn on the main thread after d, unless cancel is called first.
+	after func(d time.Duration, fn func()) (cancel func())
 }
 
 // Run starts the application, calls start once it has launched, and blocks
@@ -24,6 +33,7 @@ type App struct {
 func Run(start func(cx *App) error) error {
 	return macos.Run(func(native *macos.App) error {
 		cx := &App{native: native}
+		cx.after = cx.startTimer
 		var err error
 		cx.update(func() { err = start(cx) })
 		return err
@@ -39,6 +49,21 @@ func (cx *App) Quit() { cx.native.Quit() }
 // back before touching entities.
 func (cx *App) Dispatch(fn func()) {
 	cx.native.Dispatch(func() { cx.update(fn) })
+}
+
+func (cx *App) startTimer(d time.Duration, fn func()) (cancel func()) {
+	canceled := false // the timer can end just before cancel stops it
+	timer := time.AfterFunc(d, func() {
+		cx.Dispatch(func() {
+			if !canceled {
+				fn()
+			}
+		})
+	})
+	return func() {
+		canceled = true
+		timer.Stop()
+	}
 }
 
 // StopPropagation keeps the current event from the elements behind and around

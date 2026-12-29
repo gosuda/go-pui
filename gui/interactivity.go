@@ -43,6 +43,9 @@ type interactivity struct {
 	keyDown          []func(KeyDownEvent, *Window, *App)
 	keyUp            []func(KeyUpEvent, *Window, *App)
 	modifiersChanged []func(ModifiersChangedEvent, *Window, *App)
+
+	keyContext string
+	action     []actionListener
 }
 
 func (i *interactivity) needsHitbox() bool {

@@ -330,7 +330,7 @@ func (w *Window) inputMethodFirst(e KeyEvent) bool {
 		return true // arrows and escape can control a candidate menu
 	}
 	return !strings.ContainsFunc(e.Char, unicode.IsControl) &&
-		w.input != nil && w.input.AcceptsText() && keyboard.composes()
+		w.input != nil && w.input.AcceptsText(e) && keyboard.composes()
 }
 
 // interpret passes a key to the input method, which calls the methods in

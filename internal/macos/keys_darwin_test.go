@@ -107,7 +107,7 @@ func (f *fakeInput) add(format string, args ...any) {
 	f.log = append(f.log, fmt.Sprintf(format, args...))
 }
 
-func (f *fakeInput) AcceptsText() bool            { return true }
+func (f *fakeInput) AcceptsText(KeyEvent) bool    { return true }
 func (f *fakeInput) SelectedRange() (Range, bool) { return Range{1, 3}, true }
 func (f *fakeInput) MarkedRange() (Range, bool) {
 	if f.marked == nil {

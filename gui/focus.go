@@ -30,6 +30,7 @@ func (w *Window) Focus(h FocusHandle) {
 	}
 	w.keys.focus = h
 	w.keys.generation++
+	w.keys.clearPending()
 	w.native.SetInput(nil) // until the next frame, so that text does not go to the old element
 	w.Refresh()
 }
