@@ -16,7 +16,8 @@ import "github.com/gosuda/go-pui/internal/layout"
 //
 // Changes show in the next frame, so call Context.Notify after making them.
 type ScrollHandle struct {
-	offset, max Point
+	// In float64, because a long list is taller than float32 can count exactly.
+	offset, max layout.Point[float64]
 	item        int // one more than the index of the child to reveal, or 0
 	bottom      bool
 
@@ -26,18 +27,20 @@ type ScrollHandle struct {
 }
 
 // Offset returns how far the content is scrolled to the right and down.
-func (h *ScrollHandle) Offset() Point { return h.offset }
+func (h *ScrollHandle) Offset() Point { return Point{Pixels(h.offset.X), Pixels(h.offset.Y)} }
 
 // MaxOffset returns the largest offset in the last frame.
-func (h *ScrollHandle) MaxOffset() Point { return h.max }
+func (h *ScrollHandle) MaxOffset() Point { return Point{Pixels(h.max.X), Pixels(h.max.Y)} }
 
 // ScrollTo changes the offset. The next frame limits it to the content.
 func (h *ScrollHandle) ScrollTo(offset Point) {
-	h.offset, h.item, h.bottom = offset, 0, false
+	h.offset = layout.Point[float64]{X: float64(offset.X), Y: float64(offset.Y)}
+	h.item, h.bottom = 0, false
 }
 
-// ScrollToItem scrolls as little as needed to show the child with the given
-// index. A child that does not fit is shown from its start.
+// ScrollToItem scrolls as little as needed to show the child, or the row of a
+// UniformList, with the given index. One that does not fit is shown from its
+// start.
 func (h *ScrollHandle) ScrollToItem(index int) { h.item, h.bottom = index+1, false }
 
 // ScrollToBottom scrolls to the end of the content of the next frame.
@@ -119,45 +122,54 @@ func (d *DivElement) scrollHandle(w *Window, key elementKey, style *textStyle) *
 
 // place applies the pending changes, limits the offset to the content of b and
 // returns it in whole device pixels, so that scrolled content stays sharp.
-func (h *ScrollHandle) place(tree *layout.Tree, b box, scale float32) layout.Point[float32] {
+func (h *ScrollHandle) place(tree *layout.Tree, b box, scale float64) layout.Point[float64] {
 	l, content := tree.Layout(b.node), tree.ContentSize(b.node)
-	if i := h.item - 1; i >= 0 && i < len(b.children) {
+	width, height := float64(content.Width), float64(content.Height)
+	left, right := l.Border.Left+l.Padding.Left, l.Border.Right+l.Padding.Right
+	top, bottom := l.Border.Top+l.Padding.Top, l.Border.Bottom+l.Padding.Bottom
+	i := h.item - 1
+	if len(b.children) > 0 && b.children[0].rows != nil {
+		rows := b.children[0].rows
+		row := float64(rows.measure(layout.Definite(tree.Layout(b.children[0].node).Size.Width)).Height)
+		height = float64(top) + float64(rows.count)*row + float64(bottom)
+		if i >= 0 && i < rows.count {
+			h.offset.Y = reveal(h.offset.Y, scale, float64(top)+float64(i)*row, row, top, l.Size.Height-bottom)
+		}
+	} else if i >= 0 && i < len(b.children) {
 		item := tree.Layout(b.children[i].node)
-		h.offset.X = reveal(h.offset.X, scale, item.Location.X, item.Size.Width,
-			l.Border.Left+l.Padding.Left, l.Size.Width-l.Border.Right-l.Padding.Right)
-		h.offset.Y = reveal(h.offset.Y, scale, item.Location.Y, item.Size.Height,
-			l.Border.Top+l.Padding.Top, l.Size.Height-l.Border.Bottom-l.Padding.Bottom)
+		h.offset.X = reveal(h.offset.X, scale, float64(item.Location.X), float64(item.Size.Width), left, l.Size.Width-right)
+		h.offset.Y = reveal(h.offset.Y, scale, float64(item.Location.Y), float64(item.Size.Height), top, l.Size.Height-bottom)
 	}
-	h.max = Point{}
+	h.max = layout.Point[float64]{}
 	if h.x {
-		h.max.X = Pixels(max(0, round(content.Width-l.Size.Width)) / scale)
+		h.max.X = max(0, round(width-float64(l.Size.Width))) / scale
 	}
 	if h.y {
-		h.max.Y = Pixels(max(0, round(content.Height-l.Size.Height)) / scale)
+		h.max.Y = max(0, round(height-float64(l.Size.Height))) / scale
 	}
 	if h.bottom {
 		h.offset.Y = h.max.Y
 	}
 	h.item, h.bottom = 0, false
 	h.offset = h.limit(h.offset)
-	return layout.Point[float32]{X: round(float32(h.offset.X) * scale), Y: round(float32(h.offset.Y) * scale)}
+	return layout.Point[float64]{X: round(h.offset.X * scale), Y: round(h.offset.Y * scale)}
 }
 
 // reveal returns the offset closest to the current one that shows an item
 // between top and bottom. Lengths other than offsets are in device pixels.
-func reveal(offset Pixels, scale, start, length, top, bottom float32) Pixels {
-	current := float32(offset) * scale
+func reveal(offset, scale, start, length float64, top, bottom float32) float64 {
+	current, near, far := offset*scale, float64(top), float64(bottom)
 	switch {
-	case length > bottom-top || start-current < top:
-		return Pixels((start - top) / scale)
-	case start+length-current > bottom:
-		return Pixels((start + length - bottom) / scale)
+	case length > far-near || start-current < near:
+		return (start - near) / scale
+	case start+length-current > far:
+		return (start + length - far) / scale
 	}
 	return offset
 }
 
-func (h *ScrollHandle) limit(p Point) Point {
-	return Point{min(max(0, p.X), h.max.X), min(max(0, p.Y), h.max.Y)}
+func (h *ScrollHandle) limit(p layout.Point[float64]) layout.Point[float64] {
+	return layout.Point[float64]{X: min(max(0, p.X), h.max.X), Y: min(max(0, p.Y), h.max.Y)}
 }
 
 // scrollBy scrolls in response to e and reports whether the offset changed.
@@ -183,7 +195,7 @@ func (h *ScrollHandle) scrollBy(e ScrollWheelEvent) bool {
 			delta.X = 0
 		}
 	}
-	offset := h.limit(Point{h.offset.X + delta.X, h.offset.Y + delta.Y})
+	offset := h.limit(layout.Point[float64]{X: h.offset.X + float64(delta.X), Y: h.offset.Y + float64(delta.Y)})
 	changed := offset != h.offset
 	h.offset = offset
 	return changed
