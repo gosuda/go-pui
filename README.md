@@ -7,7 +7,7 @@
 go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it only opens empty native windows on macOS. Elements, styling and rendering described below are the intended design.
+> go-pui is in early development. Today it opens native windows on macOS and draws rectangles, borders and shadows in them. The elements, layout and text described below are the intended design.
 
 ```go
 func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.Element {
@@ -36,7 +36,7 @@ Each stage must run end to end before the next one starts.
 | Stage | Scope | State |
 |---|---|---|
 | Window | Native window and event loop on macOS | Working |
-| Renderer | Rectangles, borders and shadows with Metal | Not started |
+| Renderer | Rectangles, borders and shadows with Metal | Working |
 | Layout | `Div`, flexbox and styling methods | Not started |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Not started |
 | State | Entities, contexts, notifications and subscriptions | Not started |
@@ -44,10 +44,10 @@ Each stage must run end to end before the next one starts.
 | Elements | Images, SVG, scrolling and virtualized lists | Not started |
 | Platforms | Linux and Windows | Not started |
 
-To try the current stage on macOS, run this from a checkout. It opens an empty window and exits when you close it:
+To try the current stage on macOS, run this from a checkout. It draws a few shapes and exits when you close the window:
 
 ```sh
-go run ./examples/window
+go run ./examples/shapes
 ```
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.

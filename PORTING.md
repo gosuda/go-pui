@@ -39,6 +39,7 @@ Known cases, from a comment search of GPUI at commit [`65540dc`](https://github.
 | Part of GPUI | Origin | License |
 |---|---|---|
 | Coverage estimate in the Metal, D3D11 and wgpu shaders | [Slug](https://github.com/EricLengyel/Slug) | MIT or Apache-2.0 |
+| Blurred rounded rectangle in the shadow shaders | [Raph Levien's blog](https://github.com/raphlinus/raphlinus.github.io) | Apache-2.0 |
 | Text contrast and gamma correction in `gpui`, D3D11 and wgpu | [Microsoft Terminal](https://github.com/microsoft/terminal) | MIT |
 | macOS `display_link.rs` | [display-link](https://github.com/BrainiumLLC/display-link) | MIT |
 | macOS autofill workaround in `platform.rs` | [Ghostty](https://github.com/ghostty-org/ghostty) | MIT |

@@ -1,0 +1,60 @@
+package gpui
+
+import (
+	"testing"
+
+	"github.com/gosuda/go-pui/internal/scene"
+)
+
+func TestPaintQuadAlignsToDevicePixels(t *testing.T) {
+	var s scene.Scene
+	c := Canvas{scene: &s, scale: 2}
+	c.PaintQuad(Quad{
+		Bounds:       Bounds{Point{0.3, 1}, Size{10, 20}},
+		Background:   RGB(0xff0000),
+		CornerRadii:  Corners{TopLeft: 3, TopRight: 100, BottomLeft: -1},
+		BorderWidths: Edges{Top: 0.1, Left: 1.5},
+		BorderColor:  RGB(0),
+	})
+	want := scene.Quad{
+		Bounds:       scene.Rect{X: 1, Y: 2, Width: 20, Height: 40},
+		CornerRadii:  scene.Corners{TopLeft: 6, TopRight: 10},
+		BorderWidths: scene.Edges{Top: 1, Left: 3},
+		Background:   scene.Color{R: 1, A: 1},
+		BorderColor:  scene.Color{A: 1},
+	}
+	if len(s.Quads) != 1 || s.Quads[0] != want {
+		t.Errorf("got %+v, want %+v", s.Quads, want)
+	}
+}
+
+func TestInvisiblePrimitivesAreSkipped(t *testing.T) {
+	var s scene.Scene
+	c := Canvas{scene: &s, scale: 1}
+	bounds := Bounds{Size: Size{10, 10}}
+	c.PaintQuad(Quad{Bounds: bounds})
+	c.PaintQuad(Quad{Bounds: bounds, BorderColor: RGB(0)})
+	c.PaintQuad(Quad{Bounds: Bounds{Size: Size{-5, 10}}, Background: RGB(0)})
+	c.PaintShadow(bounds, Corners{}, BoxShadow{BlurRadius: 5})
+	c.PaintShadow(bounds, Corners{}, BoxShadow{Color: RGB(0), SpreadRadius: -5})
+	if len(s.Batches) != 0 {
+		t.Errorf("got batches %v", s.Batches)
+	}
+}
+
+func TestPaintShadowSpread(t *testing.T) {
+	var s scene.Scene
+	c := Canvas{scene: &s, scale: 2}
+	c.PaintShadow(Bounds{Point{10, 10}, Size{20, 20}}, Corners{TopLeft: 4},
+		BoxShadow{Color: RGBA(0x00000080), Offset: Point{1, 2}, BlurRadius: 3, SpreadRadius: 2})
+	got := s.Shadows[0]
+	if want := (scene.Rect{X: 18, Y: 20, Width: 48, Height: 48}); got.Bounds != want {
+		t.Errorf("bounds = %v, want %v", got.Bounds, want)
+	}
+	if want := (scene.Corners{TopLeft: 12}); got.CornerRadii != want {
+		t.Errorf("radii = %v, want %v", got.CornerRadii, want)
+	}
+	if got.BlurRadius != 6 {
+		t.Errorf("blur = %v, want 6", got.BlurRadius)
+	}
+}

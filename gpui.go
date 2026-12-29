@@ -1,11 +1,14 @@
 // Package gpui is a Go port of GPUI, Zed's GPU-accelerated UI framework.
 //
-// It currently opens native windows on macOS and runs their event loop. All
-// functions and methods must be called on the main thread: Run from the main
-// goroutine, and the rest from callbacks that Run invokes.
+// It currently opens native windows on macOS and draws rectangles, borders and
+// shadows in them. Call Run from the main goroutine, and use App, Window and
+// Canvas only from callbacks that Run invokes.
 package gpui
 
-import "github.com/gosuda/go-pui/internal/macos"
+import (
+	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/scene"
+)
 
 // Pixels is a length in logical pixels, independent of display scale.
 type Pixels float32
@@ -59,3 +62,15 @@ func (w *Window) OnClose(fn func()) { w.native.OnClose(fn) }
 
 // Close closes the window. Closing a closed window does nothing.
 func (w *Window) Close() { w.native.Close() }
+
+// OnDraw sets the function that draws the window's content and requests a
+// frame. It runs again whenever the window needs a new frame, such as after a
+// resize. The window is cleared to black first.
+func (w *Window) OnDraw(fn func(c *Canvas)) {
+	w.native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
+		fn(&Canvas{scene: s, size: Size{Width: Pixels(width), Height: Pixels(height)}, scale: float32(scale)})
+	})
+}
+
+// Refresh requests a new frame. Requests before the next frame are combined.
+func (w *Window) Refresh() { w.native.Refresh() }

@@ -10,8 +10,12 @@ package macos
 import (
 	"errors"
 	"fmt"
+	"log/slog"
+	"math"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/scene"
 )
 
 const (
@@ -21,6 +25,9 @@ const (
 	styleResizable      = 1 << 3
 
 	backingStoreBuffered = 2
+
+	redrawDuringViewResize   = 2
+	contentsPlacementTopLeft = 11
 )
 
 type point struct{ X, Y float64 }
@@ -35,13 +42,27 @@ type rect struct {
 // Window is a native window.
 type Window struct {
 	native  objc.ID // zero once closed
+	view    objc.ID
+	layer   objc.ID
 	onClose func()
+	onDraw  DrawFunc
 }
+
+// DrawFunc adds a frame's primitives to s. The size is in points, and scale is
+// the number of device pixels per point.
+type DrawFunc func(s *scene.Scene, width, height, scale float64)
 
 // OpenWindow shows a centered window whose content area has the given size in points.
 func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
 	if !(width > 0 && height > 0) {
 		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
+	}
+	if a.renderer == nil {
+		r, err := newRenderer()
+		if err != nil {
+			return nil, err
+		}
+		a.renderer = r
 	}
 	native := class("NSWindow").Send(sel("alloc")).Send(
 		sel("initWithContentRect:styleMask:backing:defer:"),
@@ -61,8 +82,78 @@ func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
 
 	w := &Window{native: native}
 	a.windows[native] = w
+	a.addView(w, rect{Size: size{width, height}})
 	native.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
 	return w, nil
+}
+
+// addView fills the window with a view that draws through Metal.
+func (a *App) addView(w *Window, frame rect) {
+	w.layer = class("CAMetalLayer").Send(sel("new"))
+	w.layer.Send(sel("setDevice:"), a.renderer.device)
+	w.layer.Send(sel("setPixelFormat:"), uint(pixelFormatBGRA8Unorm))
+	w.layer.Send(sel("setColorspace:"), class("NSColorSpace").Send(sel("sRGBColorSpace")).Send(sel("CGColorSpace")))
+	w.layer.Send(sel("setOpaque:"), true)
+	w.layer.Send(sel("setPresentsWithTransaction:"), true)
+	w.layer.Send(sel("setNeedsDisplayOnBoundsChange:"), true)
+
+	w.view = a.viewClass.Send(sel("alloc")).Send(sel("initWithFrame:"), frame)
+	a.views[w.view] = w
+	w.view.Send(sel("setWantsLayer:"), true)
+	w.view.Send(sel("setLayerContentsRedrawPolicy:"), redrawDuringViewResize)
+	// Keep an old frame in place, not stretched, until the new size is drawn.
+	w.view.Send(sel("setLayerContentsPlacement:"), contentsPlacementTopLeft)
+	w.native.Send(sel("setContentView:"), w.view)
+	w.view.Send(sel("release")) // the window retains it
+	w.Refresh()
+}
+
+// OnDraw sets the function that draws the window and requests a frame.
+func (w *Window) OnDraw(fn DrawFunc) {
+	w.onDraw = fn
+	w.Refresh()
+}
+
+// Refresh requests a new frame. Requests before the next frame are combined.
+func (w *Window) Refresh() {
+	if w.native != 0 {
+		w.layer.Send(sel("setNeedsDisplay"))
+	}
+}
+
+func makeBackingLayer(view objc.ID, _ objc.SEL) objc.ID {
+	return current.views[view].layer
+}
+
+func viewDidChangeBackingProperties(view objc.ID, _ objc.SEL) {
+	if w := current.views[view]; w != nil {
+		w.Refresh()
+	}
+}
+
+func displayLayer(view objc.ID, _ objc.SEL, _ objc.ID) {
+	w := current.views[view]
+	if w == nil {
+		return
+	}
+	bounds := objc.Send[rect](view, sel("bounds")).Size
+	scale := objc.Send[float64](w.native, sel("backingScaleFactor"))
+	w.layer.Send(sel("setContentsScale:"), scale)
+	w.layer.Send(sel("setDrawableSize:"), size{
+		Width:  max(1, math.Round(bounds.Width*scale)),
+		Height: max(1, math.Round(bounds.Height*scale)),
+	})
+
+	var s scene.Scene
+	if w.onDraw != nil {
+		w.onDraw(&s, bounds.Width, bounds.Height, scale)
+	}
+	if w.native == 0 { // onDraw closed the window
+		return
+	}
+	if err := current.renderer.draw(w.layer, &s); err != nil {
+		slog.Error("go-pui: draw window", "error", err)
+	}
 }
 
 // OnClose sets the function called when the window closes.
@@ -82,7 +173,10 @@ func windowWillClose(_ objc.ID, _ objc.SEL, notification objc.ID) {
 		return
 	}
 	delete(current.windows, native)
+	delete(current.views, w.view)
 	w.native = 0
+	w.layer.Send(sel("release"))
+	w.layer = 0
 	native.Send(sel("setDelegate:"), objc.ID(0))
 	// AppKit still uses the window during this callback.
 	native.Send(sel("autorelease"))

@@ -1,0 +1,153 @@
+package macos
+
+import (
+	"runtime"
+	"testing"
+	"unsafe"
+
+	"github.com/gosuda/go-pui/internal/scene"
+)
+
+const side = 100
+
+type pixel struct{ R, G, B int }
+
+// render draws s offscreen and returns a function that reads its pixels.
+func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
+	t.Helper()
+	runtime.LockOSThread() // autorelease pools belong to a thread
+	defer runtime.UnlockOSThread()
+	if err := loadAppKit(); err != nil {
+		t.Fatal(err)
+	}
+	pool := class("NSAutoreleasePool").Send(sel("new"))
+	defer pool.Send(sel("drain"))
+	r, err := newRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor := class("MTLTextureDescriptor").Send(sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+		uint(pixelFormatBGRA8Unorm), uint(side), uint(side), false)
+	descriptor.Send(sel("setUsage:"), uint(4))       // render target
+	descriptor.Send(sel("setStorageMode:"), uint(0)) // shared with the CPU
+	texture := r.device.Send(sel("newTextureWithDescriptor:"), descriptor)
+	if texture == 0 {
+		t.Fatal("could not create a texture")
+	}
+	defer texture.Send(sel("release"))
+	commands, err := r.encode(texture, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands.Send(sel("commit"))
+	commands.Send(sel("waitUntilCompleted"))
+	if nsErr := commands.Send(sel("error")); nsErr != 0 {
+		t.Fatal(errorText(nsErr))
+	}
+	data := make([]byte, side*side*4)
+	type region struct{ X, Y, Z, Width, Height, Depth uint }
+	texture.Send(sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:"),
+		unsafe.Pointer(&data[0]), uint(side*4), region{Width: side, Height: side, Depth: 1}, uint(0))
+	return func(x, y int) pixel {
+		p := data[(y*side+x)*4:]
+		return pixel{int(p[2]), int(p[1]), int(p[0])}
+	}
+}
+
+func expect(t *testing.T, at func(x, y int) pixel, x, y int, want pixel) {
+	t.Helper()
+	got := at(x, y)
+	for _, d := range []int{got.R - want.R, got.G - want.G, got.B - want.B} {
+		if d < -1 || d > 1 {
+			t.Errorf("pixel (%d,%d) = %v, want %v", x, y, got, want)
+			return
+		}
+	}
+}
+
+var (
+	red   = scene.Color{R: 1, A: 1}
+	green = scene.Color{G: 1, A: 1}
+	white = scene.Color{R: 1, G: 1, B: 1, A: 1}
+	black = pixel{}
+)
+
+func TestQuadEdgesAndBorders(t *testing.T) {
+	var s scene.Scene
+	s.AddQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 10, Y: 20, Width: 60, Height: 40},
+		BorderWidths: scene.Edges{Top: 1, Right: 2, Bottom: 3, Left: 4},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at := render(t, &s)
+	r, g := pixel{R: 255}, pixel{G: 255}
+	for _, c := range []struct {
+		x, y int
+		want pixel
+	}{
+		{9, 40, black}, {10, 40, g}, {13, 40, g}, {14, 40, r}, // left
+		{67, 40, r}, {68, 40, g}, {69, 40, g}, {70, 40, black}, // right
+		{40, 19, black}, {40, 20, g}, {40, 21, r}, // top
+		{40, 56, r}, {40, 57, g}, {40, 59, g}, {40, 60, black}, // bottom
+	} {
+		expect(t, at, c.x, c.y, c.want)
+	}
+}
+
+func TestQuadCornersAreIndependent(t *testing.T) {
+	var s scene.Scene
+	s.AddQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 10, Y: 10, Width: 80, Height: 80},
+		CornerRadii:  scene.Corners{TopLeft: 30, BottomRight: 30},
+		BorderWidths: scene.Edges{Top: 5, Right: 5, Bottom: 5, Left: 5},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at := render(t, &s)
+	expect(t, at, 12, 12, black)
+	expect(t, at, 87, 87, black)
+	expect(t, at, 87, 12, pixel{G: 255})
+	expect(t, at, 12, 87, pixel{G: 255})
+	// On the diagonal, the top left arc spans 18.8 to 22.3 from the origin.
+	expect(t, at, 20, 20, pixel{G: 255})
+	expect(t, at, 25, 25, pixel{R: 255})
+}
+
+func TestPaintOrderAndBlending(t *testing.T) {
+	var s scene.Scene
+	bounds := scene.Rect{Width: side, Height: side}
+	half := scene.Rect{Width: side / 2, Height: side}
+	s.AddQuad(scene.Quad{Bounds: bounds, Background: red})
+	s.AddShadow(scene.Shadow{Bounds: bounds, Color: green})
+	s.AddQuad(scene.Quad{Bounds: half, Background: scene.Color{B: 1, A: 0.5}})
+	at := render(t, &s)
+	expect(t, at, 75, 50, pixel{G: 255})
+	expect(t, at, 25, 50, pixel{G: 128, B: 128})
+}
+
+func TestShadowBlur(t *testing.T) {
+	var s scene.Scene
+	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 5})
+	at := render(t, &s)
+	if c := at(50, 50).R; c < 250 {
+		t.Errorf("center = %d, want nearly opaque", c)
+	}
+	// A Gaussian blur is half strength at a straight edge.
+	if edge := (at(29, 50).R + at(30, 50).R) / 2; edge < 118 || edge > 138 {
+		t.Errorf("edge = %d, want about 128", edge)
+	}
+	for x := 16; x < 50; x++ {
+		if at(x, 50).R < at(x-1, 50).R {
+			t.Errorf("brightness falls towards the center at x=%d", x)
+		}
+		if d := at(x, 50).R - at(side-1-x, 50).R; d < -1 || d > 1 {
+			t.Errorf("shadow is not symmetric at x=%d", x)
+		}
+	}
+	expect(t, at, 14, 50, black)
+}
+
+func TestEmptyScene(t *testing.T) {
+	expect(t, render(t, &scene.Scene{}), 50, 50, black)
+}

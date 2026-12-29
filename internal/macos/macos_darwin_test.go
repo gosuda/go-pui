@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/scene"
 )
 
 const scenarioEnv = "GOPUI_TEST_SCENARIO"
@@ -67,6 +69,37 @@ var scenarios = map[string]func() error{
 			app.Quit()
 			return nil
 		})
+	},
+	"window redraws on resize and refresh": func() error {
+		var widths []float64
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("draw", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnDraw(func(s *scene.Scene, width, height, scale float64) {
+				widths = append(widths, width)
+				s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: 50, Height: 50}, Background: scene.Color{R: 1, A: 1}})
+				got := objc.Send[size](w.layer, sel("drawableSize"))
+				if got != (size{width * scale, height * scale}) {
+					app.startErr = fmt.Errorf("drawable size = %v", got)
+				}
+				switch len(widths) {
+				case 1:
+					w.native.Send(sel("setContentSize:"), size{400, 250})
+				case 2:
+					w.Refresh()
+				case 3:
+					w.Close()
+					app.Quit()
+				}
+			})
+			return nil
+		})
+		if err == nil && fmt.Sprint(widths) != "[300 400 400]" {
+			return fmt.Errorf("drew widths %v", widths)
+		}
+		return err
 	},
 	"start error stops the app": func() error {
 		want := errors.New("start failed")

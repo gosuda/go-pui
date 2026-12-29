@@ -29,11 +29,14 @@ func init() { runtime.LockOSThread() }
 
 // App is the running AppKit application.
 type App struct {
-	native   objc.ID
-	delegate objc.ID
-	start    func(*App) error
-	startErr error
-	windows  map[objc.ID]*Window
+	native    objc.ID
+	delegate  objc.ID
+	viewClass objc.ID
+	renderer  *renderer // created with the first window
+	start     func(*App) error
+	startErr  error
+	windows   map[objc.ID]*Window // by NSWindow
+	views     map[objc.ID]*Window // by content view
 }
 
 // AppKit has one application per process, so its delegate callbacks find it here.
@@ -68,14 +71,25 @@ func Run(start func(*App) error) error {
 		return fmt.Errorf("register delegate: %w", err)
 	}
 
+	viewClass, err := objc.RegisterClass("GoPUIView", objc.GetClass("NSView"), nil, nil, []objc.MethodDef{
+		{Cmd: sel("makeBackingLayer"), Fn: makeBackingLayer},
+		{Cmd: sel("displayLayer:"), Fn: displayLayer},
+		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
+	})
+	if err != nil {
+		return fmt.Errorf("register view: %w", err)
+	}
+
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))
 
 	app := &App{
-		native:   class("NSApplication").Send(sel("sharedApplication")),
-		delegate: objc.ID(delegateClass).Send(sel("new")),
-		start:    start,
-		windows:  make(map[objc.ID]*Window),
+		native:    class("NSApplication").Send(sel("sharedApplication")),
+		delegate:  objc.ID(delegateClass).Send(sel("new")),
+		viewClass: objc.ID(viewClass),
+		start:     start,
+		windows:   make(map[objc.ID]*Window),
+		views:     make(map[objc.ID]*Window),
 	}
 	current = app
 	app.native.Send(sel("setDelegate:"), app.delegate)
