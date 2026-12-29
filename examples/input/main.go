@@ -33,6 +33,7 @@ type (
 	cut         struct{}
 	paste       struct{}
 	nextField   struct{}
+	prevField   struct{}
 )
 
 var bindings = []gui.KeyBinding{
@@ -49,7 +50,7 @@ var bindings = []gui.KeyBinding{
 	{Keys: "cmd-x", Action: cut{}, Context: "TextInput"},
 	{Keys: "cmd-v", Action: paste{}, Context: "TextInput"},
 	{Keys: "tab", Action: nextField{}},
-	{Keys: "shift-tab", Action: nextField{}}, // there are only two
+	{Keys: "shift-tab", Action: prevField{}},
 }
 
 // span is a range of byte offsets.
@@ -378,7 +379,7 @@ func (t *textInput) paint(c *gui.Canvas, bounds gui.Bounds, w *gui.Window) {
 
 func (t *textInput) Render(w *gui.Window, cx *gui.Context[textInput]) gui.Element {
 	entity := cx.Entity()
-	return gui.Div().TrackFocus(t.focus).Cursor(gui.CursorText).
+	return gui.Div().TrackFocus(t.focus).TabIndex(0).Cursor(gui.CursorText).
 		KeyContext("TextInput").
 		OnAction(cx.Listener((*textInput).left)).
 		OnAction(cx.Listener((*textInput).right)).
@@ -408,18 +409,14 @@ func (t *textInput) Render(w *gui.Window, cx *gui.Context[textInput]) gui.Elemen
 
 type form struct{ first, second gui.Entity[textInput] }
 
-func (f *form) nextField(_ nextField, w *gui.Window, cx *gui.Context[form]) {
-	next := f.first.Read(cx).focus
-	if next.IsFocused(w) {
-		next = f.second.Read(cx).focus
-	}
-	w.Focus(next)
-}
+func (f *form) nextField(_ nextField, w *gui.Window, _ *gui.Context[form]) { w.FocusNext() }
+func (f *form) prevField(_ prevField, w *gui.Window, _ *gui.Context[form]) { w.FocusPrev() }
 
 func (f *form) Render(_ *gui.Window, cx *gui.Context[form]) gui.Element {
 	return gui.Div().Flex().FlexCol().Gap(gui.Px(16)).SizeFull().P(gui.Px(24)).
 		Bg(gui.RGB(0xe5e7eb)).
 		OnAction(cx.Listener((*form).nextField)).
+		OnAction(cx.Listener((*form).prevField)).
 		Child(gui.View(f.first)).
 		Child(gui.View(f.second))
 }
