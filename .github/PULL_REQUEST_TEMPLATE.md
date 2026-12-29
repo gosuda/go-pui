@@ -12,7 +12,7 @@ Related issue: <!-- Closes #123, or "none" -->
 
 - [ ] This pull request has one concern, and I have reviewed every change in it.
 - [ ] Tests and documentation are updated, or I explained above why they are not needed.
-- [ ] I followed the [contribution guide](https://github.com/gosuda/go-pui/blob/main/CONTRIBUTING.md).
+- [ ] I followed the [contribution guide](https://github.com/gosuda/go-pui/blob/main/.github/CONTRIBUTING.md).
 
 ## Ported code
 
@@ -20,6 +20,6 @@ Related issue: <!-- Closes #123, or "none" -->
 
 Source files and commits:
 
-- [ ] Every file with code ported from GPUI has the header from the [porting rules](https://github.com/gosuda/go-pui/blob/main/PORTING.md).
+- [ ] Every file with code ported from GPUI has the header from the [porting rules](https://github.com/gosuda/go-pui/blob/main/docs/PORTING.md).
 - [ ] Third-party notices are kept, with license texts and `NOTICE` updated.
 - [ ] Nothing comes from the Zed editor repository or GPUI's assets.

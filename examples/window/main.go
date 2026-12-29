@@ -4,7 +4,7 @@ package main
 import (
 	"log"
 
-	gpui "github.com/gosuda/go-pui"
+	"github.com/gosuda/go-pui/gpui"
 )
 
 type empty struct{}

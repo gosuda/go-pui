@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log"
 
-	gpui "github.com/gosuda/go-pui"
+	"github.com/gosuda/go-pui/gpui"
 )
 
 type stepper struct{ value int }

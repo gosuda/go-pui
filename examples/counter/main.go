@@ -7,7 +7,7 @@ import (
 	"log"
 	"time"
 
-	gpui "github.com/gosuda/go-pui"
+	"github.com/gosuda/go-pui/gpui"
 )
 
 type counter struct{ count int }

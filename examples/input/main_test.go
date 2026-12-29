@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	gpui "github.com/gosuda/go-pui"
+	"github.com/gosuda/go-pui/gpui"
 )
 
 func edit(t *testing.T, content string, fn func(f *textInput, cx *gpui.Context[textInput])) *textInput {

@@ -72,7 +72,7 @@ package main
 import (
 	"log"
 
-	gpui "github.com/gosuda/go-pui"
+	"github.com/gosuda/go-pui/gpui"
 )
 
 type HelloWorld struct {
@@ -127,13 +127,13 @@ func main() {
 
 | Question | Options or constraint |
 |---|---|
-| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times. `go test -run '^$' -bench Frame .` measures a frame without Core Text and the GPU: a list of 100 rows takes about 1.1 ms and 1.9 MB on an Apple Silicon Mac. Most of the memory goes to layout nodes and elements |
+| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times. `go test -run '^$' -bench Frame ./gpui` measures a frame without Core Text and the GPU: a list of 100 rows takes about 1.1 ms and 1.9 MB on an Apple Silicon Mac. Most of the memory goes to layout nodes and elements |
 
 ## Contributing
 
-Feedback on the proposed API and the open questions is the most useful contribution right now. Read the [contribution guide](CONTRIBUTING.md) for the issue and pull request rules. [Open an issue](https://github.com/gosuda/go-pui/issues/new/choose) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
+Feedback on the proposed API and the open questions is the most useful contribution right now. Read the [contribution guide](.github/CONTRIBUTING.md) for the issue and pull request rules. [Open an issue](https://github.com/gosuda/go-pui/issues/new/choose) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
 
-Match GPUI's features, not its code. Before copying or translating any of its code, read the [porting rules](PORTING.md). They cover allowed sources, file headers and third-party notices.
+Match GPUI's features, not its code. Before copying or translating any of its code, read the [porting rules](docs/PORTING.md). They cover allowed sources, file headers and third-party notices.
 
 ## License and attribution
 

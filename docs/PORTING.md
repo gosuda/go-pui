@@ -43,7 +43,7 @@ Some GPUI code comes from other projects. Before porting a file, search it for `
 
 1. Keep the original copyright notice and source link next to the ported code.
 2. Add the full license text as `third_party/licenses/<project>/LICENSE`. Include the project's `NOTICE` file when it has one that applies.
-3. Add the project, its copyright and its license to [NOTICE](NOTICE).
+3. Add the project, its copyright and its license to [NOTICE](../NOTICE).
 
 Known cases, from a comment search of GPUI at commit [`65540dc`](https://github.com/zed-industries/gpui/tree/65540dc32469966a7504550f8c730b05b355ec56). The list may be incomplete. Licenses are those the projects showed on 2026-12-29; confirm the license at the revision you use.
 
@@ -65,4 +65,4 @@ Slug's README says its patent has been dedicated to the public domain and requir
 
 ## Pull requests
 
-Name each source file and commit in the pull request, and complete the "Ported code" section of the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).
+Name each source file and commit in the pull request, and complete the "Ported code" section of the [pull request template](../.github/PULL_REQUEST_TEMPLATE.md).

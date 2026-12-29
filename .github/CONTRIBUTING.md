@@ -1,6 +1,6 @@
 # Contributing to go-pui
 
-go-pui is in early development. Feedback on the [proposed API](README.md#proposed-api) and the [open questions](README.md#open-questions) is as useful as code.
+go-pui is in early development. Feedback on the [proposed API](../README.md#proposed-api) and the [open questions](../README.md#open-questions) is as useful as code.
 
 ## Issues
 
@@ -27,21 +27,17 @@ You may use AI tools, but you are responsible for the result. Review and underst
 
 ## Code layout
 
-The public API is one package in the repository root, as in Ebitengine and Bubble Tea. Everything else is under `internal/`.
-
 | Place | Contents |
 |---|---|
-| `app.go`, `window.go`, `entity.go` | Application, windows and state |
-| `element.go`, `div.go`, `style.go`, `text.go` | Elements and their styles |
-| `interactivity.go`, `mouse.go`, `keyboard.go`, `focus.go`, `input.go` | Events, focus and text input |
-| `canvas.go`, `color.go`, `geometry.go`, `linecache.go` | Painting and basic types |
+| `gpui/` | The public API, as one package |
 | `internal/layout` | Flexbox and block layout |
 | `internal/text` | Shaped text and line wrapping |
 | `internal/scene` | Primitives passed to the renderer |
 | `internal/macos` | AppKit, Core Text and Metal |
 | `examples/` | One runnable program per directory |
+| `docs/` | Rules and design documents |
 
-Name a file after its subject, and put its main type first. Tests go next to the code, in `<subject>_test.go`. Keep platform code out of the root, and add a package under `internal/` only when it can be used without its callers' types.
+Keep Go files out of the repository root. Name a file after its subject, and put its main type first. Tests go next to the code, in `<subject>_test.go`. Keep platform code out of `gpui/`, and add a package under `internal/` only when it can be used without its callers' types.
 
 ## Checks
 
@@ -61,8 +57,8 @@ Start the subject with a type, then a short imperative description: `docs: add p
 
 ## Ported code
 
-Read [PORTING.md](PORTING.md) before copying or translating code from GPUI or any other project. It covers allowed sources, file headers and third-party notices.
+Read [PORTING.md](../docs/PORTING.md) before copying or translating code from GPUI or any other project. It covers allowed sources, file headers and third-party notices.
 
 ## License
 
-Contributions are accepted under [Apache-2.0](LICENSE), as described in section 5 of the license.
+Contributions are accepted under [Apache-2.0](../LICENSE), as described in section 5 of the license.
