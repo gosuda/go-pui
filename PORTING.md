@@ -48,7 +48,7 @@ Known cases, from a comment search of GPUI at commit [`65540dc`](https://github.
 | Windows `destination_list.rs` | [windows-rs](https://github.com/microsoft/windows-rs) | MIT or Apache-2.0 |
 | `http_client` `async_body.rs` | [isahc](https://github.com/sagebind/isahc) | MIT |
 
-[Taffy](https://github.com/DioxusLabs/taffy), GPUI's layout engine, is a separate MIT-licensed dependency. Porting it needs the same three steps.
+[Taffy](https://github.com/DioxusLabs/taffy), GPUI's layout engine, is a separate MIT-licensed project. `internal/layout` is ported from v0.16.1, the version GPUI pins. Start its files with the Taffy header used there, and port from the same commit.
 
 Slug's README says its patent has been dedicated to the public domain and requires credit in distributed software. Check the current README before porting that shader code.
 

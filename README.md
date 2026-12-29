@@ -37,7 +37,7 @@ Each stage must run end to end before the next one starts.
 |---|---|---|
 | Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
-| Layout | `Div`, flexbox and styling methods | Not started |
+| Layout | `Div`, flexbox and styling methods | In progress: the flexbox engine works; `Div` and styling methods are next |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Not started |
 | State | Entities, contexts, notifications and subscriptions | Not started |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | Not started |
@@ -117,7 +117,6 @@ func main() {
 
 | Question | Options or constraint |
 |---|---|
-| Layout engine | Port [Taffy](https://github.com/DioxusLabs/taffy), which GPUI uses, or adopt an existing Go flexbox implementation |
 | Entity lifetime | Rust releases an entity when its last handle drops; Go needs an explicit rule for entities and their subscriptions |
 | Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times |
 
@@ -131,4 +130,4 @@ Before porting code from GPUI, read the [porting rules](PORTING.md). They cover 
 
 go-pui is licensed under [Apache-2.0](LICENSE), the same license as GPUI.
 
-The design, and any code ported from it, comes from [GPUI](https://github.com/zed-industries/gpui) by Zed Industries and its contributors. See [NOTICE](NOTICE). go-pui is an independent [GoSuda](https://github.com/gosuda) project and is not affiliated with or endorsed by Zed Industries.
+The design, and any code ported from it, comes from [GPUI](https://github.com/zed-industries/gpui) by Zed Industries and its contributors. The layout engine is ported from [Taffy](https://github.com/DioxusLabs/taffy), which GPUI uses, under the MIT license. See [NOTICE](NOTICE). go-pui is an independent [GoSuda](https://github.com/gosuda) project and is not affiliated with or endorsed by Zed Industries.

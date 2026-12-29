@@ -13,3 +13,10 @@ rectangle approximation by Raph Levien, obtained through GPUI
 (https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html).
 Licensed under the Apache License, Version 2.0.
 See third_party/licenses/raphlinus.github.io/LICENSE.
+
+The layout engine in internal/layout is ported from Taffy, and its test data
+includes fixtures from Taffy (https://github.com/DioxusLabs/taffy).
+Copyright (c) 2018 Visly Inc.
+Copyright (c) 2026 Taffy Authors
+Licensed under the MIT License.
+See third_party/licenses/taffy/LICENSE.
