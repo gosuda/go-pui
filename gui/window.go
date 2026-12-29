@@ -112,6 +112,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 			break
 		}
 	}
+	w.paintDrag(c)
 	w.native.SetCursor(macos.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range m.hitboxes {
@@ -119,6 +120,9 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	}
 	maps.DeleteFunc(m.active, func(key elementKey, _ bool) bool { return !shown[key] })
 	maps.DeleteFunc(m.pressed, func(key elementKey, _ MouseDownEvent) bool { return !shown[key] })
+	if m.dragPress != nil && !shown[m.dragPress.key] {
+		m.dragPress = nil
+	}
 	maps.DeleteFunc(m.scrolled, func(key elementKey, _ *ScrollHandle) bool { return !shown[key] })
 }
 

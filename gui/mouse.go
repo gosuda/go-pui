@@ -110,6 +110,10 @@ type mouseState struct {
 	active   map[elementKey]bool
 	pressed  map[elementKey]MouseDownEvent
 	scrolled map[elementKey]*ScrollHandle // of elements without TrackScroll
+
+	dragPress  *dragPress  // nil unless a press can become a drag
+	drag       *activeDrag // nil if nothing is dragged
+	dropTarget elementKey  // the element that would get the dragged value, or 0
 }
 
 // hit returns the hitboxes under the pointer, from front to back.
@@ -130,21 +134,30 @@ func (m *mouseState) hit() []hitbox {
 	return hit
 }
 
-// updateHover records the cursor and which elements with a hover style are
-// under the pointer. It reports whether those elements changed.
+// updateHover records the cursor, which elements with a hover style are under
+// the pointer and which one a dragged value would be dropped on. It reports
+// whether those elements changed.
 func (m *mouseState) updateHover() bool {
 	hovered := make(map[elementKey]bool)
 	var cursor *CursorStyle
+	var target elementKey
+	if m.drag != nil {
+		cursor = m.drag.cursor
+	}
 	for _, h := range m.hit() {
 		if cursor == nil {
 			cursor = h.cursor
 		}
-		if len(h.hover) > 0 {
+		if m.drag != nil {
+			if target == 0 && h.acceptsDrop(m.drag.value) {
+				target = h.key
+			}
+		} else if len(h.hover) > 0 {
 			hovered[h.key] = true
 		}
 	}
-	changed := !maps.Equal(hovered, m.hovered)
-	m.hovered = hovered
+	changed := !maps.Equal(hovered, m.hovered) || target != m.dropTarget
+	m.hovered, m.dropTarget = hovered, target
 	m.cursor = CursorArrow
 	if cursor != nil {
 		m.cursor = *cursor
@@ -172,7 +185,14 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	switch e.Kind {
 	case macos.MouseDown:
 		event := MouseDownEvent{Button: button, Position: m.position, Modifiers: modifiers, ClickCount: e.Clicks}
+		if button == LeftButton { // the release of an earlier press can be lost
+			m.dragPress = nil
+			w.StopDrag()
+		}
 		w.bubble(hit, func(h hitbox) {
+			if h.drag != nil && button == LeftButton && m.dragPress == nil {
+				m.dragPress = &dragPress{h.key, m.position}
+			}
 			if len(h.interactivity.active) > 0 {
 				if m.active == nil {
 					m.active = make(map[elementKey]bool)
@@ -201,7 +221,22 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			m.active = nil
 			w.Refresh()
 		}
+		var drag *activeDrag
+		if button == LeftButton {
+			drag = m.drag
+			m.dragPress = nil
+			w.StopDrag()
+		}
 		w.bubble(hit, func(h hitbox) {
+			if drag != nil && h.acceptsDrop(drag.value) {
+				for _, l := range slices.Backward(h.drop) {
+					if !w.app.stopped && !w.closed {
+						l.drop(drag.value, w, w.app)
+					}
+				}
+				w.app.stopped = true
+				return
+			}
 			if down, ok := pressed[h.key]; ok {
 				send(w, h.click, ClickEvent{Down: down, Up: event})
 			}
@@ -209,6 +244,9 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 		})
 	case macos.MouseMove:
 		event := MouseMoveEvent{Pressed: button, Position: m.position, Modifiers: modifiers}
+		if button == LeftButton {
+			w.moveDrag(event)
+		}
 		w.bubble(hit, func(h hitbox) { send(w, h.mouseMove, event) })
 	case macos.MouseScroll:
 		event := ScrollWheelEvent{

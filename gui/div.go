@@ -82,7 +82,7 @@ func (d *DivElement) build(parent builder) box {
 		}
 		if scroll != nil || d.interactivity.needsHitbox() {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
-			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, area, scroll})
+			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, bounds, area, scroll})
 		}
 		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, children) })
 	}}

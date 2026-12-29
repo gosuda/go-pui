@@ -35,6 +35,12 @@ type interactivity struct {
 	occlude   bool
 	cursor    *CursorStyle // nil if not set
 
+	drag     *dragSource // nil if the element cannot be dragged
+	dragMove []func(DragMoveEvent[any], *Window, *App)
+	drop     []dropListener
+	canDrop  []func(value any) bool
+	dragOver []func(d *DivElement, value any)
+
 	scroll      *ScrollHandle // set by TrackScroll
 	scrollWheel []func(ScrollWheelEvent, *Window, *App)
 
@@ -52,7 +58,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.cursor != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel) > 0
+	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.dragMove)+len(i.drop) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
@@ -101,6 +107,7 @@ func (parent elementKey) child(id string, index int) elementKey {
 type hitbox struct {
 	*interactivity
 	key    elementKey
+	bounds Bounds        // of the whole element, in the window
 	area   scene.Rect    // in device pixels
 	scroll *ScrollHandle // nil unless the element scrolls
 }
@@ -118,6 +125,12 @@ func (w *Window) styled(d *DivElement, key elementKey) *DivElement {
 	// Typing hides hover styles until the mouse is used again.
 	if len(d.interactivity.hover) > 0 && m.hovered[key] && !w.keys.last {
 		styles = append(styles, d.interactivity.hover...)
+	}
+	if m.drag != nil && m.dropTarget == key {
+		value := m.drag.value
+		for _, style := range d.interactivity.dragOver {
+			styles = append(styles, func(d *DivElement) { style(d, value) })
+		}
 	}
 	if len(d.interactivity.active) > 0 && m.active[key] {
 		styles = append(styles, d.interactivity.active...)
