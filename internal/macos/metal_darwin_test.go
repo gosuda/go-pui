@@ -53,7 +53,7 @@ func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel 
 	descriptor := class("MTLTextureDescriptor").Send(sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
 		uint(pixelFormatBGRA8Unorm), uint(side), uint(side), false)
 	descriptor.Send(sel("setUsage:"), uint(4))       // render target
-	descriptor.Send(sel("setStorageMode:"), uint(0)) // shared with the CPU
+	descriptor.Send(sel("setStorageMode:"), uint(1)) // managed, as Intel Macs may not share textures
 	texture := r.device.Send(sel("newTextureWithDescriptor:"), descriptor)
 	if texture == 0 {
 		t.Fatal("could not create a texture")
@@ -63,6 +63,9 @@ func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel 
 	if err != nil {
 		t.Fatal(err)
 	}
+	blit := commands.Send(sel("blitCommandEncoder"))
+	blit.Send(sel("synchronizeResource:"), texture) // makes the result readable by the CPU
+	blit.Send(sel("endEncoding"))
 	commands.Send(sel("commit"))
 	commands.Send(sel("waitUntilCompleted"))
 	if nsErr := commands.Send(sel("error")); nsErr != 0 {
