@@ -4,7 +4,8 @@
 //
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/taffy.rs
-// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/geometry.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/view.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
 
 package gpui
 
@@ -69,38 +70,37 @@ func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float32]
 	})
 }
 
-// Length is a size, margin or position: Pixels, Relative or Auto.
-type Length interface {
-	toLayout(scale float32) layout.Length
+// Renderer is a *T that can be shown in a window. Render turns its state into
+// elements, and runs for every frame.
+type Renderer[T any] interface {
+	*T
+	Render(w *Window, cx *Context[T]) Element
 }
 
-// DefiniteLength is a Length other than Auto.
-type DefiniteLength interface {
-	Length
-	// pixels resolves the length against the size that fractions refer to.
-	pixels(whole Pixels) Pixels
+// View returns an element that shows an entity inside another view.
+func View[T any, V Renderer[T]](e Entity[T]) Element {
+	return view(func(w *Window, cx *App) Element {
+		return V(e.Read(cx)).Render(w, e.context(cx))
+	})
 }
 
-// toLayout rounds to device pixels before layout, so that equal lengths stay
-// equal wherever they end up.
-func (p Pixels) toLayout(scale float32) layout.Length {
-	return layout.Px(round(float32(p) * scale))
+type view func(w *Window, cx *App) Element
+
+func (v view) build(b builder) box { return v(b.window, b.window.app).build(b) }
+
+// PaintFunc is an element that fills its parent and draws itself. Bounds is
+// its position on the canvas.
+type PaintFunc func(c *Canvas, bounds Bounds)
+
+func (fn PaintFunc) build(b builder) box {
+	style := layout.DefaultStyle()
+	style.Size = layout.Size[layout.Length]{Width: layout.Percent(1), Height: layout.Percent(1)}
+	return box{
+		node: b.tree.NewLeaf(style, nil),
+		paint: func(c *Canvas, bounds Bounds, _ Pixels, _ func(*Canvas)) {
+			styled := *c
+			styled.style = b.style
+			fn(&styled, bounds)
+		},
+	}
 }
-
-func (p Pixels) pixels(Pixels) Pixels { return p }
-
-type fraction float32
-
-func (f fraction) toLayout(float32) layout.Length { return layout.Percent(float32(f)) }
-
-func (f fraction) pixels(whole Pixels) Pixels { return Pixels(f) * whole }
-
-// Relative returns a fraction of the parent's size: Relative(0.5) is half.
-func Relative(v float32) DefiniteLength { return fraction(v) }
-
-type auto struct{}
-
-func (auto) toLayout(float32) layout.Length { return layout.Auto }
-
-// Auto returns the length that layout chooses.
-func Auto() Length { return auto{} }

@@ -1,58 +1,21 @@
-// Package gpui is a Go port of GPUI, Zed's GPU-accelerated UI framework.
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
 //
-// It currently opens native windows on macOS, lays out Div elements in them with
-// flexbox and block layout, and draws text, rectangles, borders and shadows.
-// Elements respond to the mouse and the keyboard, and text can be edited with
-// input methods. State lives in entities, and views turn it into elements. Call
-// Run from the main goroutine, and use everything else only from callbacks that
-// Run invokes. App.Dispatch is the exception.
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/app.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/app/entity_map.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/platform.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
+
 package gpui
 
 import (
+	"maps"
+
 	"github.com/gosuda/go-pui/internal/macos"
 	"github.com/gosuda/go-pui/internal/scene"
 )
-
-// Pixels is a length in logical pixels, independent of display scale.
-type Pixels float32
-
-// Px returns v as Pixels.
-func Px(v float32) Pixels { return Pixels(v) }
-
-// Size is a width and height.
-type Size struct{ Width, Height Pixels }
-
-// App is the running application.
-type App struct {
-	native  *macos.App
-	updates int      // nested update calls
-	effects []func() // run when the outermost update ends
-	drawing *Window  // the window being rendered
-	stopped bool     // a listener stopped the current event
-}
-
-// Run starts the application, calls start once it has launched, and blocks
-// until App.Quit. If start fails, Run stops and returns its error. Run can be
-// called once per process.
-func Run(start func(cx *App) error) error {
-	return macos.Run(func(native *macos.App) error {
-		cx := &App{native: native}
-		var err error
-		cx.update(func() { err = start(cx) })
-		return err
-	})
-}
-
-// Quit stops the event loop, which makes Run return. Closing the last window
-// does not quit on its own.
-func (cx *App) Quit() { cx.native.Quit() }
-
-// Dispatch queues fn to run on the main thread and returns at once. It is the
-// only method that other goroutines may call: use it to bring their results
-// back before touching entities.
-func (cx *App) Dispatch(fn func()) {
-	cx.native.Dispatch(func() { cx.update(fn) })
-}
 
 // WindowOptions configures a new window.
 type WindowOptions struct {
@@ -124,3 +87,59 @@ func (w *Window) Close() { w.native.Close() }
 
 // Refresh requests a new frame. Requests before the next frame are combined.
 func (w *Window) Refresh() { w.native.Refresh() }
+
+// PreventDefault keeps the current event from having its usual effect: a mouse
+// press does not move the focus, and a key does not click the focused element.
+func (w *Window) PreventDefault() { w.prevented = true }
+
+// drawFrame draws content and collects its hitboxes.
+func (w *Window) drawFrame(c *Canvas, content Element) {
+	m := &w.mouse
+	m.scale = c.scale
+	w.lines.nextFrame(c.text)
+	c.text = &w.lines
+	// Layout can move elements under a still pointer. Draw again with the new
+	// hover styles, but only once, as they can move the elements back.
+	for range 2 {
+		*c.scene = scene.Scene{}
+		m.hitboxes = nil
+		w.keys.reset()
+		w.native.SetInput(nil) // HandleInput sets it again
+		c.paintElement(w, content)
+		if !m.updateHover() {
+			break
+		}
+	}
+	shown := make(map[elementKey]bool, len(m.hitboxes))
+	for _, h := range m.hitboxes {
+		shown[h.key] = true
+	}
+	maps.DeleteFunc(m.active, func(key elementKey, _ bool) bool { return !shown[key] })
+	maps.DeleteFunc(m.pressed, func(key elementKey, _ MouseDownEvent) bool { return !shown[key] })
+}
+
+// track calls draw and records the entities it uses, so that they redraw w
+// when they notify.
+func (w *Window) track(draw func()) {
+	cx := w.app
+	outer, before := cx.drawing, w.accessed
+	cx.drawing, w.accessed = w, make(map[*entityState]struct{}, len(before))
+	draw()
+	cx.drawing = outer
+	w.untrack(before)
+	if w.closed { // draw closed the window
+		return
+	}
+	for e := range w.accessed {
+		if e.windows == nil {
+			e.windows = make(map[*Window]struct{})
+		}
+		e.windows[w] = struct{}{}
+	}
+}
+
+func (w *Window) untrack(entities map[*entityState]struct{}) {
+	for e := range entities {
+		delete(e.windows, w)
+	}
+}

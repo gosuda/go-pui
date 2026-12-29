@@ -3,11 +3,18 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Ported from GPUI and modified for Go:
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/input.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system/line.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/elements/text.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/style.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/styled.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system.rs
-// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system/line.rs
 
 package gpui
 
@@ -109,6 +116,60 @@ func (e textElement) build(b builder) box {
 }
 
 func ceil(v float32) float32 { return float32(math.Ceil(float64(v))) }
+
+// ShapedLine is a line of text that is ready to draw. Indexes are byte offsets.
+type ShapedLine struct {
+	text   string
+	line   *text.Line
+	system textSystem
+	font   text.Font
+	size   float32
+}
+
+// ShapeLine prepares s, which has no line breaks, in the text style of the
+// elements around the canvas.
+func (c *Canvas) ShapeLine(s string) *ShapedLine {
+	return (&ShapedLine{system: c.text, font: c.style.font, size: float32(c.style.size)}).WithText(s)
+}
+
+// WithText returns a line that shows s in the style of l. Unlike ShapeLine, it
+// also works between frames, when an input method asks for BoundsForRange.
+func (l *ShapedLine) WithText(s string) *ShapedLine {
+	changed := *l
+	changed.text, changed.line = s, l.system.Shape(s, l.font, l.size)
+	return &changed
+}
+
+// Text returns the text of the line.
+func (l *ShapedLine) Text() string { return l.text }
+
+// LineHeight returns the height of a row of text in the current style.
+func (c *Canvas) LineHeight() Pixels { return Pixels(c.style.rowHeight()) }
+
+// TextColor returns the color of text in the current style.
+func (c *Canvas) TextColor() Color { return c.style.color }
+
+// PaintLine draws l in a row of LineHeight whose top left corner is origin.
+func (c *Canvas) PaintLine(l *ShapedLine, origin Point, color Color) {
+	origin.Y += Pixels(l.line.Baseline(c.style.rowHeight()))
+	c.paintRow(origin, text.Row{Runs: l.line.Runs, Width: l.line.Width}, color)
+}
+
+// Width returns the width of the line.
+func (l *ShapedLine) Width() Pixels { return Pixels(l.line.Width) }
+
+// XForIndex returns where the character at index starts, or the end of the
+// line if there is none.
+func (l *ShapedLine) XForIndex(index int) Pixels { return Pixels(l.line.XForIndex(index)) }
+
+// IndexForX returns the index of the character at x. There is none past the end
+// of the line.
+func (l *ShapedLine) IndexForX(x Pixels) (int, bool) { return l.line.IndexForX(float32(x)) }
+
+// ClosestIndexForX returns the character boundary closest to x.
+func (l *ShapedLine) ClosestIndexForX(x Pixels) int {
+	return l.line.ClosestIndexForX(l.text, float32(x))
+}
 
 func (d *DivElement) setText(set func(*textStyle)) *DivElement {
 	d.text = append(d.text, set)

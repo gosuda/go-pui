@@ -25,6 +25,24 @@ Open an issue before you start a new public API, a new dependency, a new platfor
 
 You may use AI tools, but you are responsible for the result. Review and understand the change, and check where its code came from.
 
+## Code layout
+
+The public API is one package in the repository root, as in Ebitengine and Bubble Tea. Everything else is under `internal/`.
+
+| Place | Contents |
+|---|---|
+| `app.go`, `window.go`, `entity.go` | Application, windows and state |
+| `element.go`, `div.go`, `style.go`, `text.go` | Elements and their styles |
+| `interactivity.go`, `mouse.go`, `keyboard.go`, `focus.go`, `input.go` | Events, focus and text input |
+| `canvas.go`, `color.go`, `geometry.go`, `linecache.go` | Painting and basic types |
+| `internal/layout` | Flexbox and block layout |
+| `internal/text` | Shaped text and line wrapping |
+| `internal/scene` | Primitives passed to the renderer |
+| `internal/macos` | AppKit, Core Text and Metal |
+| `examples/` | One runnable program per directory |
+
+Name a file after its subject, and put its main type first. Tests go next to the code, in `<subject>_test.go`. Keep platform code out of the root, and add a package under `internal/` only when it can be used without its callers' types.
+
 ## Checks
 
 Run these on macOS before you open a pull request that changes Go code:

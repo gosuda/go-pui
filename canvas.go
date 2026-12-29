@@ -17,40 +17,6 @@ import (
 	"github.com/gosuda/go-pui/internal/text"
 )
 
-// Point is a position. X grows to the right and Y grows down.
-type Point struct{ X, Y Pixels }
-
-// Bounds is a rectangle.
-type Bounds struct {
-	Origin Point
-	Size   Size
-}
-
-// Corners holds a value for each corner of a rectangle.
-type Corners struct{ TopLeft, TopRight, BottomRight, BottomLeft Pixels }
-
-// AllCorners returns Corners with the same radius everywhere.
-func AllCorners(r Pixels) Corners { return Corners{r, r, r, r} }
-
-// Edges holds a value for each side of a rectangle.
-type Edges struct{ Top, Right, Bottom, Left Pixels }
-
-// AllEdges returns Edges with the same width everywhere.
-func AllEdges(w Pixels) Edges { return Edges{w, w, w, w} }
-
-// Color is an sRGB color with straight alpha. Components range from 0 to 1,
-// and the zero value is transparent.
-type Color struct{ R, G, B, A float32 }
-
-// RGB returns the opaque color 0xRRGGBB.
-func RGB(hex uint32) Color { return RGBA(hex<<8 | 0xff) }
-
-// RGBA returns the color 0xRRGGBBAA.
-func RGBA(hex uint32) Color {
-	component := func(shift int) float32 { return float32(hex>>shift&0xff) / 255 }
-	return Color{component(24), component(16), component(8), component(0)}
-}
-
 // Quad is a rectangle with optional rounded corners and borders. Borders are
 // drawn inside Bounds.
 type Quad struct {

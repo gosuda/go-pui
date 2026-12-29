@@ -1,0 +1,126 @@
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/elements/interactivity.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
+
+package gpui
+
+import (
+	"hash/maphash"
+	"slices"
+
+	"github.com/gosuda/go-pui/internal/scene"
+)
+
+// Listener returns a callback for an element that updates the entity of cx.
+func (cx *Context[T]) Listener[E any](fn func(this *T, event E, w *Window, cx *Context[T])) func(E, *Window, *App) {
+	this := cx.entity
+	return func(event E, w *Window, cx *App) {
+		this.Update(cx, func(t *T, cx *Context[T]) { fn(t, event, w, cx) })
+	}
+}
+
+// interactivity is the part of an element that responds to input.
+type interactivity struct {
+	id        string
+	hover     []func(*DivElement)
+	active    []func(*DivElement)
+	mouseDown []func(MouseDownEvent, *Window, *App)
+	mouseUp   []func(MouseUpEvent, *Window, *App)
+	mouseMove []func(MouseMoveEvent, *Window, *App)
+	click     []func(ClickEvent, *Window, *App)
+	occlude   bool
+
+	focus            FocusHandle
+	focusStyle       []func(*DivElement)
+	focusVisible     []func(*DivElement)
+	keyDown          []func(KeyDownEvent, *Window, *App)
+	keyUp            []func(KeyUpEvent, *Window, *App)
+	modifiersChanged []func(ModifiersChangedEvent, *Window, *App)
+}
+
+func (i *interactivity) needsHitbox() bool {
+	return i.occlude || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click) > 0
+}
+
+// ID names the element among its siblings. Its pressed state then stays with it
+// when the number or order of the siblings changes.
+func (d *DivElement) ID(id string) *DivElement {
+	d.interactivity.id = id
+	return d
+}
+
+// Hover changes the element's style while the pointer is over it.
+func (d *DivElement) Hover(style func(d *DivElement)) *DivElement {
+	d.interactivity.hover = append(d.interactivity.hover, style)
+	return d
+}
+
+// Active changes the element's style while a mouse button that was pressed on
+// it is held. It applies after Hover.
+func (d *DivElement) Active(style func(d *DivElement)) *DivElement {
+	d.interactivity.active = append(d.interactivity.active, style)
+	return d
+}
+
+// Occlude hides the elements behind this one from the mouse.
+func (d *DivElement) Occlude() *DivElement {
+	d.interactivity.occlude = true
+	return d
+}
+
+// elementKey identifies an element across frames by its path from the root.
+type elementKey uint64
+
+var keySeed = maphash.MakeSeed()
+
+func (parent elementKey) child(id string, index int) elementKey {
+	if id != "" {
+		index = -1
+	}
+	return elementKey(maphash.Comparable(keySeed, struct {
+		parent elementKey
+		id     string
+		index  int
+	}{parent, id, index}))
+}
+
+// hitbox is the visible area of an element that responds to the mouse.
+type hitbox struct {
+	*interactivity
+	key  elementKey
+	area scene.Rect // in device pixels
+}
+
+// styled returns d with the styles for its focus, hover and active state.
+func (w *Window) styled(d *DivElement, key elementKey) *DivElement {
+	m := &w.mouse
+	var styles []func(*DivElement)
+	if d.interactivity.focus.IsFocused(w) {
+		styles = append(styles, d.interactivity.focusStyle...)
+		if w.keys.last {
+			styles = append(styles, d.interactivity.focusVisible...)
+		}
+	}
+	// Typing hides hover styles until the mouse is used again.
+	if len(d.interactivity.hover) > 0 && m.hovered[key] && !w.keys.last {
+		styles = append(styles, d.interactivity.hover...)
+	}
+	if len(d.interactivity.active) > 0 && m.active[key] {
+		styles = append(styles, d.interactivity.active...)
+	}
+	if styles == nil {
+		return d
+	}
+	changed := *d
+	changed.shadows = slices.Clip(d.shadows)
+	changed.text = slices.Clip(d.text)
+	changed.children = slices.Clip(d.children)
+	for _, style := range styles {
+		style(&changed)
+	}
+	return &changed
+}

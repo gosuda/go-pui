@@ -1,0 +1,69 @@
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/app.rs
+
+package gpui
+
+import "github.com/gosuda/go-pui/internal/macos"
+
+// App is the running application.
+type App struct {
+	native  *macos.App
+	updates int      // nested update calls
+	effects []func() // run when the outermost update ends
+	drawing *Window  // the window being rendered
+	stopped bool     // a listener stopped the current event
+}
+
+// Run starts the application, calls start once it has launched, and blocks
+// until App.Quit. If start fails, Run stops and returns its error. Run can be
+// called once per process.
+func Run(start func(cx *App) error) error {
+	return macos.Run(func(native *macos.App) error {
+		cx := &App{native: native}
+		var err error
+		cx.update(func() { err = start(cx) })
+		return err
+	})
+}
+
+// Quit stops the event loop, which makes Run return. Closing the last window
+// does not quit on its own.
+func (cx *App) Quit() { cx.native.Quit() }
+
+// Dispatch queues fn to run on the main thread and returns at once. It is the
+// only method that other goroutines may call: use it to bring their results
+// back before touching entities.
+func (cx *App) Dispatch(fn func()) {
+	cx.native.Dispatch(func() { cx.update(fn) })
+}
+
+// StopPropagation keeps the current event from the elements behind and around
+// the one that handles it.
+func (cx *App) StopPropagation() { cx.stopped = true }
+
+// AppContext is an *App or a *Context.
+type AppContext interface{ app() *App }
+
+func (cx *App) app() *App { return cx }
+
+// update runs fn, and then its effects once the outermost update ends. Every
+// callback from the platform goes through it.
+func (cx *App) update(fn func()) {
+	cx.updates++
+	fn()
+	if cx.updates == 1 {
+		for len(cx.effects) > 0 {
+			effect := cx.effects[0]
+			cx.effects[0] = nil
+			cx.effects = cx.effects[1:]
+			effect()
+		}
+	}
+	cx.updates--
+}
+
+func (cx *App) push(effect func()) { cx.effects = append(cx.effects, effect) }

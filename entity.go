@@ -12,11 +12,6 @@ package gpui
 
 import "slices"
 
-// AppContext is an *App or a *Context.
-type AppContext interface{ app() *App }
-
-func (cx *App) app() *App { return cx }
-
 // Entity is a handle to state of type T. Copies refer to the same state, and
 // two handles are equal if they do.
 //
@@ -215,24 +210,6 @@ func call(list []*Subscription, event any) {
 	}
 }
 
-// update runs fn, and then its effects once the outermost update ends. Every
-// callback from the platform goes through it.
-func (cx *App) update(fn func()) {
-	cx.updates++
-	fn()
-	if cx.updates == 1 {
-		for len(cx.effects) > 0 {
-			effect := cx.effects[0]
-			cx.effects[0] = nil
-			cx.effects = cx.effects[1:]
-			effect()
-		}
-	}
-	cx.updates--
-}
-
-func (cx *App) push(effect func()) { cx.effects = append(cx.effects, effect) }
-
 func (cx *App) notify(e *entityState) {
 	if e.released {
 		return
@@ -263,31 +240,5 @@ func (cx *App) notify(e *entityState) {
 func (cx *App) access(e *entityState) {
 	if cx.drawing != nil {
 		cx.drawing.accessed[e] = struct{}{}
-	}
-}
-
-// track calls draw and records the entities it uses, so that they redraw w
-// when they notify.
-func (w *Window) track(draw func()) {
-	cx := w.app
-	outer, before := cx.drawing, w.accessed
-	cx.drawing, w.accessed = w, make(map[*entityState]struct{}, len(before))
-	draw()
-	cx.drawing = outer
-	w.untrack(before)
-	if w.closed { // draw closed the window
-		return
-	}
-	for e := range w.accessed {
-		if e.windows == nil {
-			e.windows = make(map[*Window]struct{})
-		}
-		e.windows[w] = struct{}{}
-	}
-}
-
-func (w *Window) untrack(entities map[*entityState]struct{}) {
-	for e := range entities {
-		delete(e.windows, w)
 	}
 }
