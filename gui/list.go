@@ -37,12 +37,16 @@ func (u uniformRows) build(b builder) box {
 	return box{node: b.tree.NewLeaf(style, measure), rows: r}
 }
 
-// rows are the rows of a UniformList in one frame. Each is laid out on its own,
-// because the visible ones are not known before the list has its size.
+// rows are the rows of a UniformList or List in one frame. Each is laid out on
+// its own, because the visible ones are not known before the list has its size.
 type rows struct {
 	uniformRows
 	builder builder
 	first   listRow
+
+	// Only for a List.
+	state *ListState
+	items map[int]listRow // the rows measured in this frame
 }
 
 type listRow struct {
@@ -79,6 +83,10 @@ func (r *rows) measure(width layout.AvailableSpace) layout.Size[float32] {
 // paint draws the rows that are inside the mask of c. Origin is the unrounded
 // position of the first row.
 func (r *rows) paint(c *Canvas, origin layout.Point[float64], width float32) {
+	if r.state != nil {
+		r.paintItems(c, origin)
+		return
+	}
 	space := layout.Definite(width)
 	height := r.measure(space).Height
 	if height <= 0 || empty(c.mask) {
