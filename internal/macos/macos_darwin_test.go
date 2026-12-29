@@ -133,9 +133,9 @@ var scenarios = map[string]func() error{
 		})
 		want := []MouseEvent{
 			{Kind: MouseMove, X: 30, Y: 50, Button: -1},
-			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Shift: true, Command: true},
-			{Kind: MouseMove, X: 30, Y: 50, Alt: true},
-			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Function: true},
+			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Shift: true, Platform: true}},
+			{Kind: MouseMove, X: 30, Y: 50, Modifiers: Modifiers{Alt: true}},
+			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Function: true}},
 			{Kind: MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
 		}
 		if err == nil && !slices.Equal(got, want) {

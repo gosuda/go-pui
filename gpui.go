@@ -2,9 +2,10 @@
 //
 // It currently opens native windows on macOS, lays out Div elements in them with
 // flexbox and block layout, and draws text, rectangles, borders and shadows.
-// State lives in entities, and views turn it into elements. Call Run from the
-// main goroutine, and use everything else only from callbacks that Run invokes.
-// App.Dispatch is the exception.
+// Elements respond to the mouse and the keyboard, and text can be edited with
+// input methods. State lives in entities, and views turn it into elements. Call
+// Run from the main goroutine, and use everything else only from callbacks that
+// Run invokes. App.Dispatch is the exception.
 package gpui
 
 import (
@@ -68,6 +69,9 @@ type Window struct {
 	accessed map[*entityState]struct{} // used by the last frame
 	closed   bool
 	mouse    mouseState
+	keys     keyState
+
+	prevented bool // a listener prevented the default of the current event
 }
 
 // OpenWindow opens a centered window, brings it to the front and shows the view
@@ -103,6 +107,10 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	})
 	native.OnMouse(func(e macos.MouseEvent) {
 		app.update(func() { w.handleMouse(e) })
+	})
+	native.OnKey(func(e macos.KeyEvent) (handled bool) {
+		app.update(func() { handled = w.handleKey(e) })
+		return handled
 	})
 	return w, nil
 }

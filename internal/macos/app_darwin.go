@@ -78,15 +78,25 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("displayLayer:"), Fn: displayLayer},
 		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: acceptsFirstMouse},
+		{Cmd: sel("acceptsFirstResponder"), Fn: acceptsFirstResponder},
+		{Cmd: sel("keyDown:"), Fn: keyDown},
+		{Cmd: sel("keyUp:"), Fn: keyChanged},
+		{Cmd: sel("flagsChanged:"), Fn: keyChanged},
+		{Cmd: sel("performKeyEquivalent:"), Fn: performKeyEquivalent},
 	}
+	viewMethods = append(viewMethods, textInputMethods()...)
 	for _, name := range mouseSelectors {
 		viewMethods = append(viewMethods, objc.MethodDef{Cmd: sel(name), Fn: mouseEvent})
 	}
-	viewClass, err := objc.RegisterClass("GoPUIView", objc.GetClass("NSView"), nil, nil, viewMethods)
+	viewClass, err := objc.RegisterClass("GoPUIView", objc.GetClass("NSView"),
+		[]*objc.Protocol{objc.GetProtocol("NSTextInputClient")}, nil, viewMethods)
 	if err != nil {
 		return fmt.Errorf("register view: %w", err)
 	}
 
+	if err := keyboard.load(); err != nil {
+		return err
+	}
 	dispatcher, err := newDispatcher()
 	if err != nil {
 		return err

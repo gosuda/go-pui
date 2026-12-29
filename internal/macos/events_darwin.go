@@ -27,7 +27,20 @@ type MouseEvent struct {
 	Button int     // AppKit's number, or -1 if a move has no button pressed
 	Clicks int     // 2 for a double click; only set for MouseDown and MouseUp
 
-	Control, Alt, Shift, Command, Function bool
+	Modifiers
+}
+
+// Modifiers are the modifier keys that are held down. Platform is Command.
+type Modifiers struct{ Control, Alt, Shift, Platform, Function bool }
+
+func newModifiers(flags uint) Modifiers {
+	return Modifiers{
+		Control:  flags&modifierControl != 0,
+		Alt:      flags&modifierOption != 0,
+		Shift:    flags&modifierShift != 0,
+		Platform: flags&modifierCommand != 0,
+		Function: flags&modifierFunction != 0,
+	}
 }
 
 const (
@@ -83,12 +96,35 @@ func acceptsFirstMouse(_ objc.ID, _ objc.SEL, _ objc.ID) bool { return true }
 
 func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	w := current.views[view]
-	if w == nil || w.onMouse == nil {
+	if w == nil {
 		return
 	}
 	height := objc.Send[rect](view, sel("bounds")).Size.Height
-	if e, ok := newMouseEvent(native, height); ok {
+	e, ok := newMouseEvent(native, height)
+	if !ok {
+		return
+	}
+	if e.Kind == MouseDown {
+		w.endComposition(native)
+	}
+	if w.onMouse != nil {
 		w.onMouse(e)
+	}
+}
+
+// endComposition ends a composition when a click is not meant for the input
+// method. Otherwise the next key would insert its text again somewhere else.
+func (w *Window) endComposition(click objc.ID) {
+	if w.interpret(click) || w.input == nil {
+		return
+	}
+	if _, composing := w.input.MarkedRange(); !composing {
+		return
+	}
+	// The input method can still commit text, which replaces the marked text.
+	w.view.Send(sel("inputContext")).Send(sel("discardMarkedText"))
+	if w.input != nil {
+		w.input.Unmark()
 	}
 }
 
@@ -96,14 +132,10 @@ func newMouseEvent(native objc.ID, height float64) (MouseEvent, bool) {
 	position := objc.Send[point](native, sel("locationInWindow"))
 	flags := objc.Send[uint](native, sel("modifierFlags"))
 	e := MouseEvent{
-		X:        position.X,
-		Y:        height - position.Y, // AppKit measures from the bottom
-		Button:   -1,
-		Control:  flags&modifierControl != 0,
-		Alt:      flags&modifierOption != 0,
-		Shift:    flags&modifierShift != 0,
-		Command:  flags&modifierCommand != 0,
-		Function: flags&modifierFunction != 0,
+		X:         position.X,
+		Y:         height - position.Y, // AppKit measures from the bottom
+		Button:    -1,
+		Modifiers: newModifiers(flags),
 	}
 	switch objc.Send[uint](native, sel("type")) {
 	case eventLeftMouseDown, eventRightMouseDown, eventOtherMouseDown:

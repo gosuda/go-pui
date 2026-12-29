@@ -58,6 +58,36 @@ func TestWrap(t *testing.T) {
 	}
 }
 
+func TestCharacterPositions(t *testing.T) {
+	s := "a한b" // starts at bytes 0, 1 and 4
+	l := shape(s)
+	for index, want := range []float32{0, 10, 20, 20, 20, 30} {
+		if got := l.XForIndex(index); got != want {
+			t.Errorf("x for index %v = %v, want %v", index, got, want)
+		}
+	}
+	for _, tt := range []struct {
+		x           float32
+		at, closest int // at is -1 past the end
+	}{
+		{-5, 0, 0}, {0, 0, 0}, {5, 0, 0}, {6, 0, 1}, {10, 1, 1}, {16, 1, 4}, {25, 4, 4}, {26, 4, 5}, {30, -1, 5}, {99, -1, 5},
+	} {
+		at, ok := l.IndexForX(tt.x)
+		if !ok {
+			at = -1
+		}
+		if at != tt.at {
+			t.Errorf("index for x %v = %v, want %v", tt.x, at, tt.at)
+		}
+		if got := l.ClosestIndexForX(s, tt.x); got != tt.closest {
+			t.Errorf("closest index for x %v = %v, want %v", tt.x, got, tt.closest)
+		}
+	}
+	if got := shape("").ClosestIndexForX("", 5); got != 0 {
+		t.Errorf("closest index in an empty line = %v", got)
+	}
+}
+
 func TestWrapAcrossRuns(t *testing.T) {
 	l := shape("one two")
 	glyphs := l.Runs[0].Glyphs

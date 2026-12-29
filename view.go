@@ -35,7 +35,11 @@ func (fn PaintFunc) build(b builder) box {
 	style := layout.DefaultStyle()
 	style.Size = layout.Size[layout.Length]{Width: layout.Percent(1), Height: layout.Percent(1)}
 	return box{
-		node:  b.tree.NewLeaf(style, nil),
-		paint: func(c *Canvas, bounds Bounds, _ Pixels, _ func(*Canvas)) { fn(c, bounds) },
+		node: b.tree.NewLeaf(style, nil),
+		paint: func(c *Canvas, bounds Bounds, _ Pixels, _ func(*Canvas)) {
+			styled := *c
+			styled.style = b.style
+			fn(&styled, bounds)
+		},
 	}
 }

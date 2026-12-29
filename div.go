@@ -62,7 +62,7 @@ func (d *DivElement) build(parent builder) box {
 	key := parent.key.child(d.interactivity.id, parent.index)
 	w := parent.window
 	if w != nil {
-		d = w.mouse.styled(d, key)
+		d = w.styled(d, key)
 	}
 	parent.key = key
 	for _, set := range d.text {
@@ -72,11 +72,15 @@ func (d *DivElement) build(parent builder) box {
 		if d.invisible || d.layout.Display == layout.DisplayNone {
 			return
 		}
-		if w != nil && d.interactivity.needsHitbox() {
+		if w == nil {
+			d.paint(c, bounds, children)
+			return
+		}
+		if d.interactivity.needsHitbox() {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
 			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, area})
 		}
-		d.paint(c, bounds, children)
+		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, children) })
 	}}
 	nodes := make([]layout.NodeID, len(d.children))
 	for i, child := range d.children {

@@ -7,7 +7,7 @@
 go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, draws text, rectangles, borders and shadows, redraws views when their state changes, and handles mouse clicks and hover. There is no keyboard input yet, and the API may change.
+> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, draws text, rectangles, borders and shadows, redraws views when their state changes, and handles the mouse, the keyboard and text input. The API may change.
 
 ```go
 func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.Element {
@@ -40,7 +40,7 @@ Each stage must run end to end before the next one starts.
 | Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
-| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse buttons, movement, clicks, and hover and active styles. Scrolling, dragging and the keyboard are not supported yet |
+| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, key events, focus and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Scrolling, drag and drop, actions and key bindings are not supported yet |
 | Elements | Images, SVG, scrolling and virtualized lists | Not started |
 | Platforms | Linux and Windows | Not started |
 
@@ -50,7 +50,7 @@ To try the current stage on macOS, run this from a checkout. It shows text and a
 go run ./examples/hello_world
 ```
 
-`./examples/buttons` reacts to the mouse, `./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
+`./examples/input` has two text fields, `./examples/buttons` reacts to the mouse, `./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 
@@ -116,6 +116,8 @@ func main() {
 | `Subscription` | `*Subscription` | Lasts until `Cancel` or the release of either entity, not until the handle drops |
 | `Context<T>` | `*Context[T]` | Access to the app while working with one entity |
 | `Render` trait | `Render` method | Turns state into an element tree |
+| `FocusHandle` | `FocusHandle` | Identifies an element that can have the keyboard focus |
+| `EntityInputHandler` | `InputHandler[T]` | Text that input methods can edit; pass it to `HandleInput` while painting |
 | `IntoElement` | `Element` interface | Strings are wrapped with `Text` |
 | `div().flex()` | `Div().Flex()` | Chained styling methods |
 | `Task<T>` and async | Goroutines and `context.Context` | `App.Dispatch` brings results back to the main thread before they touch state |

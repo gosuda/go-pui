@@ -11,6 +11,7 @@
 package text
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/rivo/uniseg"
@@ -47,6 +48,62 @@ type Line struct {
 // Baseline returns the distance from the top of a row to its baseline.
 func (l *Line) Baseline(rowHeight float32) float32 {
 	return (rowHeight-l.Ascent-l.Descent)/2 + l.Ascent
+}
+
+// XForIndex returns where the character at a byte offset starts, or the end of
+// the line if there is none.
+func (l *Line) XForIndex(index int) float32 {
+	best, x := -1, l.Width
+	for _, run := range l.Runs {
+		for _, g := range run.Glyphs {
+			if g.Index >= index && (best < 0 || g.Index < best) {
+				best, x = g.Index, g.X
+			}
+		}
+	}
+	return x
+}
+
+// IndexForX returns the byte offset of the character at x. There is none past
+// the end of the line.
+func (l *Line) IndexForX(x float32) (int, bool) {
+	if x >= l.Width {
+		return 0, false
+	}
+	first := 0
+	for _, run := range slices.Backward(l.Runs) {
+		for _, g := range slices.Backward(run.Glyphs) {
+			if g.X <= x {
+				return g.Index, true
+			}
+			first = g.Index
+		}
+	}
+	return first, true
+}
+
+// ClosestIndexForX returns the character boundary of s, the text of l, that is
+// closest to x.
+func (l *Line) ClosestIndexForX(s string, x float32) int {
+	index, start := -1, float32(0)
+	for _, run := range l.Runs {
+		for _, g := range run.Glyphs {
+			if g.Index == index {
+				continue
+			}
+			if index >= 0 && g.X >= x {
+				if g.X-x < x-start {
+					return g.Index
+				}
+				return index
+			}
+			index, start = g.Index, g.X
+		}
+	}
+	if index >= 0 && l.Width-x >= x-start {
+		return index
+	}
+	return len(s)
 }
 
 // Raster describes one image of a glyph.

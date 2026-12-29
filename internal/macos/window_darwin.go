@@ -47,6 +47,12 @@ type Window struct {
 	onClose func()
 	onDraw  DrawFunc
 	onMouse func(MouseEvent)
+	onKey   func(KeyEvent) bool
+	input   InputHandler // nil if no text field has the focus
+
+	lastEquivalent *KeyEvent // the last key performKeyEquivalent: got
+	command        *KeyEvent // the key the input method is handling
+	commandHandled *bool     // set once the input method returned that key
 }
 
 // DrawFunc adds a frame's primitives to s. The size is in points, and scale is
@@ -110,6 +116,7 @@ func (a *App) addView(w *Window, frame rect) {
 	// Keep an old frame in place, not stretched, until the new size is drawn.
 	w.view.Send(sel("setLayerContentsPlacement:"), contentsPlacementTopLeft)
 	w.native.Send(sel("setContentView:"), w.view)
+	w.native.Send(sel("makeFirstResponder:"), w.view)
 	w.view.Send(sel("release")) // the window retains it
 	w.Refresh()
 }

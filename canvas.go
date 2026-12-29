@@ -78,6 +78,7 @@ type Canvas struct {
 	mask    scene.Rect // clips everything painted
 	opacity float32    // multiplies the alpha of everything painted
 	text    textSystem
+	style   textStyle // of the elements around a PaintFunc
 }
 
 type textSystem interface {
@@ -87,7 +88,7 @@ type textSystem interface {
 }
 
 func newCanvas(s *scene.Scene, size Size, scale float32, text textSystem) *Canvas {
-	c := &Canvas{scene: s, size: size, scale: scale, opacity: 1, text: text}
+	c := &Canvas{scene: s, size: size, scale: scale, opacity: 1, text: text, style: defaultTextStyle}
 	c.mask = c.scaleBounds(Bounds{Size: size}, floor)
 	return c
 }

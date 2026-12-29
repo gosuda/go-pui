@@ -60,10 +60,12 @@ type MouseMoveEvent struct {
 	Modifiers Modifiers
 }
 
-// ClickEvent is a press and release of the left button on the same element.
+// ClickEvent is a press and release of the left button on the same element, or
+// of Enter or Space while it has the focus.
 type ClickEvent struct {
-	Down MouseDownEvent
-	Up   MouseUpEvent
+	Keyboard bool // Down and Up are not set
+	Down     MouseDownEvent
+	Up       MouseUpEvent
 }
 
 // Listener returns a callback for an element that updates the entity of cx.
@@ -78,7 +80,7 @@ func (cx *Context[T]) Listener[E any](fn func(this *T, event E, w *Window, cx *C
 // the one that handles it.
 func (cx *App) StopPropagation() { cx.stopped = true }
 
-// interactivity is the part of an element that responds to the mouse.
+// interactivity is the part of an element that responds to input.
 type interactivity struct {
 	id        string
 	hover     []func(*DivElement)
@@ -88,10 +90,17 @@ type interactivity struct {
 	mouseMove []func(MouseMoveEvent, *Window, *App)
 	click     []func(ClickEvent, *Window, *App)
 	occlude   bool
+
+	focus            FocusHandle
+	focusStyle       []func(*DivElement)
+	focusVisible     []func(*DivElement)
+	keyDown          []func(KeyDownEvent, *Window, *App)
+	keyUp            []func(KeyUpEvent, *Window, *App)
+	modifiersChanged []func(ModifiersChangedEvent, *Window, *App)
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click) > 0
+	return i.occlude || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
@@ -187,10 +196,18 @@ type mouseState struct {
 	pressed  map[elementKey]MouseDownEvent
 }
 
-// styled returns d with its hover and active styles applied.
-func (m *mouseState) styled(d *DivElement, key elementKey) *DivElement {
+// styled returns d with the styles for its focus, hover and active state.
+func (w *Window) styled(d *DivElement, key elementKey) *DivElement {
+	m := &w.mouse
 	var styles []func(*DivElement)
-	if len(d.interactivity.hover) > 0 && m.hovered[key] {
+	if d.interactivity.focus.IsFocused(w) {
+		styles = append(styles, d.interactivity.focusStyle...)
+		if w.keys.last {
+			styles = append(styles, d.interactivity.focusVisible...)
+		}
+	}
+	// Typing hides hover styles until the mouse is used again.
+	if len(d.interactivity.hover) > 0 && m.hovered[key] && !w.keys.last {
 		styles = append(styles, d.interactivity.hover...)
 	}
 	if len(d.interactivity.active) > 0 && m.active[key] {
@@ -250,6 +267,8 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	for range 2 {
 		*c.scene = scene.Scene{}
 		m.hitboxes = nil
+		w.keys.reset()
+		w.native.SetInput(nil) // HandleInput sets it again
 		c.paintElement(w, content)
 		if !m.updateHover() {
 			break
@@ -268,13 +287,17 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	m := &w.mouse
 	m.inside = e.Kind != macos.MouseExit
 	m.position = Point{Pixels(e.X), Pixels(e.Y)}
-	modifiers := Modifiers{Control: e.Control, Alt: e.Alt, Shift: e.Shift, Platform: e.Command, Function: e.Function}
+	modifiers := Modifiers(e.Modifiers)
 	button := MouseButton(e.Button + 1)
 	if button > ForwardButton {
 		return
 	}
+	if w.keys.last && e.Kind != macos.MouseExit {
+		w.keys.last = false
+		w.Refresh()
+	}
 	hit := m.hit()
-	w.app.stopped = false
+	w.app.stopped, w.prevented = false, false
 
 	switch e.Kind {
 	case macos.MouseDown:
@@ -294,6 +317,10 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 				m.pressed[h.key] = event
 			}
 			send(w, h.mouseDown, event)
+			if h.focus.id != nil && !w.app.stopped && !w.prevented && !w.closed {
+				w.Focus(h.focus)
+				w.prevented = true // for the elements around this one
+			}
 		})
 	case macos.MouseUp:
 		event := MouseUpEvent{Button: button, Position: m.position, Modifiers: modifiers, ClickCount: e.Clicks}
