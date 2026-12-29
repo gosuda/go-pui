@@ -143,3 +143,41 @@ func TestContainingBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestContentSize(t *testing.T) {
+	box := func(width, height float32, change func(*Style)) Style {
+		s := DefaultStyle()
+		s.Display = DisplayBlock
+		s.Position = Relative
+		s.Size = Size[Length]{Px(width), Px(height)}
+		if change != nil {
+			change(&s)
+		}
+		return s
+	}
+	all := func(v float32) Rect[Length] { return Rect[Length]{Px(v), Px(v), Px(v), Px(v)} }
+	at := func(position Position, x, y float32) func(*Style) {
+		return func(s *Style) {
+			s.Position = position
+			s.Inset.Left, s.Inset.Top = Px(x), Px(y)
+		}
+	}
+	for _, tt := range []struct {
+		name  string
+		child Style
+		want  Size[float32]
+	}{
+		{"in flow", box(200, 300, nil), Size[float32]{224, 324}},
+		{"margin", box(200, 300, func(s *Style) { s.Margin = all(5) }), Size[float32]{234, 334}},
+		{"absolute", box(200, 300, at(Absolute, 0, 0)), Size[float32]{204, 304}},
+		{"fixed", box(200, 300, at(Fixed, 0, 0)), Size[float32]{}},
+		{"not displayed", box(200, 300, func(s *Style) { s.Display = DisplayNone }), Size[float32]{}},
+	} {
+		tree := NewTree()
+		root := tree.NewNode(box(100, 100, func(s *Style) { s.Padding, s.Border = all(10), all(2) }), tree.NewLeaf(tt.child, nil))
+		tree.Compute(root, Size[AvailableSpace]{Definite(100), Definite(100)})
+		if got := tree.ContentSize(root); got != tt.want {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

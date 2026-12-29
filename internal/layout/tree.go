@@ -121,6 +121,31 @@ func (t *Tree) Dirty(node NodeID) bool { return t.nodes[node].cache.empty }
 // Layout returns the result of the last Compute. Lengths are not rounded.
 func (t *Tree) Layout(node NodeID) Layout { return t.nodes[node].layout }
 
+// ContentSize returns the size that the border box of node needs to hold all of
+// its children, with its padding and border after them. Fixed children do not
+// count.
+func (t *Tree) ContentSize(node NodeID) Size[float32] {
+	n := t.nodes[node]
+	l := &n.layout
+	var size Size[float32]
+	for _, id := range n.children {
+		child := t.nodes[id]
+		if child.style.Display == DisplayNone || child.style.Position == Fixed {
+			continue
+		}
+		c := &child.layout
+		right := c.Location.X + c.Size.Width + c.Margin.Right + l.Border.Right
+		bottom := c.Location.Y + c.Size.Height + c.Margin.Bottom + l.Border.Bottom
+		if !child.style.Position.outOfFlow() {
+			right += l.Padding.Right
+			bottom += l.Padding.Bottom
+		}
+		size.Width = max(size.Width, right)
+		size.Height = max(size.Height, bottom)
+	}
+	return size
+}
+
 // Parent returns 0 for a node without a parent.
 func (t *Tree) Parent(node NodeID) NodeID { return t.nodes[node].parent }
 

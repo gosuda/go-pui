@@ -32,6 +32,7 @@ type builder struct {
 type box struct {
 	node     layout.NodeID
 	children []box
+	scroll   *ScrollHandle // nil unless the element scrolls
 	// paint draws the element. Width is the unrounded width from layout.
 	// Paint calls children with the canvas to draw them on.
 	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
@@ -64,8 +65,14 @@ func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float32]
 		},
 	}
 	b.paint(c, bounds, Pixels(l.Size.Width/c.scale), func(c *Canvas) {
+		content := origin // changing origin here would move it to the heap
+		if b.scroll != nil {
+			offset := b.scroll.place(tree, b, c.scale)
+			content.X -= offset.X
+			content.Y -= offset.Y
+		}
 		for _, child := range b.children {
-			c.paintBox(tree, child, origin)
+			c.paintBox(tree, child, content)
 		}
 	})
 }
