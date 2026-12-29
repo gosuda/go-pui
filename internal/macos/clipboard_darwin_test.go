@@ -1,6 +1,7 @@
 package macos
 
 import (
+	"runtime"
 	"testing"
 	"unsafe"
 
@@ -11,6 +12,8 @@ func TestClipboardText(t *testing.T) {
 	if err := loadAppKit(); err != nil {
 		t.Fatal(err)
 	}
+	runtime.LockOSThread() // autorelease pools belong to a thread
+	defer runtime.UnlockOSThread()
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))
 	// Not the user's clipboard.
