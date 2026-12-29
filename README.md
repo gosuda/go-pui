@@ -1,6 +1,6 @@
 # go-pui
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **GPUI, Zed's GPU-accelerated UI framework, ported to Go.**
 
@@ -120,6 +120,6 @@ Feedback on the proposed API and the open questions is the most useful contribut
 
 ## License and attribution
 
-go-pui is licensed under [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0), the same license as GPUI.
+go-pui is licensed under [Apache-2.0](LICENSE), the same license as GPUI.
 
-The design, and any code ported from it, comes from [GPUI](https://github.com/zed-industries/gpui) by Zed Industries and its contributors. go-pui is an independent [GoSuda](https://github.com/gosuda) project and is not affiliated with or endorsed by Zed Industries.
+The design, and any code ported from it, comes from [GPUI](https://github.com/zed-industries/gpui) by Zed Industries and its contributors. See [NOTICE](NOTICE). go-pui is an independent [GoSuda](https://github.com/gosuda) project and is not affiliated with or endorsed by Zed Industries.

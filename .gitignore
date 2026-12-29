@@ -1,0 +1,15 @@
+# Go build and test output
+/bin/
+*.exe
+*.test
+*.out
+*.prof
+
+# Local workspace and tool state
+go.work
+go.work.sum
+/.gjc/
+/.codegraph/
+
+# macOS
+.DS_Store
