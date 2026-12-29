@@ -44,6 +44,7 @@ type Window struct {
 	native  objc.ID // zero once closed
 	view    objc.ID
 	layer   objc.ID
+	cursor  Cursor
 	onClose func()
 	onDraw  DrawFunc
 	onMouse func(MouseEvent)

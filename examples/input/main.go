@@ -378,7 +378,7 @@ func (t *textInput) paint(c *gui.Canvas, bounds gui.Bounds, w *gui.Window) {
 
 func (t *textInput) Render(w *gui.Window, cx *gui.Context[textInput]) gui.Element {
 	entity := cx.Entity()
-	return gui.Div().TrackFocus(t.focus).
+	return gui.Div().TrackFocus(t.focus).Cursor(gui.CursorText).
 		KeyContext("TextInput").
 		OnAction(cx.Listener((*textInput).left)).
 		OnAction(cx.Listener((*textInput).right)).

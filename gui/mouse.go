@@ -106,6 +106,7 @@ type mouseState struct {
 	scale    float32
 	hitboxes []hitbox // from back to front
 	hovered  map[elementKey]bool
+	cursor   CursorStyle
 	active   map[elementKey]bool
 	pressed  map[elementKey]MouseDownEvent
 	scrolled map[elementKey]*ScrollHandle // of elements without TrackScroll
@@ -129,17 +130,25 @@ func (m *mouseState) hit() []hitbox {
 	return hit
 }
 
-// updateHover records which elements with a hover style are under the pointer,
-// and reports whether that changed.
+// updateHover records the cursor and which elements with a hover style are
+// under the pointer. It reports whether those elements changed.
 func (m *mouseState) updateHover() bool {
 	hovered := make(map[elementKey]bool)
+	var cursor *CursorStyle
 	for _, h := range m.hit() {
+		if cursor == nil {
+			cursor = h.cursor
+		}
 		if len(h.hover) > 0 {
 			hovered[h.key] = true
 		}
 	}
 	changed := !maps.Equal(hovered, m.hovered)
 	m.hovered = hovered
+	m.cursor = CursorArrow
+	if cursor != nil {
+		m.cursor = *cursor
+	}
 	return changed
 }
 
@@ -219,6 +228,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	if m.updateHover() {
 		w.Refresh()
 	}
+	w.native.SetCursor(macos.Cursor(m.cursor))
 }
 
 // bubble calls fn for each hitbox until a listener stops the event or closes

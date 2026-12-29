@@ -112,6 +112,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 			break
 		}
 	}
+	w.native.SetCursor(macos.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range m.hitboxes {
 		shown[h.key] = true

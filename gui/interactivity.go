@@ -33,6 +33,7 @@ type interactivity struct {
 	mouseMove []func(MouseMoveEvent, *Window, *App)
 	click     []func(ClickEvent, *Window, *App)
 	occlude   bool
+	cursor    *CursorStyle // nil if not set
 
 	scroll      *ScrollHandle // set by TrackScroll
 	scrollWheel []func(ScrollWheelEvent, *Window, *App)
@@ -49,7 +50,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel) > 0
+	return i.occlude || i.cursor != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
