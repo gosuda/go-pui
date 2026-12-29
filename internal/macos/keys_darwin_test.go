@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
 )
@@ -206,7 +207,16 @@ func init() {
 
 			input := &fakeInput{}
 			w.SetInput(input)
-			w.view.Send(sel("setMarkedText:selectedRange:replacementRange:"), nsString("하"), nsRange{1, 0}, none)
+			// On amd64, purego v0.11.3 passes a struct wrongly when only part of it
+			// fits in the registers, so NSInvocation makes this call.
+			mark := sel("setMarkedText:selectedRange:replacementRange:")
+			call := class("NSInvocation").Send(sel("invocationWithMethodSignature:"), w.view.Send(sel("methodSignatureForSelector:"), mark))
+			marked, selected := nsString("하"), nsRange{1, 0}
+			call.Send(sel("setSelector:"), mark)
+			call.Send(sel("setArgument:atIndex:"), unsafe.Pointer(&marked), 2)
+			call.Send(sel("setArgument:atIndex:"), unsafe.Pointer(&selected), 3)
+			call.Send(sel("setArgument:atIndex:"), unsafe.Pointer(&none), 4)
+			call.Send(sel("invokeWithTarget:"), w.view)
 			if !objc.Send[bool](w.view, sel("hasMarkedText")) {
 				return errors.New("no marked text")
 			}
