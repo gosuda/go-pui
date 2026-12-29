@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gosuda/go-pui/gui"
@@ -53,30 +54,66 @@ func TestKoreanComposition(t *testing.T) {
 	})
 }
 
-func TestEditingKeys(t *testing.T) {
-	shift, command := gui.Modifiers{Shift: true}, gui.Modifiers{Platform: true}
+func TestEditingActions(t *testing.T) {
 	const family = "👨‍👩‍👧"
+	const all = "한" + family
+	type action = func(*textInput, *gui.Context[textInput])
+	do := func(name string) action {
+		return func(f *textInput, cx *gui.Context[textInput]) {
+			switch name {
+			case "left":
+				f.left(left{}, nil, cx)
+			case "right":
+				f.right(right{}, nil, cx)
+			case "select left":
+				f.selectLeft(selectLeft{}, nil, cx)
+			case "select right":
+				f.selectRight(selectRight{}, nil, cx)
+			case "select all":
+				f.selectAll(selectAll{}, nil, cx)
+			case "home":
+				f.home(home{}, nil, cx)
+			case "end":
+				f.end(end{}, nil, cx)
+			case "backspace":
+				f.backspace(backspace{}, nil, cx)
+			case "delete":
+				f.deleteNext(deleteNext{}, nil, cx)
+			default:
+				t.Fatal(name)
+			}
+		}
+	}
 	for _, tt := range []struct {
-		name     string
-		keys     []gui.KeyDownEvent
+		actions  []string
 		content  string
 		selected span
 	}{
-		{"backspace", []gui.KeyDownEvent{{Key: "backspace"}}, "한", span{3, 3}},
-		{"left", []gui.KeyDownEvent{{Key: "left"}}, "한" + family, span{3, 3}},
-		{"delete", []gui.KeyDownEvent{{Key: "home"}, {Key: "delete"}}, family, span{0, 0}},
-		{"select left", []gui.KeyDownEvent{{Key: "left", Modifiers: shift}}, "한" + family, span{3, 3 + len(family)}},
-		{"select back and forth", []gui.KeyDownEvent{{Key: "left"}, {Key: "left", Modifiers: shift}, {Key: "right", Modifiers: shift}, {Key: "right", Modifiers: shift}}, "한" + family, span{3, 3 + len(family)}},
-		{"collapse left", []gui.KeyDownEvent{{Key: "a", Modifiers: command}, {Key: "left"}}, "한" + family, span{0, 0}},
-		{"delete all", []gui.KeyDownEvent{{Key: "a", Modifiers: command}, {Key: "backspace"}}, "", span{0, 0}},
+		{[]string{"backspace"}, "한", span{3, 3}},
+		{[]string{"left"}, all, span{3, 3}},
+		{[]string{"home", "right"}, all, span{3, 3}},
+		{[]string{"home", "end"}, all, span{len(all), len(all)}},
+		{[]string{"home", "delete"}, family, span{0, 0}},
+		{[]string{"select left"}, all, span{3, len(all)}},
+		{[]string{"left", "select left", "select right", "select right"}, all, span{3, len(all)}},
+		{[]string{"select all", "left"}, all, span{0, 0}},
+		{[]string{"select all", "right"}, all, span{len(all), len(all)}},
+		{[]string{"select all", "backspace"}, "", span{0, 0}},
+		{[]string{"select all", "delete"}, "", span{0, 0}},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			f := edit(t, "한"+family, func(f *textInput, cx *gui.Context[textInput]) {
-				for _, e := range tt.keys {
-					f.onKeyDown(e, nil, cx)
+		t.Run(strings.Join(tt.actions, ", "), func(t *testing.T) {
+			f := edit(t, all, func(f *textInput, cx *gui.Context[textInput]) {
+				for _, name := range tt.actions {
+					do(name)(f, cx)
 				}
 			})
 			expect(t, f, tt.content, tt.selected)
 		})
+	}
+}
+
+func TestBindingsAreValid(t *testing.T) {
+	if err := new(gui.App).BindKeys(bindings...); err != nil {
+		t.Error(err)
 	}
 }

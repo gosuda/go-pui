@@ -56,6 +56,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 		app.update(func() {
 			w.untrack(w.accessed)
 			w.closed = true
+			w.keys.clearPending()
 			if w.onClose != nil {
 				w.onClose()
 			}

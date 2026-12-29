@@ -5,17 +5,52 @@
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/examples/input.rs
 
-// Command input shows two text fields that work with input methods. Tab moves
-// between them.
+// Command input shows two text fields that work with input methods and the
+// clipboard. Tab moves between them.
 package main
 
 import (
 	"log"
+	"strings"
 	"unicode/utf16"
 
 	"github.com/gosuda/go-pui/gui"
 	"github.com/rivo/uniseg"
 )
+
+// Actions of the text fields.
+type (
+	left        struct{}
+	right       struct{}
+	selectLeft  struct{}
+	selectRight struct{}
+	selectAll   struct{}
+	home        struct{}
+	end         struct{}
+	backspace   struct{}
+	deleteNext  struct{}
+	copyText    struct{}
+	cut         struct{}
+	paste       struct{}
+	nextField   struct{}
+)
+
+var bindings = []gui.KeyBinding{
+	{Keys: "left", Action: left{}, Context: "TextInput"},
+	{Keys: "right", Action: right{}, Context: "TextInput"},
+	{Keys: "shift-left", Action: selectLeft{}, Context: "TextInput"},
+	{Keys: "shift-right", Action: selectRight{}, Context: "TextInput"},
+	{Keys: "cmd-a", Action: selectAll{}, Context: "TextInput"},
+	{Keys: "home", Action: home{}, Context: "TextInput"},
+	{Keys: "end", Action: end{}, Context: "TextInput"},
+	{Keys: "backspace", Action: backspace{}, Context: "TextInput"},
+	{Keys: "delete", Action: deleteNext{}, Context: "TextInput"},
+	{Keys: "cmd-c", Action: copyText{}, Context: "TextInput"},
+	{Keys: "cmd-x", Action: cut{}, Context: "TextInput"},
+	{Keys: "cmd-v", Action: paste{}, Context: "TextInput"},
+	{Keys: "tab", Action: nextField{}},
+	{Keys: "shift-tab", Action: nextField{}}, // there are only two
+}
 
 // span is a range of byte offsets.
 type span struct{ start, end int }
@@ -86,46 +121,87 @@ func (t *textInput) next(offset int) int {
 	return len(t.content)
 }
 
-func (t *textInput) onKeyDown(e gui.KeyDownEvent, _ *gui.Window, cx *gui.Context[textInput]) {
-	shift := e.Modifiers == gui.Modifiers{Shift: true}
-	plain := e.Modifiers == gui.Modifiers{}
-	command := e.Modifiers == gui.Modifiers{Platform: true}
-	empty := t.selected.start == t.selected.end
-	switch {
-	case shift && e.Key == "left":
-		t.selectTo(t.previous(t.cursor()))
-	case shift && e.Key == "right":
-		t.selectTo(t.next(t.cursor()))
-	case plain && e.Key == "left" && empty:
+func (t *textInput) empty() bool { return t.selected.start == t.selected.end }
+
+func (t *textInput) left(_ left, _ *gui.Window, cx *gui.Context[textInput]) {
+	if t.empty() {
 		t.moveTo(t.previous(t.cursor()))
-	case plain && e.Key == "left":
+	} else {
 		t.moveTo(t.selected.start)
-	case plain && e.Key == "right" && empty:
-		t.moveTo(t.next(t.cursor()))
-	case plain && e.Key == "right":
-		t.moveTo(t.selected.end)
-	case plain && e.Key == "home":
-		t.moveTo(0)
-	case plain && e.Key == "end":
-		t.moveTo(len(t.content))
-	case command && e.Key == "a":
-		t.moveTo(0)
-		t.selectTo(len(t.content))
-	case plain && e.Key == "backspace":
-		if empty {
-			t.selectTo(t.previous(t.cursor()))
-		}
-		t.replace(nil, "")
-	case plain && e.Key == "delete":
-		if empty {
-			t.selectTo(t.next(t.cursor()))
-		}
-		t.replace(nil, "")
-	default:
-		return // the input method gets the key
 	}
-	cx.StopPropagation()
 	cx.Notify()
+}
+
+func (t *textInput) right(_ right, _ *gui.Window, cx *gui.Context[textInput]) {
+	if t.empty() {
+		t.moveTo(t.next(t.cursor()))
+	} else {
+		t.moveTo(t.selected.end)
+	}
+	cx.Notify()
+}
+
+func (t *textInput) selectLeft(_ selectLeft, _ *gui.Window, cx *gui.Context[textInput]) {
+	t.selectTo(t.previous(t.cursor()))
+	cx.Notify()
+}
+
+func (t *textInput) selectRight(_ selectRight, _ *gui.Window, cx *gui.Context[textInput]) {
+	t.selectTo(t.next(t.cursor()))
+	cx.Notify()
+}
+
+func (t *textInput) selectAll(_ selectAll, _ *gui.Window, cx *gui.Context[textInput]) {
+	t.moveTo(0)
+	t.selectTo(len(t.content))
+	cx.Notify()
+}
+
+func (t *textInput) home(_ home, _ *gui.Window, cx *gui.Context[textInput]) {
+	t.moveTo(0)
+	cx.Notify()
+}
+
+func (t *textInput) end(_ end, _ *gui.Window, cx *gui.Context[textInput]) {
+	t.moveTo(len(t.content))
+	cx.Notify()
+}
+
+func (t *textInput) backspace(_ backspace, _ *gui.Window, cx *gui.Context[textInput]) {
+	if t.empty() {
+		t.selectTo(t.previous(t.cursor()))
+	}
+	t.replace(nil, "")
+	cx.Notify()
+}
+
+func (t *textInput) deleteNext(_ deleteNext, _ *gui.Window, cx *gui.Context[textInput]) {
+	if t.empty() {
+		t.selectTo(t.next(t.cursor()))
+	}
+	t.replace(nil, "")
+	cx.Notify()
+}
+
+func (t *textInput) copyText(_ copyText, _ *gui.Window, cx *gui.Context[textInput]) {
+	if !t.empty() {
+		cx.WriteClipboard(t.content[t.selected.start:t.selected.end])
+	}
+}
+
+func (t *textInput) cut(_ cut, _ *gui.Window, cx *gui.Context[textInput]) {
+	if !t.empty() {
+		cx.WriteClipboard(t.content[t.selected.start:t.selected.end])
+		t.replace(nil, "")
+		cx.Notify()
+	}
+}
+
+func (t *textInput) paste(_ paste, _ *gui.Window, cx *gui.Context[textInput]) {
+	if text, ok := cx.ReadClipboard(); ok {
+		t.replace(nil, strings.ReplaceAll(text, "\n", " "))
+		cx.Notify()
+	}
 }
 
 func (t *textInput) indexAt(p gui.Point) int {
@@ -303,7 +379,19 @@ func (t *textInput) paint(c *gui.Canvas, bounds gui.Bounds, w *gui.Window) {
 func (t *textInput) Render(w *gui.Window, cx *gui.Context[textInput]) gui.Element {
 	entity := cx.Entity()
 	return gui.Div().TrackFocus(t.focus).
-		OnKeyDown(cx.Listener((*textInput).onKeyDown)).
+		KeyContext("TextInput").
+		OnAction(cx.Listener((*textInput).left)).
+		OnAction(cx.Listener((*textInput).right)).
+		OnAction(cx.Listener((*textInput).selectLeft)).
+		OnAction(cx.Listener((*textInput).selectRight)).
+		OnAction(cx.Listener((*textInput).selectAll)).
+		OnAction(cx.Listener((*textInput).home)).
+		OnAction(cx.Listener((*textInput).end)).
+		OnAction(cx.Listener((*textInput).backspace)).
+		OnAction(cx.Listener((*textInput).deleteNext)).
+		OnAction(cx.Listener((*textInput).copyText)).
+		OnAction(cx.Listener((*textInput).cut)).
+		OnAction(cx.Listener((*textInput).paste)).
 		OnMouseDown(gui.LeftButton, cx.Listener((*textInput).onMouseDown)).
 		OnMouseUp(gui.LeftButton, cx.Listener((*textInput).onMouseUp)).
 		OnMouseMove(cx.Listener((*textInput).onMouseMove)).
@@ -320,28 +408,27 @@ func (t *textInput) Render(w *gui.Window, cx *gui.Context[textInput]) gui.Elemen
 
 type form struct{ first, second gui.Entity[textInput] }
 
-func (f *form) onKeyDown(e gui.KeyDownEvent, w *gui.Window, cx *gui.Context[form]) {
-	if e.Key != "tab" {
-		return
-	}
+func (f *form) nextField(_ nextField, w *gui.Window, cx *gui.Context[form]) {
 	next := f.first.Read(cx).focus
 	if next.IsFocused(w) {
 		next = f.second.Read(cx).focus
 	}
 	w.Focus(next)
-	cx.StopPropagation()
 }
 
 func (f *form) Render(_ *gui.Window, cx *gui.Context[form]) gui.Element {
 	return gui.Div().Flex().FlexCol().Gap(gui.Px(16)).SizeFull().P(gui.Px(24)).
 		Bg(gui.RGB(0xe5e7eb)).
-		OnKeyDown(cx.Listener((*form).onKeyDown)).
+		OnAction(cx.Listener((*form).nextField)).
 		Child(gui.View(f.first)).
 		Child(gui.View(f.second))
 }
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
+		if err := cx.BindKeys(bindings...); err != nil {
+			return err
+		}
 		first := newTextInput(cx, "Type here...")
 		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Input", Size: gui.Size{Width: 400, Height: 200}},
 			func(cx *gui.Context[form]) *form {

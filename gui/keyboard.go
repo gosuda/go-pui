@@ -74,6 +74,8 @@ type keyState struct {
 
 	pressed   bool // Enter or Space went down on the focused element
 	pressedAt int  // generation of that press
+
+	pending pendingKeys
 }
 
 func (k *keyState) reset() { k.nodes, k.parent = nil, -1 }
@@ -106,12 +108,11 @@ func (k *keyState) path() []*interactivity {
 	return path
 }
 
-// handleKey sends an event to the focused element and those around it, and
-// reports whether a listener stopped it.
+// handleKey runs what a key is bound to, or else sends the event to the focused
+// element and those around it. It reports whether that used up the event.
 func (w *Window) handleKey(e macos.KeyEvent) bool {
 	k := &w.keys
 	w.app.stopped, w.prevented = false, false
-	path, generation := k.path(), k.generation
 	modifiers := Modifiers(e.Modifiers)
 	activates := (e.Key == "enter" || e.Key == "space") && modifiers == Modifiers{}
 
@@ -121,6 +122,12 @@ func (w *Window) handleKey(e macos.KeyEvent) bool {
 			k.last = true
 			w.Refresh()
 		}
+		if w.handleBinding(keystroke{key: e.Key, char: e.Char, modifiers: modifiers}) {
+			k.pressed = false
+			return true
+		}
+		w.app.stopped, w.prevented = false, false // earlier keys can have set them
+		path, generation := k.path(), k.generation
 		event := KeyDownEvent{Key: e.Key, Char: e.Char, Modifiers: modifiers, Held: e.Held}
 		sendKey(w, path, func(i *interactivity) []func(KeyDownEvent, *Window, *App) { return i.keyDown }, event)
 		// A repeat belongs to the press that started it, which may have been on
@@ -129,7 +136,7 @@ func (w *Window) handleKey(e macos.KeyEvent) bool {
 			k.pressed, k.pressedAt = activates && !w.prevented, generation
 		}
 	case macos.KeyUp:
-		pressed := k.pressed && activates
+		path, pressed := k.path(), k.pressed && activates
 		k.pressed = false
 		sendKey(w, path, func(i *interactivity) []func(KeyUpEvent, *Window, *App) { return i.keyUp }, KeyUpEvent{Key: e.Key, Modifiers: modifiers})
 		if pressed && !w.prevented && !w.closed && k.pressedAt == k.generation && path != nil && path[0].focus.IsFocused(w) {
@@ -142,7 +149,7 @@ func (w *Window) handleKey(e macos.KeyEvent) bool {
 		}
 	case macos.ModifiersChanged:
 		event := ModifiersChangedEvent{Modifiers: modifiers, CapsLock: e.CapsLock}
-		sendKey(w, path, func(i *interactivity) []func(ModifiersChangedEvent, *Window, *App) { return i.modifiersChanged }, event)
+		sendKey(w, k.path(), func(i *interactivity) []func(ModifiersChangedEvent, *Window, *App) { return i.modifiersChanged }, event)
 	}
 	return w.app.stopped
 }

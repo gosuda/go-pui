@@ -19,8 +19,9 @@ type Range struct{ Start, End int }
 // InputHandler is the text field that an input method edits. Methods that
 // return a bool report whether there is a result.
 type InputHandler interface {
-	// AcceptsText reports whether typed characters go to the text field.
-	AcceptsText() bool
+	// AcceptsText reports whether an input method can take a key that types a
+	// character before OnKey gets it.
+	AcceptsText(KeyEvent) bool
 	SelectedRange() (Range, bool)
 	// MarkedRange returns the text that is still being composed.
 	MarkedRange() (Range, bool)

@@ -62,7 +62,15 @@ func (h *inputHandler[T, V]) update(fn func(v V, cx *Context[T])) {
 	})
 }
 
-func (h *inputHandler[T, V]) AcceptsText() bool { return true }
+// AcceptsText is false for keys that are bound or can complete a longer binding,
+// so that they reach the binding before the input method.
+func (h *inputHandler[T, V]) AcceptsText(e macos.KeyEvent) bool {
+	if h.w.keys.pending.keys != nil {
+		return false
+	}
+	actions, _ := h.w.matchKeys([]keystroke{{key: e.Key, char: e.Char, modifiers: Modifiers(e.Modifiers)}})
+	return len(actions) == 0
+}
 
 func (h *inputHandler[T, V]) SelectedRange() (r macos.Range, ok bool) {
 	h.update(func(v V, cx *Context[T]) {
