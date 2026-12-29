@@ -4,6 +4,17 @@ Rules for bringing code from [GPUI](https://github.com/zed-industries/gpui) into
 
 This is project policy, not legal advice.
 
+## When to port
+
+go-pui implements GPUI's features in Go. Translating GPUI's code is one way to get there, not the goal. For each feature, prefer in this order:
+
+1. The Go standard library, a dependency the module already has, or a platform API.
+2. A maintained Go library with a compatible license.
+3. New Go code written for the behavior that go-pui needs.
+4. Translated code, when the exact algorithm matters and nothing above fits.
+
+Performance decides between them. Measure code that runs every frame with a benchmark before choosing or replacing it. The rules below apply only to copied or translated code.
+
 ## Allowed sources
 
 - Port only from `zed-industries/gpui`, at a commit you can name.

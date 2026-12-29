@@ -2,9 +2,9 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**GPUI, Zed's GPU-accelerated UI framework, ported to Go.**
+**A GPU-accelerated UI framework for Go, modeled on Zed's GPUI.**
 
-go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
+go-pui brings the features of [GPUI](https://github.com/zed-industries/gpui) to Go developers who want native desktop apps without an embedded browser. It is not a line-by-line port: the implementation is free to differ, and uses Go libraries where they perform well. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
 > go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, draws text, rectangles, borders and shadows, redraws views when their state changes, and handles the mouse, the keyboard and text input. The API may change.
@@ -25,7 +25,7 @@ func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.E
 - **Native rendering.** Metal on macOS first, then Linux and Windows. No webview.
 - **Explicit state.** Change a struct, call `cx.Notify()`, and the next frame reflects it. No virtual DOM and no hooks.
 - **Layout in Go.** Flexbox and utility-style methods, with no separate markup or stylesheet language.
-- **A port, not a binding.** No Rust toolchain or Rust library is needed to build an app.
+- **Go, not a binding.** No Rust toolchain or Rust library is needed to build an app.
 
 Contents: [Status](#status) · [Why go-pui](#why-go-pui) · [Example](#example) · [From GPUI to Go](#from-gpui-to-go) · [Open questions](#open-questions) · [Contributing](#contributing) · [License](#license-and-attribution)
 
@@ -127,13 +127,13 @@ func main() {
 
 | Question | Options or constraint |
 |---|---|
-| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times |
+| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times. `go test -run '^$' -bench Frame .` measures a frame without Core Text and the GPU: a list of 100 rows takes about 1.1 ms and 1.9 MB on an Apple Silicon Mac. Most of the memory goes to layout nodes and elements |
 
 ## Contributing
 
 Feedback on the proposed API and the open questions is the most useful contribution right now. Read the [contribution guide](CONTRIBUTING.md) for the issue and pull request rules. [Open an issue](https://github.com/gosuda/go-pui/issues/new/choose) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
 
-Before porting code from GPUI, read the [porting rules](PORTING.md). They cover allowed sources, file headers and third-party notices.
+Match GPUI's features, not its code. Before copying or translating any of its code, read the [porting rules](PORTING.md). They cover allowed sources, file headers and third-party notices.
 
 ## License and attribution
 
