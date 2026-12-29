@@ -48,7 +48,7 @@ type Canvas struct {
 }
 
 type textSystem interface {
-	Shape(s string, font text.Font, size float32) *text.Line
+	Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line
 	Dilation(r, g, b float32) uint8
 	Glyph(text.Raster) (scene.Tile, error)
 }

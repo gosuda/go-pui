@@ -48,3 +48,23 @@ func benchmarkFrames(b *testing.B, render func(*mouseTest) Element) {
 		m.draw()
 	}
 }
+
+// BenchmarkSpans draws 100 texts, each in one style or in five.
+func BenchmarkSpans(b *testing.B) {
+	for name, row := range map[string]func() Element{
+		"plain": func() Element { return Text("func main() {}") },
+		"mixed": func() Element {
+			return Spans(Span("func").TextColor(RGB(0xff0000)), Span(" "), Span("main").FontWeight(Bold), Span("()"), Span(" {}").Italic())
+		},
+	} {
+		b.Run(name, func(b *testing.B) {
+			benchmarkFrames(b, func(*mouseTest) Element {
+				list := Div()
+				for range 100 {
+					list.Child(row())
+				}
+				return list
+			})
+		})
+	}
+}

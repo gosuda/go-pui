@@ -164,3 +164,25 @@ func TestItalicFonts(t *testing.T) {
 		t.Errorf("italic widths: light %v, regular %v, semibold %v", light, regular, semibold)
 	}
 }
+
+func TestShapeChangesFonts(t *testing.T) {
+	system := newTestText(t)
+	bold, menlo := text.Font{Weight: 700}, text.Font{Family: "Menlo", Weight: 400}
+	font := func(f text.Font) text.FontID { return system.Shape("m", f, 16).Runs[0].Font }
+	// The emoji takes two UTF-16 units and four bytes.
+	line := system.Shape("m😀mmm", regular, 16, text.FontChange{Start: 5, Font: bold}, text.FontChange{Start: 6, Font: menlo}, text.FontChange{Start: 7, Font: regular})
+	got := map[int]text.FontID{}
+	for _, run := range line.Runs {
+		for _, g := range run.Glyphs {
+			got[g.Index] = run.Font
+		}
+	}
+	delete(got, 1)
+	if want := map[int]text.FontID{0: font(regular), 5: font(bold), 6: font(menlo), 7: font(regular)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fonts = %v, want %v", got, want)
+	}
+	plain := system.Shape("m", regular, 16)
+	if line.Ascent != plain.Ascent || line.Descent != plain.Descent {
+		t.Errorf("ascent %v and descent %v, want %v and %v", line.Ascent, line.Descent, plain.Ascent, plain.Descent)
+	}
+}
