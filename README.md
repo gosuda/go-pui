@@ -118,6 +118,8 @@ func main() {
 
 Feedback on the proposed API and the open questions is the most useful contribution right now. [Open an issue](https://github.com/gosuda/go-pui/issues) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
 
+Before porting code from GPUI, read the [porting rules](PORTING.md). They cover allowed sources, file headers and third-party notices.
+
 ## License and attribution
 
 go-pui is licensed under [Apache-2.0](LICENSE), the same license as GPUI.
