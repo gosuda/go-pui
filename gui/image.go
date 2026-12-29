@@ -71,6 +71,8 @@ func (f ObjectFit) place(b Bounds, width, height Pixels) Bounds {
 func Img(i *Image) *DivElement {
 	d := Div()
 	d.image = i
+	width, height := i.Size()
+	d.natural = Size{Pixels(width), Pixels(height)}
 	return d
 }
 
@@ -81,13 +83,12 @@ func (d *DivElement) ObjectFit(fit ObjectFit) *DivElement {
 	return d
 }
 
-// sizeToImage sets the parts of the size that depend on the image.
+// sizeToImage sets the parts of the size that depend on the image or icon.
 func (d *DivElement) sizeToImage(style *layout.Style, scale float32) {
-	w, h := d.image.Size()
-	if w == 0 || h == 0 {
+	width, height := float32(d.natural.Width), float32(d.natural.Height)
+	if width == 0 || height == 0 {
 		return
 	}
-	width, height := float32(w), float32(h)
 	auto := func(v Length) bool { return v == nil || v.toLayout(scale) == layout.Auto }
 	autoWidth, autoHeight := auto(d.size.Width), auto(d.size.Height)
 	if !autoWidth && !autoHeight {

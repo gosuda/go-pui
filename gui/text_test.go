@@ -21,6 +21,13 @@ func (fakeText) Shape(s string, font text.Font, size float32) *text.Line {
 	return line
 }
 
+func (fakeText) Icon(_ *scene.Vector, width, height int) (scene.Tile, error) {
+	if width == 998 {
+		return scene.Tile{}, nil
+	}
+	return scene.Tile{Page: 3, X: width, Y: height, Width: width, Height: height}, nil
+}
+
 func (fakeText) Dilation(r, g, b float32) uint8 { return uint8(4 * r) }
 
 func (fakeText) Glyph(p text.Raster) (scene.Tile, error) {

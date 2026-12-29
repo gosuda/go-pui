@@ -18,10 +18,11 @@ const (
 	maxPages       = 16
 )
 
-// atlas keeps glyph images on the GPU.
+// atlas keeps the images of glyphs and icons on the GPU.
 type atlas struct {
 	device objc.ID
 	tiles  map[text.Raster]scene.Tile
+	icons  map[iconKey]scene.Tile
 	pages  map[bool][]*page // by whether glyphs have their own colors
 }
 
@@ -35,7 +36,7 @@ type page struct {
 type shelf struct{ y, height, used int }
 
 func newAtlas(device objc.ID) *atlas {
-	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, pages: map[bool][]*page{}}
+	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, icons: map[iconKey]scene.Tile{}, pages: map[bool][]*page{}}
 }
 
 // trim empties an atlas that has grown too large. Call it between frames,
@@ -51,6 +52,7 @@ func (a *atlas) trim() {
 	}
 	clear(a.pages)
 	clear(a.tiles)
+	clear(a.icons)
 }
 
 func (a *atlas) add(b text.Bitmap, color bool) (scene.Tile, error) {
@@ -84,7 +86,7 @@ func (a *atlas) add(b text.Bitmap, color bool) (scene.Tile, error) {
 
 func (a *atlas) newPage(size int, color bool) (*page, error) {
 	if size > maxTextureSize {
-		return nil, fmt.Errorf("glyph of %d pixels is too large", size)
+		return nil, fmt.Errorf("image of %d pixels is too large", size)
 	}
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))

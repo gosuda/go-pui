@@ -63,7 +63,11 @@ type Texture struct {
 	Pixels        []byte // RGBA with premultiplied alpha, without gaps between rows
 }
 
-// Tile locates a glyph's image in the atlas. It is empty for glyphs that draw
+// Vector is a drawing for icons. Do not change it: the renderer keeps images of
+// it in the atlas.
+type Vector struct{ SVG []byte }
+
+// Tile locates the image of a glyph or an icon in the atlas. It is empty for glyphs that draw
 // nothing.
 type Tile struct {
 	Page          int
