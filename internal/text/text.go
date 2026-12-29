@@ -147,6 +147,9 @@ type cluster struct {
 // Wrap breaks l, the shaped form of s, into rows no wider than width. A word
 // that does not fit on a row of its own is broken anywhere.
 func (l *Line) Wrap(s string, width float32) []Row {
+	if l.Width <= width {
+		return []Row{{Runs: l.Runs, Width: l.Width}}
+	}
 	var starts []cluster
 	start := cluster{}
 	var preferred *cluster

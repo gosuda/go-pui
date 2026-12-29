@@ -262,6 +262,8 @@ func (m *mouseState) updateHover() bool {
 func (w *Window) drawFrame(c *Canvas, content Element) {
 	m := &w.mouse
 	m.scale = c.scale
+	w.lines.nextFrame(c.text)
+	c.text = &w.lines
 	// Layout can move elements under a still pointer. Draw again with the new
 	// hover styles, but only once, as they can move the elements back.
 	for range 2 {

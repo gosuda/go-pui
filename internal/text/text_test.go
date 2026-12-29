@@ -7,6 +7,9 @@ import (
 
 // shape gives every character a width of 10.
 func shape(s string) *Line {
+	if s == "" {
+		return &Line{} // runs are never empty
+	}
 	l := &Line{Runs: []Run{{}}}
 	for i := range s {
 		l.Runs[0].Glyphs = append(l.Runs[0].Glyphs, Glyph{X: l.Width, Index: i})

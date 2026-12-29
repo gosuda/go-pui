@@ -70,6 +70,7 @@ type Window struct {
 	closed   bool
 	mouse    mouseState
 	keys     keyState
+	lines    lineCache
 
 	prevented bool // a listener prevented the default of the current event
 }
