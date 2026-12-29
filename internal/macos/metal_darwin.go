@@ -38,8 +38,9 @@ var shaderSource string
 type clearColor struct{ R, G, B, A float64 }
 
 type renderer struct {
-	device, queue                objc.ID
-	quadPipeline, shadowPipeline objc.ID
+	device, queue objc.ID
+	pipelines     [4]objc.ID // by scene.Kind
+	atlas         *atlas
 }
 
 func newRenderer() (*renderer, error) {
@@ -65,19 +66,24 @@ func newRenderer() (*renderer, error) {
 		return nil, fmt.Errorf("compile shaders: %s", errorText(nsErr))
 	}
 	defer library.Send(sel("release"))
-	if r.quadPipeline, err = r.newPipeline(library, "quad"); err != nil {
-		return nil, err
+	for kind, functions := range [...][2]string{
+		scene.Quads:       {"quad_vertex", "quad_fragment"},
+		scene.Shadows:     {"shadow_vertex", "shadow_fragment"},
+		scene.Glyphs:      {"glyph_vertex", "glyph_fragment"},
+		scene.ColorGlyphs: {"glyph_vertex", "color_glyph_fragment"},
+	} {
+		if r.pipelines[kind], err = r.newPipeline(library, functions[0], functions[1]); err != nil {
+			return nil, err
+		}
 	}
-	if r.shadowPipeline, err = r.newPipeline(library, "shadow"); err != nil {
-		return nil, err
-	}
+	r.atlas = newAtlas(r.device)
 	return r, nil
 }
 
-func (r *renderer) newPipeline(library objc.ID, name string) (objc.ID, error) {
-	vertex := library.Send(sel("newFunctionWithName:"), nsString(name+"_vertex"))
+func (r *renderer) newPipeline(library objc.ID, vertexName, fragmentName string) (objc.ID, error) {
+	vertex := library.Send(sel("newFunctionWithName:"), nsString(vertexName))
 	defer vertex.Send(sel("release"))
-	fragment := library.Send(sel("newFunctionWithName:"), nsString(name+"_fragment"))
+	fragment := library.Send(sel("newFunctionWithName:"), nsString(fragmentName))
 	defer fragment.Send(sel("release"))
 	descriptor := class("MTLRenderPipelineDescriptor").Send(sel("new"))
 	defer descriptor.Send(sel("release"))
@@ -95,7 +101,7 @@ func (r *renderer) newPipeline(library objc.ID, name string) (objc.ID, error) {
 	var nsErr objc.ID
 	pipeline := r.device.Send(sel("newRenderPipelineStateWithDescriptor:error:"), descriptor, unsafe.Pointer(&nsErr))
 	if pipeline == 0 {
-		return 0, fmt.Errorf("create %s pipeline: %s", name, errorText(nsErr))
+		return 0, fmt.Errorf("create %s pipeline: %s", fragmentName, errorText(nsErr))
 	}
 	return pipeline, nil
 }
@@ -133,6 +139,11 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 		return 0, err
 	}
 	defer shadows.Send(sel("release"))
+	glyphs, err := newInstanceBuffer(r.device, s.Glyphs)
+	if err != nil {
+		return 0, err
+	}
+	defer glyphs.Send(sel("release"))
 
 	pass := class("MTLRenderPassDescriptor").Send(sel("renderPassDescriptor"))
 	color := pass.Send(sel("colorAttachments")).Send(sel("objectAtIndexedSubscript:"), uint(0))
@@ -152,11 +163,16 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 	}
 	encoder.Send(sel("setVertexBytes:length:atIndex:"), unsafe.Pointer(&viewport), uint(unsafe.Sizeof(viewport)), uint(1))
 	for _, batch := range s.Batches {
-		pipeline, instances := r.quadPipeline, quads
-		if batch.Kind == scene.Shadows {
-			pipeline, instances = r.shadowPipeline, shadows
+		instances := quads
+		switch batch.Kind {
+		case scene.Shadows:
+			instances = shadows
+		case scene.Glyphs, scene.ColorGlyphs:
+			instances = glyphs
+			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]
+			encoder.Send(sel("setFragmentTexture:atIndex:"), page.texture, uint(0))
 		}
-		encoder.Send(sel("setRenderPipelineState:"), pipeline)
+		encoder.Send(sel("setRenderPipelineState:"), r.pipelines[batch.Kind])
 		encoder.Send(sel("setVertexBuffer:offset:atIndex:"), instances, uint(0), uint(0))
 		encoder.Send(sel("setFragmentBuffer:offset:atIndex:"), instances, uint(0), uint(0))
 		encoder.Send(sel("drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"),

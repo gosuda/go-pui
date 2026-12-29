@@ -7,7 +7,7 @@
 go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, and draws rectangles, borders and shadows. The text, state and input described below are the intended design.
+> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, and draws text, rectangles, borders and shadows. The state and input described below are the intended design.
 
 ```go
 func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.Element {
@@ -38,19 +38,19 @@ Each stage must run end to end before the next one starts.
 | Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
 | Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
-| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Not started |
+| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
 | State | Entities, contexts, notifications and subscriptions | Not started |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | Not started |
 | Elements | Images, SVG, scrolling and virtualized lists | Not started |
 | Platforms | Linux and Windows | Not started |
 
-To try the current stage on macOS, run this from a checkout. It lays out a few boxes that follow the window size, and exits when you close the window:
+To try the current stage on macOS, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
 
 ```sh
-go run ./examples/layout
+go run ./examples/hello_world
 ```
 
-`go run ./examples/shapes` draws directly on a canvas instead.
+`./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 

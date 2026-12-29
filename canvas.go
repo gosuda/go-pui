@@ -10,9 +10,11 @@
 package gpui
 
 import (
+	"log/slog"
 	"math"
 
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/text"
 )
 
 // Point is a position. X grows to the right and Y grows down.
@@ -75,10 +77,17 @@ type Canvas struct {
 	scale   float32
 	mask    scene.Rect // clips everything painted
 	opacity float32    // multiplies the alpha of everything painted
+	text    textSystem
 }
 
-func newCanvas(s *scene.Scene, size Size, scale float32) *Canvas {
-	c := &Canvas{scene: s, size: size, scale: scale, opacity: 1}
+type textSystem interface {
+	Shape(s string, font text.Font, size float32) *text.Line
+	Dilation(r, g, b float32) uint8
+	Glyph(text.Raster) (scene.Tile, error)
+}
+
+func newCanvas(s *scene.Scene, size Size, scale float32, text textSystem) *Canvas {
+	c := &Canvas{scene: s, size: size, scale: scale, opacity: 1, text: text}
 	c.mask = c.scaleBounds(Bounds{Size: size}, floor)
 	return c
 }
@@ -170,6 +179,53 @@ func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
 		ContentMask: c.mask,
 		BlurRadius:  blur,
 	})
+}
+
+// paintRow draws glyphs with the start of their baseline at origin.
+func (c *Canvas) paintRow(origin Point, row text.Row, color Color) {
+	dilation := c.text.Dilation(color.R, color.G, color.B)
+	painted := c.color(color)
+	for _, run := range row.Runs {
+		for _, g := range run.Glyphs {
+			x := (float32(origin.X) + g.X - row.X) * c.scale
+			y := round((float32(origin.Y) + g.Y) * c.scale)
+			image := text.Raster{Font: run.Font, Glyph: g.ID, Color: run.Color, Scale: c.scale}
+			kind, tint := scene.ColorGlyphs, scene.Color{A: c.opacity}
+			if run.Color {
+				x = round(x)
+			} else {
+				kind, tint = scene.Glyphs, painted
+				image.Dilation = dilation
+				// Place glyphs to a quarter of a pixel, which keeps spacing even.
+				quarters := round(x * 4)
+				x = floor(quarters / 4)
+				image.Shift = uint8(quarters - x*4)
+			}
+			if tint.A <= 0 {
+				continue
+			}
+			tile, err := c.text.Glyph(image)
+			if err != nil {
+				slog.Error("go-pui: draw glyph", "error", err)
+				continue
+			}
+			bounds := scene.Rect{
+				X:      x + float32(tile.Left),
+				Y:      y + float32(tile.Top),
+				Width:  float32(tile.Width),
+				Height: float32(tile.Height),
+			}
+			if empty(intersect(bounds, c.mask)) {
+				continue
+			}
+			c.scene.AddGlyph(kind, tile.Page, scene.Glyph{
+				Bounds:      bounds,
+				ContentMask: c.mask,
+				Tile:        scene.Rect{X: float32(tile.X), Y: float32(tile.Y), Width: bounds.Width, Height: bounds.Height},
+				Color:       tint,
+			})
+		}
+	}
 }
 
 // round returns the nearest integer, and the one closer to zero for ties.

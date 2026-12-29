@@ -62,6 +62,10 @@ func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
 		if err != nil {
 			return nil, err
 		}
+		if a.text, err = NewTextSystem(); err != nil {
+			return nil, err
+		}
+		a.text.atlas = r.atlas
 		a.renderer = r
 	}
 	native := class("NSWindow").Send(sel("alloc")).Send(
@@ -144,6 +148,7 @@ func displayLayer(view objc.ID, _ objc.SEL, _ objc.ID) {
 		Height: max(1, math.Round(bounds.Height*scale)),
 	})
 
+	current.renderer.atlas.trim()
 	var s scene.Scene
 	if w.onDraw != nil {
 		w.onDraw(&s, bounds.Width, bounds.Height, scale)

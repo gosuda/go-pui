@@ -38,39 +38,67 @@ type Shadow struct {
 	_           [3]float32
 }
 
+// Glyph is a copy of a glyph's image in the atlas.
+type Glyph struct {
+	Bounds      Rect // aligned to whole pixels
+	ContentMask Rect
+	Tile        Rect  // the image within its page, the same size as Bounds
+	Color       Color // only the alpha applies to color glyphs
+}
+
+// Tile locates a glyph's image in the atlas. It is empty for glyphs that draw
+// nothing.
+type Tile struct {
+	Page          int
+	X, Y          int // position in the page
+	Width, Height int
+	Left, Top     int // offset from the glyph's origin to the image
+}
+
 type Kind int
 
 const (
 	Quads Kind = iota
 	Shadows
+	Glyphs
+	ColorGlyphs // stored in Scene.Glyphs too
 )
 
 // Batch is a run of consecutive primitives of one kind.
 type Batch struct {
 	Kind         Kind
+	Page         int // atlas page, for glyphs
 	Start, Count int
 }
 
 type Scene struct {
 	Quads   []Quad
 	Shadows []Shadow
+	Glyphs  []Glyph
 	Batches []Batch
 }
 
 func (s *Scene) AddQuad(q Quad) {
-	s.extend(Quads, len(s.Quads))
+	s.extend(Quads, 0, len(s.Quads))
 	s.Quads = append(s.Quads, q)
 }
 
 func (s *Scene) AddShadow(shadow Shadow) {
-	s.extend(Shadows, len(s.Shadows))
+	s.extend(Shadows, 0, len(s.Shadows))
 	s.Shadows = append(s.Shadows, shadow)
 }
 
-func (s *Scene) extend(kind Kind, start int) {
-	if n := len(s.Batches); n > 0 && s.Batches[n-1].Kind == kind {
+// AddGlyph adds a glyph whose image is on the given page of the atlas for kind,
+// which is Glyphs or ColorGlyphs.
+func (s *Scene) AddGlyph(kind Kind, page int, g Glyph) {
+	s.extend(kind, page, len(s.Glyphs))
+	s.Glyphs = append(s.Glyphs, g)
+}
+
+func (s *Scene) extend(kind Kind, page, start int) {
+	if n := len(s.Batches); n > 0 && s.Batches[n-1].Kind == kind && s.Batches[n-1].Page == page {
 		s.Batches[n-1].Count++
 		return
 	}
-	s.Batches = append(s.Batches, Batch{Kind: kind, Start: start, Count: 1})
+	s.Batches = append(s.Batches, Batch{Kind: kind, Page: page, Start: start, Count: 1})
 }

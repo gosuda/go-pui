@@ -34,6 +34,7 @@ type DivElement struct {
 	shadows     []BoxShadow
 	opacity     float32
 	invisible   bool
+	text        []func(*textStyle) // changes to the inherited text style
 
 	children []Element
 }
@@ -55,15 +56,18 @@ func (d *DivElement) Children(children ...Element) *DivElement {
 	return d
 }
 
-func (d *DivElement) build(tree *layout.Tree, scale float32) box {
+func (d *DivElement) build(parent builder) box {
+	for _, set := range d.text {
+		set(&parent.style)
+	}
 	b := box{paint: d.paint}
 	nodes := make([]layout.NodeID, len(d.children))
 	for i, child := range d.children {
-		built := child.build(tree, scale)
+		built := child.build(parent)
 		b.children = append(b.children, built)
 		nodes[i] = built.node
 	}
-	b.node = tree.NewNode(d.layoutStyle(scale), nodes...)
+	b.node = parent.tree.NewNode(d.layoutStyle(parent.scale), nodes...)
 	return b
 }
 
@@ -104,7 +108,7 @@ func (d *DivElement) layoutStyle(scale float32) layout.Style {
 	return style
 }
 
-func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
+func (d *DivElement) paint(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
 	if d.invisible || d.layout.Display == layout.DisplayNone {
 		return
 	}

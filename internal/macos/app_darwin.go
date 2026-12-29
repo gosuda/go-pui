@@ -33,6 +33,7 @@ type App struct {
 	delegate  objc.ID
 	viewClass objc.ID
 	renderer  *renderer // created with the first window
+	text      *TextSystem
 	start     func(*App) error
 	startErr  error
 	windows   map[objc.ID]*Window // by NSWindow
@@ -107,6 +108,9 @@ func (a *App) Quit() {
 	)
 	a.native.Send(sel("postEvent:atStart:"), event, true)
 }
+
+// Text returns the text system. It is nil until a window has opened.
+func (a *App) Text() *TextSystem { return a.text }
 
 func didFinishLaunching(_ objc.ID, _ objc.SEL, _ objc.ID) {
 	app := current

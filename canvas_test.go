@@ -8,7 +8,7 @@ import (
 
 func TestPaintQuadAlignsToDevicePixels(t *testing.T) {
 	var s scene.Scene
-	c := newCanvas(&s, Size{100, 100}, 2)
+	c := newCanvas(&s, Size{100, 100}, 2, nil)
 	c.PaintQuad(Quad{
 		Bounds:       Bounds{Point{0.3, 1}, Size{10, 20}},
 		Background:   RGB(0xff0000),
@@ -31,7 +31,7 @@ func TestPaintQuadAlignsToDevicePixels(t *testing.T) {
 
 func TestInvisiblePrimitivesAreSkipped(t *testing.T) {
 	var s scene.Scene
-	c := newCanvas(&s, Size{100, 100}, 1)
+	c := newCanvas(&s, Size{100, 100}, 1, nil)
 	bounds := Bounds{Size: Size{10, 10}}
 	c.PaintQuad(Quad{Bounds: bounds})
 	c.PaintQuad(Quad{Bounds: bounds, BorderColor: RGB(0)})
@@ -48,7 +48,7 @@ func TestInvisiblePrimitivesAreSkipped(t *testing.T) {
 
 func TestPaintShadowSpread(t *testing.T) {
 	var s scene.Scene
-	c := newCanvas(&s, Size{100, 100}, 2)
+	c := newCanvas(&s, Size{100, 100}, 2, nil)
 	c.PaintShadow(Bounds{Point{10, 10}, Size{20, 20}}, Corners{TopLeft: 4},
 		BoxShadow{Color: RGBA(0x00000080), Offset: Point{1, 2}, BlurRadius: 3, SpreadRadius: 2})
 	got := s.Shadows[0]

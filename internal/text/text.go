@@ -1,0 +1,206 @@
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system/line_layout.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system/line_wrapper.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system.rs
+
+// Package text holds shaped text and breaks it into rows.
+package text
+
+import (
+	"sort"
+
+	"github.com/rivo/uniseg"
+)
+
+// Font selects a typeface.
+type Font struct {
+	Family string  // empty for the system font
+	Weight float32 // from 100 to 900
+}
+
+// FontID identifies a font at one size, as chosen by the platform.
+type FontID int
+
+type Glyph struct {
+	ID    uint16
+	X, Y  float32 // from the start of the baseline, with Y growing down
+	Index int     // byte offset in the text
+}
+
+// Run is a series of glyphs in one font.
+type Run struct {
+	Font   FontID
+	Color  bool // the glyphs have their own colors, like emoji
+	Glyphs []Glyph
+}
+
+// Line is shaped text without line breaks.
+type Line struct {
+	Runs                   []Run
+	Width, Ascent, Descent float32
+}
+
+// Baseline returns the distance from the top of a row to its baseline.
+func (l *Line) Baseline(rowHeight float32) float32 {
+	return (rowHeight-l.Ascent-l.Descent)/2 + l.Ascent
+}
+
+// Raster describes one image of a glyph.
+type Raster struct {
+	Font     FontID
+	Glyph    uint16
+	Color    bool
+	Shift    uint8 // to the right, in quarters of a device pixel
+	Dilation uint8 // how much to thicken the strokes, from 0 to 4
+	Scale    float32
+}
+
+// Bitmap is a drawn glyph. Pixels has one byte of coverage per pixel, or four
+// bytes of BGRA with straight alpha for color glyphs.
+type Bitmap struct {
+	X, Y          int // top left corner, relative to the glyph's origin
+	Width, Height int
+	Pixels        []byte
+}
+
+// Row is the part of a line between two breaks. Glyph positions are those of
+// the unbroken line, so subtract X.
+type Row struct {
+	Runs     []Run
+	X, Width float32
+}
+
+type position struct{ run, glyph int }
+
+func (p position) after(q position) bool {
+	return p.run > q.run || (p.run == q.run && p.glyph > q.glyph)
+}
+
+// cluster is a group of glyphs that stay together.
+type cluster struct {
+	at        position
+	x         float32
+	preferred bool // a good place to start a row
+}
+
+// Wrap breaks l, the shaped form of s, into rows no wider than width. A word
+// that does not fit on a row of its own is broken anywhere.
+func (l *Line) Wrap(s string, width float32) []Row {
+	var starts []cluster
+	start := cluster{}
+	var preferred *cluster
+	clusters := l.clusters(s)
+	for i, c := range clusters {
+		if c.preferred {
+			preferred = &clusters[i]
+		}
+		end := l.Width
+		if i+1 < len(clusters) {
+			end = clusters[i+1].x
+		}
+		// After a break at an earlier cluster, this one can still overflow.
+		for c.at.after(start.at) && end-start.x > width {
+			next := c
+			if preferred != nil && preferred.at.after(start.at) {
+				next = *preferred
+			}
+			start = next
+			starts = append(starts, start)
+		}
+	}
+	rows := make([]Row, 0, len(starts)+1)
+	from := cluster{}
+	for _, next := range starts {
+		rows = append(rows, l.row(from, next))
+		from = next
+	}
+	return append(rows, l.row(from, cluster{at: position{run: len(l.Runs)}, x: l.Width}))
+}
+
+func (l *Line) row(from, to cluster) Row {
+	row := Row{X: from.x, Width: max(0, min(to.x, l.Width)-from.x)}
+	for i := from.at.run; i < len(l.Runs) && i <= to.at.run; i++ {
+		run := l.Runs[i]
+		first, last := 0, len(run.Glyphs)
+		if i == from.at.run {
+			first = from.at.glyph
+		}
+		if i == to.at.run {
+			last = to.at.glyph
+		}
+		if first < last {
+			run.Glyphs = run.Glyphs[first:last]
+			row.Runs = append(row.Runs, run)
+		}
+	}
+	return row
+}
+
+func (l *Line) clusters(s string) []cluster {
+	// starts maps the offset of each character to that of its cluster.
+	starts := make([]int, len(s))
+	for i := range starts {
+		starts[i] = len(s)
+	}
+	for _, run := range l.Runs {
+		for _, g := range run.Glyphs {
+			starts[g.Index] = g.Index
+		}
+	}
+	start := 0
+	for index, rest, state := 0, s, -1; rest != ""; {
+		var grapheme string
+		grapheme, rest, _, state = uniseg.FirstGraphemeClusterInString(rest, state)
+		if starts[index] == index {
+			start = index
+		}
+		for offset := range grapheme {
+			if offset > 0 {
+				starts[index+offset] = start
+			}
+		}
+		index += len(grapheme)
+	}
+	var breaks []int
+	for index, rest, state := 0, s, -1; rest != ""; {
+		if starts[index] == index {
+			breaks = append(breaks, index)
+		}
+		var segment string
+		segment, rest, _, state = uniseg.FirstLineSegmentInString(rest, state)
+		index += len(segment)
+	}
+
+	var clusters []cluster
+	previous := -1
+	segmentStart, segmentEnd := 0, 0 // empty until the first character
+	for i, run := range l.Runs {
+		for j, g := range run.Glyphs {
+			index := starts[g.Index]
+			if index == previous {
+				continue
+			}
+			previous = index
+			c := cluster{at: position{i, j}, x: g.X}
+			// Glyphs of right-to-left text are not in text order, so look for a
+			// change of segment instead of a break at this index.
+			if s[index] != ' ' && (index < segmentStart || index >= segmentEnd) {
+				c.preferred = segmentEnd > 0
+				segment := sort.SearchInts(breaks, index+1)
+				segmentStart, segmentEnd = 0, len(s)
+				if segment > 0 {
+					segmentStart = breaks[segment-1]
+				}
+				if segment < len(breaks) {
+					segmentEnd = breaks[segment]
+				}
+			}
+			clusters = append(clusters, c)
+		}
+	}
+	return clusters
+}

@@ -1,0 +1,141 @@
+package macos
+
+import (
+	"math"
+	"reflect"
+	"runtime"
+	"testing"
+
+	"github.com/gosuda/go-pui/internal/text"
+)
+
+func newTestText(t *testing.T) *TextSystem {
+	t.Helper()
+	runtime.LockOSThread() // autorelease pools belong to a thread
+	t.Cleanup(runtime.UnlockOSThread)
+	system, err := NewTextSystem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return system
+}
+
+var regular = text.Font{Weight: 400}
+
+func TestShapeMapsGlyphsToBytes(t *testing.T) {
+	system := newTestText(t)
+	line := system.Shape("a안😀b", regular, 16)
+	var indices []int
+	var colors []bool
+	x := float32(-1)
+	for _, run := range line.Runs {
+		for _, g := range run.Glyphs {
+			indices, colors = append(indices, g.Index), append(colors, run.Color)
+			if g.X <= x || g.ID == 0 {
+				t.Errorf("glyph %+v after x = %v", g, x)
+			}
+			x = g.X
+		}
+	}
+	if want := []int{0, 1, 4, 8}; !reflect.DeepEqual(indices, want) {
+		t.Errorf("indices = %v, want %v", indices, want)
+	}
+	if want := []bool{false, false, true, false}; !reflect.DeepEqual(colors, want) {
+		t.Errorf("colors = %v, want %v", colors, want)
+	}
+	if line.Width <= x || line.Ascent <= line.Descent || line.Descent <= 0 {
+		t.Errorf("metrics = %v, %v, %v", line.Width, line.Ascent, line.Descent)
+	}
+}
+
+func TestShapeFonts(t *testing.T) {
+	system := newTestText(t)
+	width := func(s string, font text.Font, size float32) float32 { return system.Shape(s, font, size).Width }
+	base := width("mill", regular, 16)
+	if got := width("mill", text.Font{Weight: 700}, 16); got <= base {
+		t.Errorf("bold width = %v, regular = %v", got, base)
+	}
+	if got := width("mill", regular, 32); got < 1.5*base {
+		t.Errorf("width at 32 = %v, at 16 = %v", got, base)
+	}
+	menlo := text.Font{Family: "Menlo", Weight: 400}
+	if i, m := width("iiii", menlo, 16), width("mmmm", menlo, 16); i != m {
+		t.Errorf("Menlo widths = %v and %v", i, m)
+	}
+	if got := width("mill", text.Font{Family: "No Such Font", Weight: 400}, 16); got != base {
+		t.Errorf("unknown family width = %v, want %v", got, base)
+	}
+	if got, want := width("\t", menlo, 16), 4*width(" ", menlo, 16); math.Abs(float64(got-want)) > 0.01 {
+		t.Errorf("tab width = %v, want %v", got, want)
+	}
+	if line := system.Shape("", regular, 16); line.Width != 0 || line.Ascent == 0 || line.Runs != nil {
+		t.Errorf("empty line = %+v", line)
+	}
+}
+
+func rasterize(t *testing.T, system *TextSystem, s string, edit func(*text.Raster)) text.Bitmap {
+	t.Helper()
+	run := system.Shape(s, regular, 32).Runs[0]
+	p := text.Raster{Font: run.Font, Glyph: run.Glyphs[0].ID, Color: run.Color, Scale: 2}
+	if edit != nil {
+		edit(&p)
+	}
+	b, err := system.Rasterize(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func ink(b text.Bitmap) (sum int) {
+	for _, p := range b.Pixels {
+		sum += int(p)
+	}
+	return sum
+}
+
+func TestRasterize(t *testing.T) {
+	system := newTestText(t)
+	b := rasterize(t, system, "L", nil)
+	if len(b.Pixels) != b.Width*b.Height || b.Y+b.Height < 0 || b.Y+b.Height > 2 {
+		t.Fatalf("bitmap = %d,%d %dx%d", b.X, b.Y, b.Width, b.Height)
+	}
+	at := func(x, y int) byte { return b.Pixels[y*b.Width+x] }
+	if low, high := at(b.Width/2, b.Height-4), at(b.Width/2, 4); low != 255 || high != 0 {
+		t.Errorf("L has coverage %d at the bottom and %d at the top", low, high)
+	}
+	for x := range b.Width {
+		if at(x, 0) != 0 || at(x, b.Height-1) != 0 {
+			t.Fatal("ink touches the edge of the bitmap")
+		}
+	}
+	shifted := rasterize(t, system, "L", func(p *text.Raster) { p.Shift = 2 })
+	if shifted.Width != b.Width+1 || reflect.DeepEqual(shifted.Pixels, b.Pixels) {
+		t.Error("shift did not change the bitmap")
+	}
+	// Core Graphics does not thicken large glyphs, so compare them at a scale of 1.
+	thin := rasterize(t, system, "L", func(p *text.Raster) { p.Scale = 1 })
+	thick := rasterize(t, system, "L", func(p *text.Raster) { p.Scale, p.Dilation = 1, 4 })
+	if ink(thick) <= ink(thin) {
+		t.Errorf("dilated ink = %d, plain = %d", ink(thick), ink(thin))
+	}
+	if space := rasterize(t, system, " ", nil); space.Pixels != nil {
+		t.Errorf("space = %+v", space)
+	}
+	heart := rasterize(t, system, "❤️", nil)
+	if len(heart.Pixels) != heart.Width*heart.Height*4 {
+		t.Fatalf("heart has %d bytes for %dx%d", len(heart.Pixels), heart.Width, heart.Height)
+	}
+	center := heart.Pixels[(heart.Height/2*heart.Width+heart.Width/2)*4:]
+	if center[2] < 150 || center[0] > 100 || center[3] != 255 {
+		t.Errorf("heart center = %v, want red in BGRA", center[:4])
+	}
+}
+
+func TestToStraightBGRA(t *testing.T) {
+	p := []byte{64, 32, 0, 128}
+	toStraightBGRA(p)
+	if want := []byte{0, 64, 128, 128}; !reflect.DeepEqual(p, want) {
+		t.Errorf("got %v, want %v", p, want)
+	}
+}

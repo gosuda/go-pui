@@ -13,23 +13,30 @@ import "github.com/gosuda/go-pui/internal/layout"
 // Element is a part of the UI. Elements describe one frame: build new ones each
 // time the window renders.
 type Element interface {
-	// build adds the element and its children to tree. Lengths in the tree are
-	// in device pixels.
-	build(tree *layout.Tree, scale float32) box
+	// build adds the element and its children to the layout tree.
+	build(b builder) box
+}
+
+type builder struct {
+	tree  *layout.Tree // lengths are in device pixels
+	scale float32
+	text  textSystem
+	style textStyle // inherited from the parents
 }
 
 // box is an element that has been added to a layout tree.
 type box struct {
 	node     layout.NodeID
 	children []box
-	// paint draws the element. It calls children with the canvas to draw them on.
-	paint func(c *Canvas, bounds Bounds, children func(*Canvas))
+	// paint draws the element. Width is the unrounded width from layout.
+	// Paint calls children with the canvas to draw them on.
+	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
 }
 
 // paintElement lays out root in the whole canvas and draws it.
 func (c *Canvas) paintElement(root Element) {
 	tree := layout.NewTree()
-	b := root.build(tree, c.scale)
+	b := root.build(builder{tree: tree, scale: c.scale, text: c.text, style: defaultTextStyle})
 	tree.Compute(b.node, layout.Size[layout.AvailableSpace]{
 		Width:  layout.Definite(float32(c.size.Width) * c.scale),
 		Height: layout.Definite(float32(c.size.Height) * c.scale),
@@ -52,7 +59,7 @@ func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float32]
 			Pixels((round(origin.Y+l.Size.Height) - top) / c.scale),
 		},
 	}
-	b.paint(c, bounds, func(c *Canvas) {
+	b.paint(c, bounds, Pixels(l.Size.Width/c.scale), func(c *Canvas) {
 		for _, child := range b.children {
 			c.paintBox(tree, child, origin)
 		}
@@ -67,7 +74,8 @@ type Length interface {
 // DefiniteLength is a Length other than Auto.
 type DefiniteLength interface {
 	Length
-	definite()
+	// pixels resolves the length against the size that fractions refer to.
+	pixels(whole Pixels) Pixels
 }
 
 // toLayout rounds to device pixels before layout, so that equal lengths stay
@@ -76,13 +84,13 @@ func (p Pixels) toLayout(scale float32) layout.Length {
 	return layout.Px(round(float32(p) * scale))
 }
 
-func (Pixels) definite() {}
+func (p Pixels) pixels(Pixels) Pixels { return p }
 
 type fraction float32
 
 func (f fraction) toLayout(float32) layout.Length { return layout.Percent(float32(f)) }
 
-func (fraction) definite() {}
+func (f fraction) pixels(whole Pixels) Pixels { return Pixels(f) * whole }
 
 // Relative returns a fraction of the parent's size: Relative(0.5) is half.
 func Relative(v float32) DefiniteLength { return fraction(v) }

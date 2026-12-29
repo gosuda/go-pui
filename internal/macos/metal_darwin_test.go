@@ -16,6 +16,27 @@ type pixel struct{ R, G, B int }
 // Primitives without a content mask are not clipped.
 func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
 	t.Helper()
+	runtime.LockOSThread() // autorelease pools belong to a thread
+	defer runtime.UnlockOSThread()
+	return renderWith(t, newTestRenderer(t), s)
+}
+
+func newTestRenderer(t *testing.T) *renderer {
+	t.Helper()
+	if err := loadAppKit(); err != nil {
+		t.Fatal(err)
+	}
+	pool := class("NSAutoreleasePool").Send(sel("new"))
+	defer pool.Send(sel("drain"))
+	r, err := newRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel {
+	t.Helper()
 	unclipped := scene.Rect{Width: side, Height: side}
 	for i := range s.Quads {
 		if s.Quads[i].ContentMask == (scene.Rect{}) {
@@ -27,17 +48,8 @@ func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
 			s.Shadows[i].ContentMask = unclipped
 		}
 	}
-	runtime.LockOSThread() // autorelease pools belong to a thread
-	defer runtime.UnlockOSThread()
-	if err := loadAppKit(); err != nil {
-		t.Fatal(err)
-	}
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))
-	r, err := newRenderer()
-	if err != nil {
-		t.Fatal(err)
-	}
 	descriptor := class("MTLTextureDescriptor").Send(sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
 		uint(pixelFormatBGRA8Unorm), uint(side), uint(side), false)
 	descriptor.Send(sel("setUsage:"), uint(4))       // render target

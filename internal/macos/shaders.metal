@@ -252,3 +252,46 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
   }
   return float4(shadow.color.rgb, shadow.color.a * alpha);
 }
+
+struct Glyph {
+  float4 bounds;
+  float4 content_mask;
+  float4 tile;
+  float4 color;
+};
+
+struct GlyphFragmentInput {
+  float4 position [[position]];
+  uint glyph_id [[flat]];
+};
+
+vertex GlyphFragmentInput glyph_vertex(uint vertex_id [[vertex_id]],
+                                       uint glyph_id [[instance_id]],
+                                       constant Glyph *glyphs [[buffer(0)]],
+                                       constant float2 &viewport_size [[buffer(1)]]) {
+  float2 position = clipped_vertex(vertex_id, glyphs[glyph_id].bounds, glyphs[glyph_id].content_mask);
+  return GlyphFragmentInput{to_device_position(position, viewport_size), glyph_id};
+}
+
+// Glyphs are drawn at the size of their image, so no filtering is needed.
+float4 read_tile(Glyph glyph, float2 position, texture2d<float> page) {
+  return page.read(uint2(position - glyph.bounds.xy + glyph.tile.xy));
+}
+
+fragment float4 glyph_fragment(GlyphFragmentInput input [[stage_in]],
+                               constant Glyph *glyphs [[buffer(0)]],
+                               texture2d<float> page [[texture(0)]]) {
+  Glyph glyph = glyphs[input.glyph_id];
+  float4 color = glyph.color;
+  color.a *= read_tile(glyph, input.position.xy, page).r;
+  return color;
+}
+
+fragment float4 color_glyph_fragment(GlyphFragmentInput input [[stage_in]],
+                                     constant Glyph *glyphs [[buffer(0)]],
+                                     texture2d<float> page [[texture(0)]]) {
+  Glyph glyph = glyphs[input.glyph_id];
+  float4 color = read_tile(glyph, input.position.xy, page);
+  color.a *= glyph.color.a;
+  return color;
+}

@@ -1,9 +1,9 @@
 // Package gpui is a Go port of GPUI, Zed's GPU-accelerated UI framework.
 //
 // It currently opens native windows on macOS, lays out Div elements in them with
-// flexbox and block layout, and draws rectangles, borders and shadows. Call Run
-// from the main goroutine, and use App, Window and Canvas only from callbacks
-// that Run invokes.
+// flexbox and block layout, and draws text, rectangles, borders and shadows.
+// Call Run from the main goroutine, and use App, Window and Canvas only from
+// callbacks that Run invokes.
 package gpui
 
 import (
@@ -44,7 +44,10 @@ type WindowOptions struct {
 }
 
 // Window is an open window.
-type Window struct{ native *macos.Window }
+type Window struct {
+	app    *macos.App
+	native *macos.Window
+}
 
 // OpenWindow opens a centered window and brings it to the front.
 func (cx *App) OpenWindow(options WindowOptions) (*Window, error) {
@@ -55,7 +58,7 @@ func (cx *App) OpenWindow(options WindowOptions) (*Window, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Window{native: native}, nil
+	return &Window{app: cx.native, native: native}, nil
 }
 
 // OnClose sets the function called when the user or Close closes the window.
@@ -69,7 +72,7 @@ func (w *Window) Close() { w.native.Close() }
 // resize. The window is cleared to black first.
 func (w *Window) OnDraw(fn func(c *Canvas)) {
 	w.native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
-		fn(newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale)))
+		fn(newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale), w.app.Text()))
 	})
 }
 
