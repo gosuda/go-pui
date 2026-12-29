@@ -41,6 +41,8 @@ type interactivity struct {
 	focus            FocusHandle
 	focusStyle       []func(*DivElement)
 	focusVisible     []func(*DivElement)
+	tabIndex         *int // nil if Tab skips the element
+	tabGroup         *int // nil if not a group
 	keyDown          []func(KeyDownEvent, *Window, *App)
 	keyUp            []func(KeyUpEvent, *Window, *App)
 	modifiersChanged []func(ModifiersChangedEvent, *Window, *App)

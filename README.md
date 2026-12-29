@@ -40,7 +40,7 @@ Each stage must run end to end before the next one starts.
 | Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
-| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, scrolling, key events, focus, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Drag and drop and tab order are not supported yet |
+| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, scrolling, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Drag and drop is not supported yet |
 | Elements | Images, SVG, scrolling and virtualized lists | In progress: scroll containers and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, scrollbars, images and SVG are not supported yet |
 | Platforms | Linux and Windows | Not started |
 
