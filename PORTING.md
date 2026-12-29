@@ -55,9 +55,6 @@ Slug's README says its patent has been dedicated to the public domain and requir
 
 The first change that adds ported code must also update [NOTICE](NOTICE), which currently says only that the design is based on GPUI, to say that go-pui includes code ported from it.
 
-## Pull request checklist
+## Pull requests
 
-- [ ] The pull request names each source file and commit.
-- [ ] Every ported file has the header.
-- [ ] Third-party notices are kept, with license texts and `NOTICE` updated.
-- [ ] Nothing comes from the Zed editor repository or GPUI's assets.
+Name each source file and commit in the pull request, and complete the "Ported code" section of the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).

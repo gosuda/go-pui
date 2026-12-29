@@ -1,0 +1,34 @@
+name: Proposal
+description: Propose a feature, an API change or an answer to an open design question.
+labels: [enhancement]
+body:
+  - type: checkboxes
+    id: search
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the existing issues.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the smallest change that solves it. Include a Go API sketch if it affects the API.
+    validations:
+      required: true
+  - type: textarea
+    id: gpui
+    attributes:
+      label: How GPUI handles this
+      description: Link to the relevant GPUI code or documentation, and explain any intended difference.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and trade-offs

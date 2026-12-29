@@ -116,7 +116,7 @@ func main() {
 
 ## Contributing
 
-Feedback on the proposed API and the open questions is the most useful contribution right now. [Open an issue](https://github.com/gosuda/go-pui/issues) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
+Feedback on the proposed API and the open questions is the most useful contribution right now. Read the [contribution guide](CONTRIBUTING.md) for the issue and pull request rules. [Open an issue](https://github.com/gosuda/go-pui/issues/new/choose) before starting a large change, or talk to us on [Discord](https://discord.gg/SxSXVkp9JB).
 
 Before porting code from GPUI, read the [porting rules](PORTING.md). They cover allowed sources, file headers and third-party notices.
 

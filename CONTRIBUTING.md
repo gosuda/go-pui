@@ -1,0 +1,50 @@
+# Contributing to go-pui
+
+go-pui is at the design stage. Feedback on the [proposed API](README.md#proposed-api) and the [open questions](README.md#open-questions) is as useful as code.
+
+## Issues
+
+- Search existing issues first, and keep each issue to one topic.
+- Use the bug report form for wrong behavior, build failures and documentation errors.
+- Use the proposal form for API changes, features and answers to the open questions.
+- Ask general questions on [Discord](https://discord.gg/SxSXVkp9JB).
+- Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+Open an issue before you start a new public API, a new dependency, a new platform or a large port. Small fixes can go straight to a pull request.
+
+## Pull requests
+
+1. Branch from `main` and open the pull request against `main`.
+2. Keep one concern in each pull request. Leave unrelated refactoring and formatting out.
+3. Say what changed and why, and link the related issue.
+4. Add tests for behavior changes. If something cannot be tested automatically, describe the manual check.
+5. List the checks you ran, with the operating system and architecture. Say what you did not test.
+6. For visible UI changes, include a screenshot or recording.
+7. Update the documentation that the change affects.
+8. Open a draft while the work is incomplete.
+
+You may use AI tools, but you are responsible for the result. Review and understand the change, and check where its code came from.
+
+## Checks
+
+Once the repository contains Go packages, run these before you open a pull request that changes Go code:
+
+```sh
+gofmt -l .
+go vet ./...
+go test ./...
+```
+
+`gofmt -l .` must print nothing.
+
+## Commits
+
+Start the subject with a type, then a short imperative description: `docs: add porting rules`. Use `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` or `chore`.
+
+## Ported code
+
+Read [PORTING.md](PORTING.md) before copying or translating code from GPUI or any other project. It covers allowed sources, file headers and third-party notices.
+
+## License
+
+Contributions are accepted under [Apache-2.0](LICENSE), as described in section 5 of the license.
