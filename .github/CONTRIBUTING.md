@@ -51,6 +51,8 @@ go test ./...
 
 `gofmt -l .` must print nothing. The tests briefly open windows, so run them in a logged-in desktop session.
 
+[CI](workflows/ci.yml) runs these checks on every pull request, on arm64 and amd64 Macs. It also runs the tests with the race detector and without cgo, and checks that `go.mod` is tidy.
+
 ## Commits
 
 Start the subject with a type, then a short imperative description: `docs: add porting rules`. Use `feat`, `fix`, `docs`, `test`, `refactor`, `build`, `ci` or `chore`.
