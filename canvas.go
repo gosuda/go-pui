@@ -5,6 +5,7 @@
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/geometry.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/util.rs
 
 package gpui
 
@@ -69,35 +70,74 @@ type BoxShadow struct {
 // Canvas draws one frame of a window. Later calls paint over earlier ones. It
 // is only valid during the OnDraw callback that receives it.
 type Canvas struct {
-	scene *scene.Scene
-	size  Size
-	scale float32
+	scene   *scene.Scene
+	size    Size
+	scale   float32
+	mask    scene.Rect // clips everything painted
+	opacity float32    // multiplies the alpha of everything painted
+}
+
+func newCanvas(s *scene.Scene, size Size, scale float32) *Canvas {
+	c := &Canvas{scene: s, size: size, scale: scale, opacity: 1}
+	c.mask = c.scaleBounds(Bounds{Size: size}, floor)
+	return c
 }
 
 // Size returns the size of the window's content area.
 func (c *Canvas) Size() Size { return c.size }
 
+// clipped returns a canvas that paints only inside b and the current mask.
+func (c Canvas) clipped(b Bounds) *Canvas {
+	c.mask = intersect(c.mask, c.scaleBounds(b, floor))
+	return &c
+}
+
+// faded returns a canvas that multiplies the alpha of all colors by opacity.
+func (c Canvas) faded(opacity float32) *Canvas {
+	c.opacity *= min(max(0, opacity), 1)
+	return &c
+}
+
+func (c *Canvas) color(v Color) scene.Color {
+	v.A *= c.opacity
+	return scene.Color(v)
+}
+
+func intersect(a, b scene.Rect) scene.Rect {
+	left, top := max(a.X, b.X), max(a.Y, b.Y)
+	return scene.Rect{
+		X:      left,
+		Y:      top,
+		Width:  max(0, min(a.X+a.Width, b.X+b.Width)-left),
+		Height: max(0, min(a.Y+a.Height, b.Y+b.Height)-top),
+	}
+}
+
+func empty(r scene.Rect) bool { return r.Width <= 0 || r.Height <= 0 }
+
 // PaintQuad draws q, aligned to device pixels.
 func (c *Canvas) PaintQuad(q Quad) {
 	bounds := c.scaleBounds(q.Bounds, round)
 	widths := scene.Edges{
-		Top:    c.borderWidth(q.BorderWidths.Top),
-		Right:  c.borderWidth(q.BorderWidths.Right),
-		Bottom: c.borderWidth(q.BorderWidths.Bottom),
-		Left:   c.borderWidth(q.BorderWidths.Left),
+		Top:    strokeWidth(q.BorderWidths.Top, c.scale),
+		Right:  strokeWidth(q.BorderWidths.Right, c.scale),
+		Bottom: strokeWidth(q.BorderWidths.Bottom, c.scale),
+		Left:   strokeWidth(q.BorderWidths.Left, c.scale),
 	}
 	if widths == (scene.Edges{}) {
 		q.BorderColor = Color{}
 	}
-	if bounds.Width <= 0 || bounds.Height <= 0 || (q.Background.A <= 0 && q.BorderColor.A <= 0) {
+	background, borderColor := c.color(q.Background), c.color(q.BorderColor)
+	if empty(bounds) || empty(intersect(bounds, c.mask)) || (background.A <= 0 && borderColor.A <= 0) {
 		return
 	}
 	c.scene.AddQuad(scene.Quad{
 		Bounds:       bounds,
 		CornerRadii:  c.scaleRadii(q.CornerRadii, bounds),
 		BorderWidths: widths,
-		Background:   scene.Color(q.Background),
-		BorderColor:  scene.Color(q.BorderColor),
+		Background:   background,
+		BorderColor:  borderColor,
+		ContentMask:  c.mask,
 	})
 }
 
@@ -108,10 +148,16 @@ func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
 	bounds.Origin.Y += shadow.Offset.Y - spread
 	bounds.Size.Width += 2 * spread
 	bounds.Size.Height += 2 * spread
-	if bounds.Size.Width <= 0 || bounds.Size.Height <= 0 || shadow.Color.A <= 0 {
+	color := c.color(shadow.Color)
+	if bounds.Size.Width <= 0 || bounds.Size.Height <= 0 || color.A <= 0 {
 		return
 	}
 	shape := c.scaleBounds(bounds, floor)
+	blur := max(0, float32(shadow.BlurRadius)*c.scale)
+	blurred := scene.Rect{X: shape.X - 3*blur, Y: shape.Y - 3*blur, Width: shape.Width + 6*blur, Height: shape.Height + 6*blur}
+	if empty(intersect(blurred, c.mask)) {
+		return
+	}
 	c.scene.AddShadow(scene.Shadow{
 		Bounds: shape,
 		CornerRadii: c.scaleRadii(Corners{
@@ -120,12 +166,16 @@ func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
 			BottomRight: spreadRadius(radii.BottomRight, spread),
 			BottomLeft:  spreadRadius(radii.BottomLeft, spread),
 		}, shape),
-		Color:      scene.Color(shadow.Color),
-		BlurRadius: max(0, float32(shadow.BlurRadius)*c.scale),
+		Color:       color,
+		ContentMask: c.mask,
+		BlurRadius:  blur,
 	})
 }
 
-func round(v float32) float32 { return float32(math.Round(float64(v))) }
+// round returns the nearest integer, and the one closer to zero for ties.
+func round(v float32) float32 {
+	return float32(math.Copysign(math.Ceil(math.Abs(float64(v))-0.5), float64(v)))
+}
 
 func floor(v float32) float32 { return float32(math.Floor(float64(v))) }
 
@@ -138,12 +188,12 @@ func (c *Canvas) scaleBounds(b Bounds, snap func(float32) float32) scene.Rect {
 	return scene.Rect{X: left, Y: top, Width: right - left, Height: bottom - top}
 }
 
-// borderWidth converts w to whole device pixels, keeping thin borders visible.
-func (c *Canvas) borderWidth(w Pixels) float32 {
+// strokeWidth converts w to whole device pixels, keeping thin borders visible.
+func strokeWidth(w Pixels, scale float32) float32 {
 	if w <= 0 {
 		return 0
 	}
-	return max(1, round(float32(w)*c.scale))
+	return max(1, round(float32(w)*scale))
 }
 
 // scaleRadii converts r to device pixels and limits it to half the shorter side.

@@ -26,12 +26,14 @@ type Quad struct {
 	BorderWidths Edges
 	Background   Color
 	BorderColor  Color
+	ContentMask  Rect // nothing is drawn outside it
 }
 
 type Shadow struct {
 	Bounds      Rect // the shape that casts the shadow, without the blur
 	CornerRadii Corners
 	Color       Color
+	ContentMask Rect
 	BlurRadius  float32 // standard deviation of the blur
 	_           [3]float32
 }

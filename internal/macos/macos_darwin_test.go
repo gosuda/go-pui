@@ -79,7 +79,8 @@ var scenarios = map[string]func() error{
 			}
 			w.OnDraw(func(s *scene.Scene, width, height, scale float64) {
 				widths = append(widths, width)
-				s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: 50, Height: 50}, Background: scene.Color{R: 1, A: 1}})
+				bounds := scene.Rect{Width: 50, Height: 50}
+				s.AddQuad(scene.Quad{Bounds: bounds, Background: scene.Color{R: 1, A: 1}, ContentMask: bounds})
 				got := objc.Send[size](w.layer, sel("drawableSize"))
 				if got != (size{width * scale, height * scale}) {
 					app.startErr = fmt.Errorf("drawable size = %v", got)

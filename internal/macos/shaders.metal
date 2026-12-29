@@ -16,12 +16,14 @@ struct Quad {
   float4 border_widths; // top, right, bottom, left
   float4 background;
   float4 border_color;
+  float4 content_mask;
 };
 
 struct Shadow {
   float4 bounds;
   float4 corner_radii;
   float4 color;
+  float4 content_mask;
   float4 blur_radius; // only x is used
 };
 
@@ -31,6 +33,13 @@ float2 unit_vertex(uint vertex_id) {
 
 float4 to_device_position(float2 position, float2 viewport_size) {
   return float4(position / viewport_size * float2(2., -2.) + float2(-1., 1.), 0., 1.);
+}
+
+// Returns a corner of the part of bounds that is inside mask.
+float2 clipped_vertex(uint vertex_id, float4 bounds, float4 mask) {
+  float2 origin = max(bounds.xy, mask.xy);
+  float2 corner = min(bounds.xy + bounds.zw, mask.xy + mask.zw);
+  return origin + unit_vertex(vertex_id) * max(corner - origin, 0.);
 }
 
 // Selects the corner value based on the quadrant.
@@ -81,8 +90,7 @@ vertex QuadFragmentInput quad_vertex(uint vertex_id [[vertex_id]],
                                      uint quad_id [[instance_id]],
                                      constant Quad *quads [[buffer(0)]],
                                      constant float2 &viewport_size [[buffer(1)]]) {
-  float4 bounds = quads[quad_id].bounds;
-  float2 position = bounds.xy + unit_vertex(vertex_id) * bounds.zw;
+  float2 position = clipped_vertex(vertex_id, quads[quad_id].bounds, quads[quad_id].content_mask);
   return QuadFragmentInput{to_device_position(position, viewport_size), quad_id};
 }
 
@@ -223,8 +231,8 @@ vertex ShadowFragmentInput shadow_vertex(uint vertex_id [[vertex_id]],
   Shadow shadow = shadows[shadow_id];
   // Leave room for the tail of the blur.
   float margin = 3. * shadow.blur_radius.x;
-  float2 position = shadow.bounds.xy - margin +
-                    unit_vertex(vertex_id) * (shadow.bounds.zw + 2. * margin);
+  float4 blurred = float4(shadow.bounds.xy - margin, shadow.bounds.zw + 2. * margin);
+  float2 position = clipped_vertex(vertex_id, blurred, shadow.content_mask);
   PreparedBlurredRoundedRect blur = prepare_blurred_rounded_rect(
       shadow.bounds.zw, shadow.corner_radii, shadow.blur_radius.x);
   return ShadowFragmentInput{to_device_position(position, viewport_size),

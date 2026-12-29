@@ -1,8 +1,9 @@
 // Package gpui is a Go port of GPUI, Zed's GPU-accelerated UI framework.
 //
-// It currently opens native windows on macOS and draws rectangles, borders and
-// shadows in them. Call Run from the main goroutine, and use App, Window and
-// Canvas only from callbacks that Run invokes.
+// It currently opens native windows on macOS, lays out Div elements in them with
+// flexbox and block layout, and draws rectangles, borders and shadows. Call Run
+// from the main goroutine, and use App, Window and Canvas only from callbacks
+// that Run invokes.
 package gpui
 
 import (
@@ -68,8 +69,15 @@ func (w *Window) Close() { w.native.Close() }
 // resize. The window is cleared to black first.
 func (w *Window) OnDraw(fn func(c *Canvas)) {
 	w.native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
-		fn(&Canvas{scene: s, size: Size{Width: Pixels(width), Height: Pixels(height)}, scale: float32(scale)})
+		fn(newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale)))
 	})
+}
+
+// OnRender sets the function that builds the window's content and requests a
+// frame. It replaces OnDraw. The element it returns is laid out in the whole
+// window; use SizeFull to fill it.
+func (w *Window) OnRender(fn func() Element) {
+	w.OnDraw(func(c *Canvas) { c.paintElement(fn()) })
 }
 
 // Refresh requests a new frame. Requests before the next frame are combined.

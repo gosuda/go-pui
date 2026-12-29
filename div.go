@@ -1,0 +1,143 @@
+// Copyright 2022 - 2025 Zed Industries, Inc.
+// Copyright 2026 The go-pui Authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Ported from GPUI and modified for Go:
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/elements/div.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/elements/interactivity.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/style.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/taffy.rs
+// https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window/style.rs
+
+package gpui
+
+import "github.com/gosuda/go-pui/internal/layout"
+
+// DivElement is a box that holds other elements. Create one with Div. Its
+// methods set styles or add children, and return the same element so that calls
+// can be chained.
+type DivElement struct {
+	// layout holds the styles that do not depend on the display scale.
+	layout layout.Style
+
+	// A nil length is the default: zero for margin, padding and gap, and auto
+	// for the others.
+	inset, margin, padding layout.Rect[Length]
+	size, minSize, maxSize layout.Size[Length]
+	gap                    layout.Size[Length]
+	basis                  Length
+	border                 Edges
+
+	background  Color
+	borderColor Color
+	radii       Corners
+	shadows     []BoxShadow
+	opacity     float32
+	invisible   bool
+
+	children []Element
+}
+
+// Div returns an empty box.
+func Div() *DivElement {
+	d := &DivElement{layout: layout.DefaultStyle(), opacity: 1}
+	d.layout.Display = layout.DisplayBlock
+	d.layout.Position = layout.Relative
+	return d
+}
+
+// Child adds a child. Later children are drawn over earlier ones.
+func (d *DivElement) Child(child Element) *DivElement { return d.Children(child) }
+
+// Children adds children in order.
+func (d *DivElement) Children(children ...Element) *DivElement {
+	d.children = append(d.children, children...)
+	return d
+}
+
+func (d *DivElement) build(tree *layout.Tree, scale float32) box {
+	b := box{paint: d.paint}
+	nodes := make([]layout.NodeID, len(d.children))
+	for i, child := range d.children {
+		built := child.build(tree, scale)
+		b.children = append(b.children, built)
+		nodes[i] = built.node
+	}
+	b.node = tree.NewNode(d.layoutStyle(scale), nodes...)
+	return b
+}
+
+func (d *DivElement) layoutStyle(scale float32) layout.Style {
+	length := func(v Length, unset layout.Length) layout.Length {
+		if v == nil {
+			return unset
+		}
+		return v.toLayout(scale)
+	}
+	size := func(s layout.Size[Length], unset layout.Length) layout.Size[layout.Length] {
+		return layout.Size[layout.Length]{Width: length(s.Width, unset), Height: length(s.Height, unset)}
+	}
+	rect := func(r layout.Rect[Length], unset layout.Length) layout.Rect[layout.Length] {
+		return layout.Rect[layout.Length]{
+			Left:   length(r.Left, unset),
+			Right:  length(r.Right, unset),
+			Top:    length(r.Top, unset),
+			Bottom: length(r.Bottom, unset),
+		}
+	}
+	zero := layout.Px(0)
+	style := d.layout
+	style.Inset = rect(d.inset, layout.Auto)
+	style.Margin = rect(d.margin, zero)
+	style.Padding = rect(d.padding, zero)
+	style.Border = layout.Rect[layout.Length]{
+		Left:   layout.Px(strokeWidth(d.border.Left, scale)),
+		Right:  layout.Px(strokeWidth(d.border.Right, scale)),
+		Top:    layout.Px(strokeWidth(d.border.Top, scale)),
+		Bottom: layout.Px(strokeWidth(d.border.Bottom, scale)),
+	}
+	style.Size = size(d.size, layout.Auto)
+	style.MinSize = size(d.minSize, layout.Auto)
+	style.MaxSize = size(d.maxSize, layout.Auto)
+	style.Gap = size(d.gap, zero)
+	style.FlexBasis = length(d.basis, layout.Auto)
+	return style
+}
+
+func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
+	if d.invisible || d.layout.Display == layout.DisplayNone {
+		return
+	}
+	c = c.faded(d.opacity)
+	limit := max(0, min(bounds.Size.Width, bounds.Size.Height)/2)
+	radii := Corners{
+		TopLeft:     min(d.radii.TopLeft, limit),
+		TopRight:    min(d.radii.TopRight, limit),
+		BottomRight: min(d.radii.BottomRight, limit),
+		BottomLeft:  min(d.radii.BottomLeft, limit),
+	}
+	for _, shadow := range d.shadows {
+		c.PaintShadow(bounds, radii, shadow)
+	}
+	c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
+	if d.layout.Overflow.X == layout.Visible {
+		children(c)
+	} else {
+		children(c.clipped(d.overflowBounds(bounds)))
+	}
+	// The border covers children that overlap it.
+	c.PaintQuad(Quad{Bounds: bounds, CornerRadii: radii, BorderWidths: d.border, BorderColor: d.borderColor})
+}
+
+// overflowBounds returns the area children are clipped to, which leaves out
+// visible borders.
+func (d *DivElement) overflowBounds(bounds Bounds) Bounds {
+	if d.borderColor.A <= 0 {
+		return bounds
+	}
+	bounds.Origin.X += d.border.Left
+	bounds.Origin.Y += d.border.Top
+	bounds.Size.Width -= d.border.Left + d.border.Right
+	bounds.Size.Height -= d.border.Top + d.border.Bottom
+	return bounds
+}

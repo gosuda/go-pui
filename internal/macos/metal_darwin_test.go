@@ -13,8 +13,20 @@ const side = 100
 type pixel struct{ R, G, B int }
 
 // render draws s offscreen and returns a function that reads its pixels.
+// Primitives without a content mask are not clipped.
 func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
 	t.Helper()
+	unclipped := scene.Rect{Width: side, Height: side}
+	for i := range s.Quads {
+		if s.Quads[i].ContentMask == (scene.Rect{}) {
+			s.Quads[i].ContentMask = unclipped
+		}
+	}
+	for i := range s.Shadows {
+		if s.Shadows[i].ContentMask == (scene.Rect{}) {
+			s.Shadows[i].ContentMask = unclipped
+		}
+	}
 	runtime.LockOSThread() // autorelease pools belong to a thread
 	defer runtime.UnlockOSThread()
 	if err := loadAppKit(); err != nil {
@@ -150,4 +162,24 @@ func TestShadowBlur(t *testing.T) {
 
 func TestEmptyScene(t *testing.T) {
 	expect(t, render(t, &scene.Scene{}), 50, 50, black)
+}
+
+func TestContentMaskClips(t *testing.T) {
+	var s scene.Scene
+	mask := scene.Rect{X: 20, Y: 30, Width: 30, Height: 20}
+	s.AddQuad(scene.Quad{Bounds: scene.Rect{X: 10, Y: 10, Width: 80, Height: 80}, Background: red, ContentMask: mask})
+	at := render(t, &s)
+	for _, p := range [][2]int{{20, 30}, {49, 49}} {
+		expect(t, at, p[0], p[1], pixel{R: 255})
+	}
+	for _, p := range [][2]int{{19, 30}, {20, 29}, {50, 49}, {49, 50}} {
+		expect(t, at, p[0], p[1], black)
+	}
+
+	s = scene.Scene{}
+	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 4,
+		ContentMask: scene.Rect{X: 50, Width: 50, Height: 100}})
+	at = render(t, &s)
+	expect(t, at, 49, 50, black)
+	expect(t, at, 50, 50, pixel{255, 255, 255})
 }
