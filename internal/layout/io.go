@@ -130,6 +130,9 @@ func translateCandidates(candidates []oofCandidate, offset Point[float32]) {
 type oofArea struct {
 	size   Size[float32]
 	offset Point[float32]
+	// grid is set if the containing block is a grid container. The boxes then go
+	// into the grid area that their placement selects.
+	grid *gridLines
 }
 
 // Output is the result of laying out one node.

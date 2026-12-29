@@ -346,7 +346,8 @@ func (b *block) placeItems(mode RunMode) blockFlow {
 		optMargin := mapRect(it.style.Margin, func(l Length) Float { return l.resolve(Some(b.innerWidth)) })
 		margin := mapRect(optMargin, func(v Float) float32 { return v.UnwrapOr(0) })
 		stretch := fmax(b.innerWidth-margin.Left-margin.Right, 0)
-		justify := it.style.JustifySelf.UnwrapOr(Align{}).resolveSelf(it.style.Direction, b.style.Direction, true)
+		justify := it.style.JustifySelf.UnwrapOr(b.style.JustifyItems).
+			resolveSelf(it.style.Direction, b.style.Direction, true)
 		aligned := justify.Keyword != Normal && justify.Keyword != Stretch
 
 		out := b.tree.layoutChild(it.node, &Input{
@@ -452,7 +453,8 @@ func (b *block) commit() []oofCandidate {
 			candidates = append(candidates, it.candidates...)
 			continue
 		}
-		justify := it.style.JustifySelf.UnwrapOr(Align{}).resolveSelf(it.style.Direction, b.style.Direction, true)
+		justify := it.style.JustifySelf.UnwrapOr(b.style.JustifyItems).
+			resolveSelf(it.style.Direction, b.style.Direction, true)
 		align := it.style.AlignSelf.UnwrapOr(Align{}).resolveSelf(it.style.Direction, b.style.Direction, false)
 		candidates = append(candidates, oofCandidate{
 			node:     it.node,

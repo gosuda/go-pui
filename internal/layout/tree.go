@@ -8,7 +8,7 @@
 // https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/src/tree/traits.rs
 // https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/src/compute/mod.rs
 
-// Package layout computes CSS flexbox and block layouts.
+// Package layout computes CSS flexbox, grid and block layouts.
 package layout
 
 import "slices"
@@ -190,6 +190,8 @@ func (t *Tree) layoutChild(node NodeID, in *Input) Output {
 		t.layoutHidden(node)
 	case len(n.children) > 0 && n.style.Display == DisplayBlock:
 		out = computeBlock(t, node, in)
+	case len(n.children) > 0 && n.style.Display == DisplayGrid:
+		out = computeGrid(t, node, in)
 	case len(n.children) > 0:
 		out = computeFlexbox(t, node, in)
 	default:

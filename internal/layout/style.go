@@ -25,6 +25,7 @@ const (
 	kindFitContentPercent
 	kindStretch
 	kindContent
+	kindFr
 )
 
 // Length is a style length. The zero value is auto.
@@ -56,6 +57,13 @@ func FitContentPx(limit float32) Length { return Length{kindFitContentPx, limit}
 // FitContentPercent takes a fraction, like Percent.
 func FitContentPercent(limit float32) Length { return Length{kindFitContentPercent, limit} }
 
+// Fr is a share of the free space of a grid. It has a meaning only for
+// TrackSize.Max.
+func Fr(v float32) Length { return Length{kindFr, v} }
+
+// sizingKeyword reports whether l is a keyword of Style.Size other than auto.
+func (l Length) sizingKeyword() bool { return l.kind >= kindMinContent && l.kind <= kindStretch }
+
 // resolve returns the length in pixels. It is absent for keywords, and for a
 // percentage of an absent basis.
 func (l Length) resolve(basis Float) Float {
@@ -86,6 +94,8 @@ const (
 	DisplayFlex Display = iota
 	// DisplayBlock stacks the children vertically and collapses their margins.
 	DisplayBlock
+	// DisplayGrid places the children in rows and columns.
+	DisplayGrid
 	// DisplayNone hides the node and its descendants.
 	DisplayNone
 )
@@ -243,6 +253,14 @@ type Style struct {
 	FlexBasis     Length
 	FlexGrow      float32
 	FlexShrink    float32
+
+	// JustifyItems is the default of JustifySelf for the items of a grid.
+	JustifyItems Align
+	// Grid is nil for a grid without a template. It is a pointer to keep the
+	// styles of all other nodes small.
+	Grid *GridTemplate
+	// GridRow and GridColumn place the node in its parent.
+	GridRow, GridColumn Line[GridPlacement]
 }
 
 func DefaultStyle() Style {

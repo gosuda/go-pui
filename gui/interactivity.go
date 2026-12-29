@@ -142,6 +142,10 @@ func (w *Window) styled(d *DivElement, key elementKey) *DivElement {
 	changed.shadows = slices.Clip(d.shadows)
 	changed.text = slices.Clip(d.text)
 	changed.children = slices.Clip(d.children)
+	if d.layout.Grid != nil {
+		grid := *d.layout.Grid
+		changed.layout.Grid = &grid
+	}
 	for _, style := range styles {
 		style(&changed)
 	}
