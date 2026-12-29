@@ -12,7 +12,7 @@ type stepper struct{ value int }
 
 func (s *stepper) button(cx *gui.Context[stepper], label string, step int) gui.Element {
 	return gui.Div().ID(label).Flex().JustifyCenter().ItemsCenter().Size(gui.Px(48)).
-		Rounded(8).Bg(gui.RGB(0x2563eb)).
+		Rounded(8).Bg(gui.RGB(0x2563eb)).Cursor(gui.CursorPointingHand).
 		Hover(func(d *gui.DivElement) { d.Bg(gui.RGB(0x3b82f6)) }).
 		Active(func(d *gui.DivElement) { d.Bg(gui.RGB(0x1e40af)) }).
 		OnClick(cx.Listener(func(s *stepper, _ gui.ClickEvent, _ *gui.Window, cx *gui.Context[stepper]) {

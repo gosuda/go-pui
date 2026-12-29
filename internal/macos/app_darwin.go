@@ -78,6 +78,7 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("displayLayer:"), Fn: displayLayer},
 		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: acceptsFirstMouse},
+		{Cmd: sel("resetCursorRects"), Fn: resetCursorRects},
 		{Cmd: sel("acceptsFirstResponder"), Fn: acceptsFirstResponder},
 		{Cmd: sel("keyDown:"), Fn: keyDown},
 		{Cmd: sel("keyUp:"), Fn: keyChanged},
