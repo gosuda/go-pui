@@ -10,6 +10,7 @@ go.work
 go.work.sum
 /.gjc/
 /.codegraph/
+/.openidea/
 
 # macOS
 .DS_Store

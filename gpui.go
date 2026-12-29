@@ -1,0 +1,61 @@
+// Package gpui is a Go port of GPUI, Zed's GPU-accelerated UI framework.
+//
+// It currently opens native windows on macOS and runs their event loop. All
+// functions and methods must be called on the main thread: Run from the main
+// goroutine, and the rest from callbacks that Run invokes.
+package gpui
+
+import "github.com/gosuda/go-pui/internal/macos"
+
+// Pixels is a length in logical pixels, independent of display scale.
+type Pixels float32
+
+// Px returns v as Pixels.
+func Px(v float32) Pixels { return Pixels(v) }
+
+// Size is a width and height.
+type Size struct{ Width, Height Pixels }
+
+// App is the running application.
+type App struct{ native *macos.App }
+
+// Run starts the application, calls start once it has launched, and blocks
+// until App.Quit. If start fails, Run stops and returns its error. Run can be
+// called once per process.
+func Run(start func(cx *App) error) error {
+	return macos.Run(func(native *macos.App) error {
+		return start(&App{native: native})
+	})
+}
+
+// Quit stops the event loop, which makes Run return. Closing the last window
+// does not quit on its own.
+func (cx *App) Quit() { cx.native.Quit() }
+
+// WindowOptions configures a new window.
+type WindowOptions struct {
+	Title string
+	// Size is the size of the content area. The zero value means 800 by 600.
+	Size Size
+}
+
+// Window is an open window.
+type Window struct{ native *macos.Window }
+
+// OpenWindow opens a centered window and brings it to the front.
+func (cx *App) OpenWindow(options WindowOptions) (*Window, error) {
+	if options.Size == (Size{}) {
+		options.Size = Size{Width: 800, Height: 600}
+	}
+	native, err := cx.native.OpenWindow(options.Title, float64(options.Size.Width), float64(options.Size.Height))
+	if err != nil {
+		return nil, err
+	}
+	return &Window{native: native}, nil
+}
+
+// OnClose sets the function called when the user or Close closes the window.
+func (w *Window) OnClose(fn func()) { w.native.OnClose(fn) }
+
+// Close closes the window. Closing a closed window does nothing.
+func (w *Window) Close() { w.native.Close() }

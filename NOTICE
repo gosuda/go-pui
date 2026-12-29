@@ -3,7 +3,7 @@ Copyright 2026 The go-pui Authors
 
 This product is licensed under the Apache License, Version 2.0. See LICENSE.
 
-The design of go-pui is based on GPUI
+The design of go-pui is based on GPUI, and go-pui includes code ported from it
 (https://github.com/zed-industries/gpui).
 Copyright 2022 - 2025 Zed Industries, Inc.
 Licensed under the Apache License, Version 2.0.

@@ -7,7 +7,7 @@
 go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is at the design stage. This repository has no usable code yet, and everything below describes the intended design.
+> go-pui is in early development. Today it only opens empty native windows on macOS. Elements, styling and rendering described below are the intended design.
 
 ```go
 func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.Element {
@@ -35,7 +35,7 @@ Each stage must run end to end before the next one starts.
 
 | Stage | Scope | State |
 |---|---|---|
-| Window | Native window and event loop on macOS | Not started |
+| Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Not started |
 | Layout | `Div`, flexbox and styling methods | Not started |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Not started |
@@ -43,6 +43,14 @@ Each stage must run end to end before the next one starts.
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | Not started |
 | Elements | Images, SVG, scrolling and virtualized lists | Not started |
 | Platforms | Linux and Windows | Not started |
+
+To try the current stage on macOS, run this from a checkout. It opens an empty window and exits when you close it:
+
+```sh
+go run ./examples/window
+```
+
+Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 
 GPUI also runs in the browser and has experimental iOS support. Both are out of scope for now.
 
@@ -109,7 +117,6 @@ func main() {
 
 | Question | Options or constraint |
 |---|---|
-| Native bindings | cgo, or cgo-free calls into system libraries |
 | Layout engine | Port [Taffy](https://github.com/DioxusLabs/taffy), which GPUI uses, or adopt an existing Go flexbox implementation |
 | Entity lifetime | Rust releases an entity when its last handle drops; Go needs an explicit rule for entities and their subscriptions |
 | Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times |

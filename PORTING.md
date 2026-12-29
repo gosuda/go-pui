@@ -51,10 +51,6 @@ Known cases, from a comment search of GPUI at commit [`65540dc`](https://github.
 
 Slug's README says its patent has been dedicated to the public domain and requires credit in distributed software. Check the current README before porting that shader code.
 
-## First port
-
-The first change that adds ported code must also update [NOTICE](NOTICE), which currently says only that the design is based on GPUI, to say that go-pui includes code ported from it.
-
 ## Pull requests
 
 Name each source file and commit in the pull request, and complete the "Ported code" section of the [pull request template](.github/PULL_REQUEST_TEMPLATE.md).

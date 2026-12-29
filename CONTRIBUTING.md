@@ -1,6 +1,6 @@
 # Contributing to go-pui
 
-go-pui is at the design stage. Feedback on the [proposed API](README.md#proposed-api) and the [open questions](README.md#open-questions) is as useful as code.
+go-pui is in early development. Feedback on the [proposed API](README.md#proposed-api) and the [open questions](README.md#open-questions) is as useful as code.
 
 ## Issues
 
@@ -27,7 +27,7 @@ You may use AI tools, but you are responsible for the result. Review and underst
 
 ## Checks
 
-Once the repository contains Go packages, run these before you open a pull request that changes Go code:
+Run these on macOS before you open a pull request that changes Go code:
 
 ```sh
 gofmt -l .
@@ -35,7 +35,7 @@ go vet ./...
 go test ./...
 ```
 
-`gofmt -l .` must print nothing.
+`gofmt -l .` must print nothing. The tests briefly open windows, so run them in a logged-in desktop session.
 
 ## Commits
 
