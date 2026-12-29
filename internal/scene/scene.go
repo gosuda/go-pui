@@ -46,6 +46,23 @@ type Glyph struct {
 	Color       Color // only the alpha applies to color glyphs
 }
 
+// Image is a part of a texture.
+type Image struct {
+	Bounds      Rect
+	CornerRadii Corners
+	ContentMask Rect
+	Source      Rect // the part, as fractions of the size of the texture
+	Opacity     float32
+	_           [3]float32
+}
+
+// Texture is the picture that images show. Do not change it: the renderer
+// copies it to the GPU once, and keeps the copy as long as the Texture is in use.
+type Texture struct {
+	Width, Height int
+	Pixels        []byte // RGBA with premultiplied alpha, without gaps between rows
+}
+
 // Tile locates a glyph's image in the atlas. It is empty for glyphs that draw
 // nothing.
 type Tile struct {
@@ -62,20 +79,23 @@ const (
 	Shadows
 	Glyphs
 	ColorGlyphs // stored in Scene.Glyphs too
+	Images
 )
 
 // Batch is a run of consecutive primitives of one kind.
 type Batch struct {
 	Kind         Kind
-	Page         int // atlas page, for glyphs
+	Page         int // atlas page for glyphs, index in Scene.Textures for images
 	Start, Count int
 }
 
 type Scene struct {
-	Quads   []Quad
-	Shadows []Shadow
-	Glyphs  []Glyph
-	Batches []Batch
+	Quads    []Quad
+	Shadows  []Shadow
+	Glyphs   []Glyph
+	Images   []Image
+	Textures []*Texture
+	Batches  []Batch
 }
 
 func (s *Scene) AddQuad(q Quad) {
@@ -93,6 +113,14 @@ func (s *Scene) AddShadow(shadow Shadow) {
 func (s *Scene) AddGlyph(kind Kind, page int, g Glyph) {
 	s.extend(kind, page, len(s.Glyphs))
 	s.Glyphs = append(s.Glyphs, g)
+}
+
+func (s *Scene) AddImage(t *Texture, i Image) {
+	if n := len(s.Textures); n == 0 || s.Textures[n-1] != t {
+		s.Textures = append(s.Textures, t)
+	}
+	s.extend(Images, len(s.Textures)-1, len(s.Images))
+	s.Images = append(s.Images, i)
 }
 
 func (s *Scene) extend(kind Kind, page, start int) {

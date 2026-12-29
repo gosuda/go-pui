@@ -159,6 +159,7 @@ func displayLayer(view objc.ID, _ objc.SEL, _ objc.ID) {
 	})
 
 	current.renderer.atlas.trim()
+	current.renderer.textures.trim()
 	var s scene.Scene
 	if w.onDraw != nil {
 		w.onDraw(&s, bounds.Width, bounds.Height, scale)

@@ -39,8 +39,9 @@ type clearColor struct{ R, G, B, A float64 }
 
 type renderer struct {
 	device, queue objc.ID
-	pipelines     [4]objc.ID // by scene.Kind
+	pipelines     [5]objc.ID // by scene.Kind
 	atlas         *atlas
+	textures      textures
 }
 
 func newRenderer() (*renderer, error) {
@@ -71,12 +72,14 @@ func newRenderer() (*renderer, error) {
 		scene.Shadows:     {"shadow_vertex", "shadow_fragment"},
 		scene.Glyphs:      {"glyph_vertex", "glyph_fragment"},
 		scene.ColorGlyphs: {"glyph_vertex", "color_glyph_fragment"},
+		scene.Images:      {"image_vertex", "image_fragment"},
 	} {
 		if r.pipelines[kind], err = r.newPipeline(library, functions[0], functions[1]); err != nil {
 			return nil, err
 		}
 	}
 	r.atlas = newAtlas(r.device)
+	r.textures = textures{}
 	return r, nil
 }
 
@@ -144,6 +147,11 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 		return 0, err
 	}
 	defer glyphs.Send(sel("release"))
+	images, err := newInstanceBuffer(r.device, s.Images)
+	if err != nil {
+		return 0, err
+	}
+	defer images.Send(sel("release"))
 
 	pass := class("MTLRenderPassDescriptor").Send(sel("renderPassDescriptor"))
 	color := pass.Send(sel("colorAttachments")).Send(sel("objectAtIndexedSubscript:"), uint(0))
@@ -171,6 +179,13 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 			instances = glyphs
 			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]
 			encoder.Send(sel("setFragmentTexture:atIndex:"), page.texture, uint(0))
+		case scene.Images:
+			instances = images
+			texture := r.texture(s.Textures[batch.Page])
+			if texture == 0 {
+				continue
+			}
+			encoder.Send(sel("setFragmentTexture:atIndex:"), texture, uint(0))
 		}
 		encoder.Send(sel("setRenderPipelineState:"), r.pipelines[batch.Kind])
 		encoder.Send(sel("setVertexBuffer:offset:atIndex:"), instances, uint(0), uint(0))

@@ -36,6 +36,9 @@ type DivElement struct {
 	invisible   bool
 	text        []func(*textStyle) // changes to the inherited text style
 
+	image *Image // nil unless the element is an Img
+	fit   ObjectFit
+
 	children []Element
 
 	interactivity interactivity
@@ -128,6 +131,9 @@ func (d *DivElement) layoutStyle(scale float32) layout.Style {
 	style.MaxSize = size(d.maxSize, layout.Auto)
 	style.Gap = size(d.gap, zero)
 	style.FlexBasis = length(d.basis, layout.Auto)
+	if d.image != nil {
+		d.sizeToImage(&style, scale)
+	}
 	return style
 }
 
@@ -144,6 +150,9 @@ func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
 		c.PaintShadow(bounds, radii, shadow)
 	}
 	c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
+	if d.image != nil {
+		c.PaintImage(d.image, bounds, d.fit, radii)
+	}
 	if d.layout.Overflow.X == layout.Visible {
 		children(c)
 	} else {

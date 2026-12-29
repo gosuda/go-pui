@@ -295,3 +295,38 @@ fragment float4 color_glyph_fragment(GlyphFragmentInput input [[stage_in]],
   color.a *= glyph.color.a;
   return color;
 }
+
+struct Image {
+  float4 bounds;
+  float4 corner_radii;
+  float4 content_mask;
+  float4 source;
+  float4 opacity; // only x is used
+};
+
+struct ImageFragmentInput {
+  float4 position [[position]];
+  uint image_id [[flat]];
+};
+
+vertex ImageFragmentInput image_vertex(uint vertex_id [[vertex_id]],
+                                       uint image_id [[instance_id]],
+                                       constant Image *images [[buffer(0)]],
+                                       constant float2 &viewport_size [[buffer(1)]]) {
+  float2 position = clipped_vertex(vertex_id, images[image_id].bounds, images[image_id].content_mask);
+  return ImageFragmentInput{to_device_position(position, viewport_size), image_id};
+}
+
+fragment float4 image_fragment(ImageFragmentInput input [[stage_in]],
+                               constant Image *images [[buffer(0)]],
+                               texture2d<float> picture [[texture(0)]]) {
+  constexpr sampler smooth_sampler(filter::linear, mip_filter::linear);
+  Image image = images[input.image_id];
+  float2 point = input.position.xy - image.bounds.xy;
+  float4 color = picture.sample(smooth_sampler, image.source.xy + point / image.bounds.zw * image.source.zw);
+  // Filtering needs premultiplied colors, and blending straight ones.
+  color.rgb /= max(color.a, 1e-6);
+  float distance = quad_sdf(point - image.bounds.zw / 2., image.bounds.zw, image.corner_radii);
+  color.a *= image.opacity.x * saturate(0.5 - distance);
+  return color;
+}
