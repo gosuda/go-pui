@@ -8,7 +8,7 @@
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/app/entity_map.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/subscription.rs
 
-package gpui
+package gui
 
 import "slices"
 
@@ -51,7 +51,7 @@ func (e Entity[T]) context(cx *App) *Context[T] { return &Context[T]{App: cx, en
 func (e Entity[T]) Read(cx AppContext) *T {
 	cx.app().access(&e.ref.entityState)
 	if e.ref.value == nil {
-		panic("gpui: entity used before New returned")
+		panic("gui: entity used before New returned")
 	}
 	return e.ref.value
 }

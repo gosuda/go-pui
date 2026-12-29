@@ -5,7 +5,7 @@
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/app.rs
 
-package gpui
+package gui
 
 import "github.com/gosuda/go-pui/internal/macos"
 

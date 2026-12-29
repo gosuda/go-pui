@@ -29,7 +29,7 @@ You may use AI tools, but you are responsible for the result. Review and underst
 
 | Place | Contents |
 |---|---|
-| `gpui/` | The public API, as one package |
+| `gui/` | The public API, as one package |
 | `internal/layout` | Flexbox and block layout |
 | `internal/text` | Shaped text and line wrapping |
 | `internal/scene` | Primitives passed to the renderer |
@@ -37,7 +37,7 @@ You may use AI tools, but you are responsible for the result. Review and underst
 | `examples/` | One runnable program per directory |
 | `docs/` | Rules and design documents |
 
-Keep Go files out of the repository root. Name a file after its subject, and put its main type first. Tests go next to the code, in `<subject>_test.go`. Keep platform code out of `gpui/`, and add a package under `internal/` only when it can be used without its callers' types.
+Keep Go files out of the repository root. Name a file after its subject, and put its main type first. Tests go next to the code, in `<subject>_test.go`. Keep platform code out of `gui/`, and add a package under `internal/` only when it can be used without its callers' types.
 
 ## Checks
 
@@ -57,7 +57,7 @@ Start the subject with a type, then a short imperative description: `docs: add p
 
 ## Ported code
 
-Read [PORTING.md](../docs/PORTING.md) before copying or translating code from GPUI or any other project. It covers allowed sources, file headers and third-party notices.
+Read [PORTING.md](../docs/PORTING.md) before copying or translating code from another project. It covers allowed sources, file headers and third-party notices.
 
 ## License
 

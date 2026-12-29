@@ -5,35 +5,35 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/gosuda/go-pui/gpui"
+	"github.com/gosuda/go-pui/gui"
 )
 
 type stepper struct{ value int }
 
-func (s *stepper) button(cx *gpui.Context[stepper], label string, step int) gpui.Element {
-	return gpui.Div().ID(label).Flex().JustifyCenter().ItemsCenter().Size(gpui.Px(48)).
-		Rounded(8).Bg(gpui.RGB(0x2563eb)).
-		Hover(func(d *gpui.DivElement) { d.Bg(gpui.RGB(0x3b82f6)) }).
-		Active(func(d *gpui.DivElement) { d.Bg(gpui.RGB(0x1e40af)) }).
-		OnClick(cx.Listener(func(s *stepper, _ gpui.ClickEvent, _ *gpui.Window, cx *gpui.Context[stepper]) {
+func (s *stepper) button(cx *gui.Context[stepper], label string, step int) gui.Element {
+	return gui.Div().ID(label).Flex().JustifyCenter().ItemsCenter().Size(gui.Px(48)).
+		Rounded(8).Bg(gui.RGB(0x2563eb)).
+		Hover(func(d *gui.DivElement) { d.Bg(gui.RGB(0x3b82f6)) }).
+		Active(func(d *gui.DivElement) { d.Bg(gui.RGB(0x1e40af)) }).
+		OnClick(cx.Listener(func(s *stepper, _ gui.ClickEvent, _ *gui.Window, cx *gui.Context[stepper]) {
 			s.value += step
 			cx.Notify()
 		})).
-		Child(gpui.Text(label))
+		Child(gui.Text(label))
 }
 
-func (s *stepper) Render(_ *gpui.Window, cx *gpui.Context[stepper]) gpui.Element {
-	return gpui.Div().Flex().Gap(gpui.Px(16)).SizeFull().JustifyCenter().ItemsCenter().
-		Bg(gpui.RGB(0x1f2937)).TextColor(gpui.RGB(0xffffff)).TextXl().
+func (s *stepper) Render(_ *gui.Window, cx *gui.Context[stepper]) gui.Element {
+	return gui.Div().Flex().Gap(gui.Px(16)).SizeFull().JustifyCenter().ItemsCenter().
+		Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).TextXl().
 		Child(s.button(cx, "-", -1)).
-		Child(gpui.Div().Flex().JustifyCenter().W(gpui.Px(64)).Child(gpui.Text(fmt.Sprint(s.value)))).
+		Child(gui.Div().Flex().JustifyCenter().W(gui.Px(64)).Child(gui.Text(fmt.Sprint(s.value)))).
 		Child(s.button(cx, "+", 1))
 }
 
 func main() {
-	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "Buttons", Size: gpui.Size{Width: 320, Height: 200}},
-			func(*gpui.Context[stepper]) *stepper { return &stepper{} })
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Buttons", Size: gui.Size{Width: 320, Height: 200}},
+			func(*gui.Context[stepper]) *stepper { return &stepper{} })
 		if err != nil {
 			return err
 		}

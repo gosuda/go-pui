@@ -5,7 +5,7 @@
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/color.rs
 
-package gpui
+package gui
 
 // Color is an sRGB color with straight alpha. Components range from 0 to 1,
 // and the zero value is transparent.

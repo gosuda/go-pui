@@ -8,7 +8,7 @@
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window/focus.rs
 
-package gpui
+package gui
 
 // FocusHandle identifies an element that can have the keyboard focus. Create
 // one with App.FocusHandle, keep it in the view's state, and pass it to

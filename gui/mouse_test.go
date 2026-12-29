@@ -1,4 +1,4 @@
-package gpui
+package gui
 
 import (
 	"fmt"

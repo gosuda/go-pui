@@ -24,10 +24,10 @@ body:
     validations:
       required: true
   - type: textarea
-    id: gpui
+    id: prior-art
     attributes:
-      label: How GPUI handles this
-      description: Link to the relevant GPUI code or documentation, and explain any intended difference.
+      label: Prior art
+      description: Link to how other UI frameworks handle this, and explain any intended difference.
   - type: textarea
     id: alternatives
     attributes:

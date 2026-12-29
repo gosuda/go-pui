@@ -11,35 +11,35 @@ package main
 import (
 	"log"
 
-	"github.com/gosuda/go-pui/gpui"
+	"github.com/gosuda/go-pui/gui"
 )
 
 type helloWorld struct{}
 
-func (*helloWorld) Render(*gpui.Window, *gpui.Context[helloWorld]) gpui.Element {
-	squares := gpui.Div().Flex().Gap(gpui.Px(8))
+func (*helloWorld) Render(*gui.Window, *gui.Context[helloWorld]) gui.Element {
+	squares := gui.Div().Flex().Gap(gui.Px(8))
 	for _, color := range []uint32{0xff0000, 0x008000, 0x0000ff, 0xffff00, 0x000000, 0xffffff} {
-		squares.Child(gpui.Div().Size(gpui.Px(32)).Rounded(6).Bg(gpui.RGB(color)).
-			Border(1).BorderColor(gpui.RGB(0xffffff)))
+		squares.Child(gui.Div().Size(gui.Px(32)).Rounded(6).Bg(gui.RGB(color)).
+			Border(1).BorderColor(gui.RGB(0xffffff)))
 	}
-	return gpui.Div().
+	return gui.Div().
 		Flex().
 		FlexCol().
-		Gap(gpui.Px(12)).
+		Gap(gui.Px(12)).
 		SizeFull().
 		JustifyCenter().
 		ItemsCenter().
-		Bg(gpui.RGB(0x505050)).
+		Bg(gui.RGB(0x505050)).
 		TextXl().
-		TextColor(gpui.RGB(0xffffff)).
-		Child(gpui.Text("Hello, World!")).
-		Child(gpui.Text("안녕하세요, 세계! 👋")).
+		TextColor(gui.RGB(0xffffff)).
+		Child(gui.Text("Hello, World!")).
+		Child(gui.Text("안녕하세요, 세계! 👋")).
 		Child(squares)
 }
 
 func main() {
-	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "Hello World", Size: gpui.Size{Width: 500, Height: 500}}, func(*gpui.Context[helloWorld]) *helloWorld {
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Hello World", Size: gui.Size{Width: 500, Height: 500}}, func(*gui.Context[helloWorld]) *helloWorld {
 			return &helloWorld{}
 		})
 		if err != nil {

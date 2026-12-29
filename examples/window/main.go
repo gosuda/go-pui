@@ -4,18 +4,18 @@ package main
 import (
 	"log"
 
-	"github.com/gosuda/go-pui/gpui"
+	"github.com/gosuda/go-pui/gui"
 )
 
 type empty struct{}
 
-func (*empty) Render(*gpui.Window, *gpui.Context[empty]) gpui.Element {
-	return gpui.Div()
+func (*empty) Render(*gui.Window, *gui.Context[empty]) gui.Element {
+	return gui.Div()
 }
 
 func main() {
-	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "go-pui"}, func(*gpui.Context[empty]) *empty {
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "go-pui"}, func(*gui.Context[empty]) *empty {
 			return &empty{}
 		})
 		if err != nil {

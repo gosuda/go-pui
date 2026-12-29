@@ -4,35 +4,35 @@ package main
 import (
 	"log"
 
-	"github.com/gosuda/go-pui/gpui"
+	"github.com/gosuda/go-pui/gui"
 )
 
 type boxes struct{}
 
-func (*boxes) Render(*gpui.Window, *gpui.Context[boxes]) gpui.Element {
-	swatches := gpui.Div().Flex().FlexWrap().Gap(gpui.Px(12))
+func (*boxes) Render(*gui.Window, *gui.Context[boxes]) gui.Element {
+	swatches := gui.Div().Flex().FlexWrap().Gap(gui.Px(12))
 	for _, color := range []uint32{0xef4444, 0xf97316, 0xeab308, 0x22c55e, 0x3b82f6, 0x8b5cf6} {
-		swatches.Child(gpui.Div().Size(gpui.Px(56)).Rounded(12).Bg(gpui.RGB(color)))
+		swatches.Child(gui.Div().Size(gui.Px(56)).Rounded(12).Bg(gui.RGB(color)))
 	}
-	border := gpui.RGB(0xd1d5db)
-	sidebar := gpui.Div().Flex().FlexCol().Gap(gpui.Px(8)).W(gpui.Px(140)).P(gpui.Px(12)).
-		Bg(gpui.RGB(0xf9fafb)).BorderR(1).BorderColor(border)
+	border := gui.RGB(0xd1d5db)
+	sidebar := gui.Div().Flex().FlexCol().Gap(gui.Px(8)).W(gui.Px(140)).P(gui.Px(12)).
+		Bg(gui.RGB(0xf9fafb)).BorderR(1).BorderColor(border)
 	for range 4 {
-		sidebar.Child(gpui.Div().H(gpui.Px(24)).Rounded(6).Bg(gpui.RGB(0xe5e7eb)))
+		sidebar.Child(gui.Div().H(gui.Px(24)).Rounded(6).Bg(gui.RGB(0xe5e7eb)))
 	}
-	card := gpui.Div().Flex().SizeFull().OverflowHidden().
-		Bg(gpui.RGB(0xffffff)).Border(1).BorderColor(border).
+	card := gui.Div().Flex().SizeFull().OverflowHidden().
+		Bg(gui.RGB(0xffffff)).Border(1).BorderColor(border).
 		Child(sidebar).
-		Child(gpui.Div().Flex1().P(gpui.Px(20)).Child(swatches))
-	return gpui.Div().SizeFull().P(gpui.Px(32)).Bg(gpui.RGB(0xf3f4f6)).
-		Child(gpui.Div().SizeFull().
-			Shadow(gpui.BoxShadow{Color: gpui.RGBA(0x00000040), Offset: gpui.Point{Y: 8}, BlurRadius: 12}).
+		Child(gui.Div().Flex1().P(gui.Px(20)).Child(swatches))
+	return gui.Div().SizeFull().P(gui.Px(32)).Bg(gui.RGB(0xf3f4f6)).
+		Child(gui.Div().SizeFull().
+			Shadow(gui.BoxShadow{Color: gui.RGBA(0x00000040), Offset: gui.Point{Y: 8}, BlurRadius: 12}).
 			Child(card))
 }
 
 func main() {
-	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "Layout", Size: gpui.Size{Width: 560, Height: 360}}, func(*gpui.Context[boxes]) *boxes {
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Layout", Size: gui.Size{Width: 560, Height: 360}}, func(*gui.Context[boxes]) *boxes {
 			return &boxes{}
 		})
 		if err != nil {

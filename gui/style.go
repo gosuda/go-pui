@@ -6,7 +6,7 @@
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/styled.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui_macros/src/styles.rs
 
-package gpui
+package gui
 
 import "github.com/gosuda/go-pui/internal/layout"
 
