@@ -41,7 +41,7 @@ Each stage must run end to end before the next one starts.
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, scrolling, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Dragging to and from other apps is not supported yet |
-| Elements | Images, SVG, scrolling and virtualized lists | In progress: images, scroll containers and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, scrollbars, animated images and SVG are not supported yet |
+| Elements | Images, SVG, scrolling and virtualized lists | In progress: images, scroll containers with scrollbars and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, animated images and SVG are not supported yet |
 | Platforms | Linux and Windows | Not started |
 
 To try the current stage on macOS, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
