@@ -34,6 +34,9 @@ type interactivity struct {
 	click     []func(ClickEvent, *Window, *App)
 	occlude   bool
 
+	scroll      *ScrollHandle // set by TrackScroll
+	scrollWheel []func(ScrollWheelEvent, *Window, *App)
+
 	focus            FocusHandle
 	focusStyle       []func(*DivElement)
 	focusVisible     []func(*DivElement)
@@ -43,7 +46,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click) > 0
+	return i.occlude || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
@@ -91,8 +94,9 @@ func (parent elementKey) child(id string, index int) elementKey {
 // hitbox is the visible area of an element that responds to the mouse.
 type hitbox struct {
 	*interactivity
-	key  elementKey
-	area scene.Rect // in device pixels
+	key    elementKey
+	area   scene.Rect    // in device pixels
+	scroll *ScrollHandle // nil unless the element scrolls
 }
 
 // styled returns d with the styles for its focus, hover and active state.

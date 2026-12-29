@@ -68,7 +68,8 @@ func (d *DivElement) build(parent builder) box {
 	for _, set := range d.text {
 		set(&parent.style)
 	}
-	b := box{paint: func(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
+	scroll := d.scrollHandle(w, key, &parent.style)
+	b := box{scroll: scroll, paint: func(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
 		if d.invisible || d.layout.Display == layout.DisplayNone {
 			return
 		}
@@ -76,9 +77,9 @@ func (d *DivElement) build(parent builder) box {
 			d.paint(c, bounds, children)
 			return
 		}
-		if d.interactivity.needsHitbox() {
+		if scroll != nil || d.interactivity.needsHitbox() {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
-			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, area})
+			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, area, scroll})
 		}
 		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, children) })
 	}}

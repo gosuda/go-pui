@@ -108,6 +108,7 @@ type mouseState struct {
 	hovered  map[elementKey]bool
 	active   map[elementKey]bool
 	pressed  map[elementKey]MouseDownEvent
+	scrolled map[elementKey]*ScrollHandle // of elements without TrackScroll
 }
 
 // hit returns the hitboxes under the pointer, from front to back.
@@ -200,6 +201,20 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	case macos.MouseMove:
 		event := MouseMoveEvent{Pressed: button, Position: m.position, Modifiers: modifiers}
 		w.bubble(hit, func(h hitbox) { send(w, h.mouseMove, event) })
+	case macos.MouseScroll:
+		event := ScrollWheelEvent{
+			Position:  m.position,
+			Delta:     Point{Pixels(e.ScrollX), Pixels(e.ScrollY)},
+			Lines:     e.Lines,
+			Modifiers: modifiers,
+		}
+		w.bubble(hit, func(h hitbox) {
+			send(w, h.scrollWheel, event)
+			if h.scroll != nil && !w.app.stopped && !w.prevented && !w.closed && h.scroll.scrollBy(event) {
+				w.prevented = true // for the elements around this one
+				w.Refresh()
+			}
+		})
 	}
 	if m.updateHover() {
 		w.Refresh()

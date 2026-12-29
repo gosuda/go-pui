@@ -18,6 +18,7 @@ const (
 	MouseUp
 	MouseMove
 	MouseExit // the pointer left the window
+	MouseScroll
 )
 
 // MouseEvent is a mouse event in a window.
@@ -26,6 +27,10 @@ type MouseEvent struct {
 	X, Y   float64 // in points from the top left of the content area
 	Button int     // AppKit's number, or -1 if a move has no button pressed
 	Clicks int     // 2 for a double click; only set for MouseDown and MouseUp
+
+	// Only set for MouseScroll. Positive values scroll right and down.
+	ScrollX, ScrollY float64
+	Lines            bool // they count lines instead of points
 
 	Modifiers
 }
@@ -52,6 +57,7 @@ const (
 	eventLeftMouseDragged  = 6
 	eventRightMouseDragged = 7
 	eventMouseExited       = 9
+	eventScrollWheel       = 22
 	eventOtherMouseDown    = 25
 	eventOtherMouseUp      = 26
 	eventOtherMouseDragged = 27
@@ -74,6 +80,7 @@ var mouseSelectors = []string{
 	"mouseDown:", "mouseUp:", "mouseMoved:", "mouseDragged:", "mouseExited:",
 	"rightMouseDown:", "rightMouseUp:", "rightMouseDragged:",
 	"otherMouseDown:", "otherMouseUp:", "otherMouseDragged:",
+	"scrollWheel:",
 }
 
 func addTrackingArea(view objc.ID) {
@@ -152,6 +159,14 @@ func newMouseEvent(native objc.ID, height float64) (MouseEvent, bool) {
 	case eventMouseExited:
 		e.Kind = MouseExit
 		return e, true
+	case eventScrollWheel:
+		e.Kind = MouseScroll
+		// AppKit reports how the content moves, which is the other way.
+		e.ScrollX = -objc.Send[float64](native, sel("scrollingDeltaX"))
+		e.ScrollY = -objc.Send[float64](native, sel("scrollingDeltaY"))
+		e.Lines = !objc.Send[bool](native, sel("hasPreciseScrollingDeltas"))
+		// A trackpad also reports when fingers touch or leave it.
+		return e, e.ScrollX != 0 || e.ScrollY != 0
 	default:
 		return MouseEvent{}, false
 	}

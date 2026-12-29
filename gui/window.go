@@ -89,7 +89,8 @@ func (w *Window) Close() { w.native.Close() }
 func (w *Window) Refresh() { w.native.Refresh() }
 
 // PreventDefault keeps the current event from having its usual effect: a mouse
-// press does not move the focus, and a key does not click the focused element.
+// press does not move the focus, a key does not click the focused element, and
+// the mouse wheel does not scroll.
 func (w *Window) PreventDefault() { w.prevented = true }
 
 // drawFrame draws content and collects its hitboxes.
@@ -116,6 +117,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	}
 	maps.DeleteFunc(m.active, func(key elementKey, _ bool) bool { return !shown[key] })
 	maps.DeleteFunc(m.pressed, func(key elementKey, _ MouseDownEvent) bool { return !shown[key] })
+	maps.DeleteFunc(m.scrolled, func(key elementKey, _ *ScrollHandle) bool { return !shown[key] })
 }
 
 // track calls draw and records the entities it uses, so that they redraw w
