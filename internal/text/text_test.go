@@ -96,11 +96,57 @@ func TestWrapAcrossRuns(t *testing.T) {
 	glyphs := l.Runs[0].Glyphs
 	l.Runs = []Run{{Font: 1, Glyphs: glyphs[:5]}, {Font: 2, Glyphs: glyphs[5:]}}
 	got := l.Wrap("one two", 40)
+	for i := range got {
+		got[i].start = cluster{}
+	}
 	want := []Row{
 		{Runs: []Run{{Font: 1, Glyphs: glyphs[:4]}}, Width: 40},
 		{Runs: []Run{{Font: 1, Glyphs: glyphs[4:5]}, {Font: 2, Glyphs: glyphs[5:]}}, X: 40, Width: 30},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("rows = %+v, want %+v", got, want)
+	}
+}
+
+func TestTruncate(t *testing.T) {
+	const mark = 99 // the index of the mark's glyph
+	for _, tt := range []struct {
+		text       string
+		wrap       float32 // the width used by Wrap
+		row        int
+		width      float32
+		want       []int // indexes of the glyphs
+		start, end float32
+	}{
+		{"abcdef", 1000, 0, 45, []int{0, 1, 2, mark}, 0, 40},
+		{"abcdef", 1000, 0, 40, []int{0, 1, 2, mark}, 0, 40},
+		{"abcdef", 1000, 0, 5, []int{mark}, 0, 10},
+		{"abc", 1000, 0, 40, []int{0, 1, 2, mark}, 0, 40},
+		{"abc", 1000, 0, 39, []int{0, 1, mark}, 0, 30},
+		{"ab cd ef", 35, 1, 35, []int{3, 4, mark}, 30, 30},
+		{"ab cd", 35, 1, 35, []int{3, 4, mark}, 30, 30},
+		{"ab cd", 35, 1, 5, []int{mark}, 30, 10},
+		{"ab cdefgh", 35, 1, 35, []int{3, 4, mark}, 30, 30},
+		{"e\u0301e\u0301e\u0301", 1000, 0, 45, []int{0, 1, mark}, 0, 30},
+	} {
+		l := shape(tt.text)
+		m := &Line{Runs: []Run{{Font: 7, Glyphs: []Glyph{{Index: mark}}}}, Width: 10}
+		row := l.Truncate(tt.text, l.Wrap(tt.text, tt.wrap)[tt.row], tt.width, m)
+		var got []int
+		x := row.X
+		for _, run := range row.Runs {
+			for _, g := range run.Glyphs {
+				if got = append(got, g.Index); g.X != x {
+					t.Errorf("%q: glyph %d at %v, want %v", tt.text, g.Index, g.X, x)
+				}
+				x += 10
+			}
+		}
+		if !reflect.DeepEqual(got, tt.want) || row.X != tt.start || row.Width != tt.end {
+			t.Errorf("%q in %v: glyphs %v at %v, width %v", tt.text, tt.width, got, row.X, row.Width)
+		}
+		if m.Runs[0].Glyphs[0].X != 0 {
+			t.Error("the mark was changed")
+		}
 	}
 }

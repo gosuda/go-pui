@@ -26,6 +26,7 @@ const (
 	imageAlphaPremultipliedLast = 1
 	imageAlphaOnly              = 7
 
+	fontTraitItalic      = 1 << 0
 	fontTraitColorGlyphs = 1 << 13
 
 	paragraphTabStops           = 4
@@ -267,6 +268,13 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 	}
 	if native == 0 {
 		native = class("NSFont").Send(sel("systemFontOfSize:weight:"), size, weight)
+	}
+	if key.Italic {
+		traits := ctFontGetTraits(native) | fontTraitItalic
+		descriptor := native.Send(sel("fontDescriptor")).Send(sel("fontDescriptorWithSymbolicTraits:"), traits)
+		if italic := class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size); italic != 0 {
+			native = italic
+		}
 	}
 	font := loadedFont{native: native.Send(sel("retain"))}
 	font.paragraph = newParagraph(font)

@@ -139,3 +139,28 @@ func TestToStraightBGRA(t *testing.T) {
 		t.Errorf("got %v, want %v", p, want)
 	}
 }
+
+func TestItalicFonts(t *testing.T) {
+	system := newTestText(t)
+	const bold = 1 << 1
+	for _, family := range []string{"", "Menlo", "Helvetica Neue"} {
+		for _, weight := range []float32{400, 700} {
+			upright := text.Font{Family: family, Weight: weight}
+			italic := upright
+			italic.Italic = true
+			traits := func(f text.Font) uint32 {
+				return ctFontGetTraits(system.fonts[system.Shape("mill", f, 16).Runs[0].Font])
+			}
+			before, after := traits(upright), traits(italic)
+			if before&fontTraitItalic != 0 || after&fontTraitItalic == 0 || before&bold != after&bold {
+				t.Errorf("%q at %v: traits %b, italic %b", family, weight, before, after)
+			}
+		}
+	}
+	width := func(weight float32) float32 {
+		return system.Shape("mill", text.Font{Weight: weight, Italic: true}, 16).Width
+	}
+	if light, regular, semibold := width(300), width(400), width(600); light == regular || semibold <= regular {
+		t.Errorf("italic widths: light %v, regular %v, semibold %v", light, regular, semibold)
+	}
+}
