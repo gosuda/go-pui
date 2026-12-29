@@ -7,9 +7,17 @@ import (
 	gpui "github.com/gosuda/go-pui"
 )
 
+type empty struct{}
+
+func (*empty) Render(*gpui.Window, *gpui.Context[empty]) gpui.Element {
+	return gpui.Div()
+}
+
 func main() {
 	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := cx.OpenWindow(gpui.WindowOptions{Title: "go-pui"})
+		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "go-pui"}, func(*gpui.Context[empty]) *empty {
+			return &empty{}
+		})
 		if err != nil {
 			return err
 		}

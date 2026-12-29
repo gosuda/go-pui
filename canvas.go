@@ -70,7 +70,7 @@ type BoxShadow struct {
 }
 
 // Canvas draws one frame of a window. Later calls paint over earlier ones. It
-// is only valid during the OnDraw callback that receives it.
+// is only valid during the PaintFunc call that receives it.
 type Canvas struct {
 	scene   *scene.Scene
 	size    Size

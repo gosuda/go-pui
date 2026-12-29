@@ -14,7 +14,9 @@ import (
 	gpui "github.com/gosuda/go-pui"
 )
 
-func render() gpui.Element {
+type helloWorld struct{}
+
+func (*helloWorld) Render(*gpui.Window, *gpui.Context[helloWorld]) gpui.Element {
 	squares := gpui.Div().Flex().Gap(gpui.Px(8))
 	for _, color := range []uint32{0xff0000, 0x008000, 0x0000ff, 0xffff00, 0x000000, 0xffffff} {
 		squares.Child(gpui.Div().Size(gpui.Px(32)).Rounded(6).Bg(gpui.RGB(color)).
@@ -37,11 +39,12 @@ func render() gpui.Element {
 
 func main() {
 	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := cx.OpenWindow(gpui.WindowOptions{Title: "Hello World", Size: gpui.Size{Width: 500, Height: 500}})
+		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "Hello World", Size: gpui.Size{Width: 500, Height: 500}}, func(*gpui.Context[helloWorld]) *helloWorld {
+			return &helloWorld{}
+		})
 		if err != nil {
 			return err
 		}
-		w.OnRender(render)
 		w.OnClose(cx.Quit)
 		return nil
 	})

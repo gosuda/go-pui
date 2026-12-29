@@ -2,8 +2,9 @@
 //
 // It currently opens native windows on macOS, lays out Div elements in them with
 // flexbox and block layout, and draws text, rectangles, borders and shadows.
-// Call Run from the main goroutine, and use App, Window and Canvas only from
-// callbacks that Run invokes.
+// State lives in entities, and views turn it into elements. Call Run from the
+// main goroutine, and use everything else only from callbacks that Run invokes.
+// App.Dispatch is the exception.
 package gpui
 
 import (
@@ -21,20 +22,35 @@ func Px(v float32) Pixels { return Pixels(v) }
 type Size struct{ Width, Height Pixels }
 
 // App is the running application.
-type App struct{ native *macos.App }
+type App struct {
+	native  *macos.App
+	updates int      // nested update calls
+	effects []func() // run when the outermost update ends
+	drawing *Window  // the window being rendered
+}
 
 // Run starts the application, calls start once it has launched, and blocks
 // until App.Quit. If start fails, Run stops and returns its error. Run can be
 // called once per process.
 func Run(start func(cx *App) error) error {
 	return macos.Run(func(native *macos.App) error {
-		return start(&App{native: native})
+		cx := &App{native: native}
+		var err error
+		cx.update(func() { err = start(cx) })
+		return err
 	})
 }
 
 // Quit stops the event loop, which makes Run return. Closing the last window
 // does not quit on its own.
 func (cx *App) Quit() { cx.native.Quit() }
+
+// Dispatch queues fn to run on the main thread and returns at once. It is the
+// only method that other goroutines may call: use it to bring their results
+// back before touching entities.
+func (cx *App) Dispatch(fn func()) {
+	cx.native.Dispatch(func() { cx.update(fn) })
+}
 
 // WindowOptions configures a new window.
 type WindowOptions struct {
@@ -45,43 +61,52 @@ type WindowOptions struct {
 
 // Window is an open window.
 type Window struct {
-	app    *macos.App
-	native *macos.Window
+	app      *App
+	native   *macos.Window
+	onClose  func()
+	accessed map[*entityState]struct{} // used by the last frame
+	closed   bool
 }
 
-// OpenWindow opens a centered window and brings it to the front.
-func (cx *App) OpenWindow(options WindowOptions) (*Window, error) {
+// OpenWindow opens a centered window, brings it to the front and shows the view
+// that build returns. The view fills the window if its root element uses
+// SizeFull. It is released when the window closes.
+func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, build func(cx *Context[T]) *T) (*Window, error) {
+	app := cx.app()
 	if options.Size == (Size{}) {
 		options.Size = Size{Width: 800, Height: 600}
 	}
-	native, err := cx.native.OpenWindow(options.Title, float64(options.Size.Width), float64(options.Size.Height))
+	native, err := app.native.OpenWindow(options.Title, float64(options.Size.Width), float64(options.Size.Height))
 	if err != nil {
 		return nil, err
 	}
-	return &Window{app: cx.native, native: native}, nil
+	w := &Window{app: app, native: native}
+	root := app.New(build)
+	native.OnClose(func() {
+		app.update(func() {
+			w.untrack(w.accessed)
+			w.closed = true
+			if w.onClose != nil {
+				w.onClose()
+			}
+			root.Release(app)
+		})
+	})
+	content := View[T, V](root)
+	native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
+		app.update(func() {
+			c := newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale), app.native.Text())
+			w.track(func() { c.paintElement(w, content) })
+		})
+	})
+	return w, nil
 }
 
 // OnClose sets the function called when the user or Close closes the window.
-func (w *Window) OnClose(fn func()) { w.native.OnClose(fn) }
+func (w *Window) OnClose(fn func()) { w.onClose = fn }
 
 // Close closes the window. Closing a closed window does nothing.
 func (w *Window) Close() { w.native.Close() }
-
-// OnDraw sets the function that draws the window's content and requests a
-// frame. It runs again whenever the window needs a new frame, such as after a
-// resize. The window is cleared to black first.
-func (w *Window) OnDraw(fn func(c *Canvas)) {
-	w.native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
-		fn(newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale), w.app.Text()))
-	})
-}
-
-// OnRender sets the function that builds the window's content and requests a
-// frame. It replaces OnDraw. The element it returns is laid out in the whole
-// window; use SizeFull to fill it.
-func (w *Window) OnRender(fn func() Element) {
-	w.OnDraw(func(c *Canvas) { c.paintElement(fn()) })
-}
 
 // Refresh requests a new frame. Requests before the next frame are combined.
 func (w *Window) Refresh() { w.native.Refresh() }

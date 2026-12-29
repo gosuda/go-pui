@@ -7,8 +7,14 @@ import (
 	gpui "github.com/gosuda/go-pui"
 )
 
-func draw(c *gpui.Canvas) {
-	size := c.Size()
+type shapes struct{}
+
+func (*shapes) Render(*gpui.Window, *gpui.Context[shapes]) gpui.Element {
+	return gpui.PaintFunc(draw)
+}
+
+func draw(c *gpui.Canvas, bounds gpui.Bounds) {
+	size := bounds.Size
 	c.PaintQuad(gpui.Quad{Bounds: gpui.Bounds{Size: size}, Background: gpui.RGB(0xf3f4f6)})
 
 	card := gpui.Bounds{
@@ -41,11 +47,12 @@ func draw(c *gpui.Canvas) {
 
 func main() {
 	err := gpui.Run(func(cx *gpui.App) error {
-		w, err := cx.OpenWindow(gpui.WindowOptions{Title: "Shapes", Size: gpui.Size{Width: 520, Height: 320}})
+		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{Title: "Shapes", Size: gpui.Size{Width: 520, Height: 320}}, func(*gpui.Context[shapes]) *shapes {
+			return &shapes{}
+		})
 		if err != nil {
 			return err
 		}
-		w.OnDraw(draw)
 		w.OnClose(cx.Quit)
 		return nil
 	})

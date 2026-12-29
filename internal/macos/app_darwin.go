@@ -6,7 +6,7 @@
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui_platform_macos/src/platform.rs
 
 // Package macos implements windows and the event loop with AppKit, without cgo.
-// Everything in it must be called on the main thread.
+// Everything in it except App.Dispatch must be called on the main thread.
 package macos
 
 import (
@@ -29,15 +29,16 @@ func init() { runtime.LockOSThread() }
 
 // App is the running AppKit application.
 type App struct {
-	native    objc.ID
-	delegate  objc.ID
-	viewClass objc.ID
-	renderer  *renderer // created with the first window
-	text      *TextSystem
-	start     func(*App) error
-	startErr  error
-	windows   map[objc.ID]*Window // by NSWindow
-	views     map[objc.ID]*Window // by content view
+	native     objc.ID
+	delegate   objc.ID
+	viewClass  objc.ID
+	renderer   *renderer // created with the first window
+	text       *TextSystem
+	dispatcher *dispatcher
+	start      func(*App) error
+	startErr   error
+	windows    map[objc.ID]*Window // by NSWindow
+	views      map[objc.ID]*Window // by content view
 }
 
 // AppKit has one application per process, so its delegate callbacks find it here.
@@ -81,16 +82,22 @@ func Run(start func(*App) error) error {
 		return fmt.Errorf("register view: %w", err)
 	}
 
+	dispatcher, err := newDispatcher()
+	if err != nil {
+		return err
+	}
+
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))
 
 	app := &App{
-		native:    class("NSApplication").Send(sel("sharedApplication")),
-		delegate:  objc.ID(delegateClass).Send(sel("new")),
-		viewClass: objc.ID(viewClass),
-		start:     start,
-		windows:   make(map[objc.ID]*Window),
-		views:     make(map[objc.ID]*Window),
+		native:     class("NSApplication").Send(sel("sharedApplication")),
+		delegate:   objc.ID(delegateClass).Send(sel("new")),
+		viewClass:  objc.ID(viewClass),
+		dispatcher: dispatcher,
+		start:      start,
+		windows:    make(map[objc.ID]*Window),
+		views:      make(map[objc.ID]*Window),
 	}
 	current = app
 	app.native.Send(sel("setDelegate:"), app.delegate)

@@ -18,10 +18,11 @@ type Element interface {
 }
 
 type builder struct {
-	tree  *layout.Tree // lengths are in device pixels
-	scale float32
-	text  textSystem
-	style textStyle // inherited from the parents
+	window *Window
+	tree   *layout.Tree // lengths are in device pixels
+	scale  float32
+	text   textSystem
+	style  textStyle // inherited from the parents
 }
 
 // box is an element that has been added to a layout tree.
@@ -33,10 +34,10 @@ type box struct {
 	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
 }
 
-// paintElement lays out root in the whole canvas and draws it.
-func (c *Canvas) paintElement(root Element) {
+// paintElement lays out root in the whole canvas and draws it in w.
+func (c *Canvas) paintElement(w *Window, root Element) {
 	tree := layout.NewTree()
-	b := root.build(builder{tree: tree, scale: c.scale, text: c.text, style: defaultTextStyle})
+	b := root.build(builder{window: w, tree: tree, scale: c.scale, text: c.text, style: defaultTextStyle})
 	tree.Compute(b.node, layout.Size[layout.AvailableSpace]{
 		Width:  layout.Definite(float32(c.size.Width) * c.scale),
 		Height: layout.Definite(float32(c.size.Height) * c.scale),

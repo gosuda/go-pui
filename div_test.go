@@ -10,7 +10,7 @@ import (
 
 func paint(scale float32, root Element) *scene.Scene {
 	var s scene.Scene
-	newCanvas(&s, Size{100, 100}, scale, fakeText{}).paintElement(root)
+	newCanvas(&s, Size{100, 100}, scale, fakeText{}).paintElement(nil, root)
 	return &s
 }
 

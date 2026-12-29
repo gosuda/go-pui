@@ -7,7 +7,7 @@
 go-pui is a port of [GPUI](https://github.com/zed-industries/gpui) for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, and draws text, rectangles, borders and shadows. The state and input described below are the intended design.
+> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, draws text, rectangles, borders and shadows, and redraws views when their state changes. There is no mouse or keyboard input yet, and the API may change.
 
 ```go
 func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.Element {
@@ -27,7 +27,7 @@ func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.E
 - **Layout in Go.** Flexbox and utility-style methods, with no separate markup or stylesheet language.
 - **A port, not a binding.** No Rust toolchain or Rust library is needed to build an app.
 
-Contents: [Status](#status) · [Why go-pui](#why-go-pui) · [Proposed API](#proposed-api) · [From GPUI to Go](#from-gpui-to-go) · [Open questions](#open-questions) · [Contributing](#contributing) · [License](#license-and-attribution)
+Contents: [Status](#status) · [Why go-pui](#why-go-pui) · [Example](#example) · [From GPUI to Go](#from-gpui-to-go) · [Open questions](#open-questions) · [Contributing](#contributing) · [License](#license-and-attribution)
 
 ## Status
 
@@ -39,7 +39,7 @@ Each stage must run end to end before the next one starts.
 | Renderer | Rectangles, borders and shadows with Metal | Working |
 | Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
-| State | Entities, contexts, notifications and subscriptions | Not started |
+| State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | Not started |
 | Elements | Images, SVG, scrolling and virtualized lists | Not started |
 | Platforms | Linux and Windows | Not started |
@@ -50,7 +50,7 @@ To try the current stage on macOS, run this from a checkout. It shows text and a
 go run ./examples/hello_world
 ```
 
-`./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
+`./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 
@@ -62,9 +62,9 @@ GPUI keeps application state in long-lived entities and rebuilds the element tre
 
 go-pui brings that model to Go. It keeps GPUI's concepts and names where they fit, so GPUI's documentation remains a useful guide. It drops the parts that exist only for Rust's ownership rules, and uses goroutines, `context.Context` and `error` in place of async tasks and `Result`.
 
-## Proposed API
+## Example
 
-This sketch follows GPUI's [`hello_world`](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/hello_world.rs) example. It does not compile yet, and names may change.
+This sketch follows GPUI's [`hello_world`](https://github.com/zed-industries/gpui/blob/main/crates/gpui/examples/hello_world.rs) example.
 
 ```go
 package main
@@ -92,9 +92,14 @@ func (h *HelloWorld) Render(w *gpui.Window, cx *gpui.Context[HelloWorld]) gpui.E
 
 func main() {
 	err := gpui.Run(func(cx *gpui.App) error {
-		return gpui.OpenWindow(cx, gpui.WindowOptions{}, func(cx *gpui.Context[HelloWorld]) *HelloWorld {
+		w, err := gpui.OpenWindow(cx, gpui.WindowOptions{}, func(cx *gpui.Context[HelloWorld]) *HelloWorld {
 			return &HelloWorld{Text: "World"}
 		})
+		if err != nil {
+			return err
+		}
+		w.OnClose(cx.Quit)
+		return nil
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -104,22 +109,22 @@ func main() {
 
 ## From GPUI to Go
 
-| GPUI (Rust) | go-pui (proposed) | Notes |
+| GPUI (Rust) | go-pui | Notes |
 |---|---|---|
 | `App` | `*App` | Owns application state; used only on the main thread |
-| `Entity<T>` | `Entity[T]` | Typed handle to state owned by the app |
+| `Entity<T>` | `Entity[T]` | Typed handle to state. Closing a window releases its root view; call `Release` on other entities that observe something |
+| `Subscription` | `*Subscription` | Lasts until `Cancel` or the release of either entity, not until the handle drops |
 | `Context<T>` | `*Context[T]` | Access to the app while working with one entity |
 | `Render` trait | `Render` method | Turns state into an element tree |
 | `IntoElement` | `Element` interface | Strings are wrapped with `Text` |
 | `div().flex()` | `Div().Flex()` | Chained styling methods |
-| `Task<T>` and async | Goroutines and `context.Context` | Results return to the main thread before touching state |
+| `Task<T>` and async | Goroutines and `context.Context` | `App.Dispatch` brings results back to the main thread before they touch state |
 | `Result<T>` | `(T, error)` | Standard Go error handling |
 
 ## Open questions
 
 | Question | Options or constraint |
 |---|---|
-| Entity lifetime | Rust releases an entity when its last handle drops; Go needs an explicit rule for entities and their subscriptions |
 | Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times |
 
 ## Contributing
