@@ -84,6 +84,8 @@ type Display uint8
 
 const (
 	DisplayFlex Display = iota
+	// DisplayBlock stacks the children vertically and collapses their margins.
+	DisplayBlock
 	// DisplayNone hides the node and its descendants.
 	DisplayNone
 )

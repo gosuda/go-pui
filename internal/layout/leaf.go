@@ -38,7 +38,13 @@ func computeLeaf(in *Input, style *Style, measure MeasureFunc) Output {
 		maxSize = addOptSize(resolveSize(style.MaxSize, in.ParentSize), adjustment)
 	}
 
-	if in.RunMode == ComputeSize && bothValid(nodeSize) {
+	positive := func(v Float) bool { return v.Valid && v.Value > 0 }
+	canCollapseThrough := style.Display == DisplayBlock &&
+		!style.Overflow.X.scrollContainer() && !style.Overflow.Y.scrollContainer() &&
+		!style.Position.outOfFlow() && style.Contain == 0 && paddingBorder.Height == 0 &&
+		!positive(nodeSize.Height) && !positive(minSize.Height)
+
+	if in.RunMode == ComputeSize && !canCollapseThrough && bothValid(nodeSize) {
 		size := clampSize(unwrapSize(nodeSize, Size[float32]{}), minSize, maxSize)
 		return Output{Size: maxSizes(size, paddingBorder)}
 	}
@@ -68,8 +74,10 @@ func computeLeaf(in *Input, style *Style, measure MeasureFunc) Output {
 	if ratio.Valid {
 		size.Height = fmax(size.Height, size.Width/ratio.Value)
 	}
+	size = maxSizes(size, paddingBorder)
 	return Output{
-		Size:      maxSizes(size, paddingBorder),
-		Baselines: Baselines{First: optAdd(measured.Baseline, padding.Top+border.Top)},
+		Size:                      size,
+		Baselines:                 Baselines{First: optAdd(measured.Baseline, padding.Top+border.Top)},
+		MarginsCanCollapseThrough: canCollapseThrough && size.Height == 0 && measured.Size.Height == 0,
 	}
 }

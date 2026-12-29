@@ -1226,11 +1226,7 @@ func (f *flexbox) collectCandidates(items []flexItem) []oofCandidate {
 		mainEdge := staticEdgeFor(f.justifyContent.Keyword, mainRTL, mainReversed)
 		align := f.alignSelf(style)
 		main := staticPosition{area: mainArea, align: staticAlign{edge: mainEdge, fallback: mainEdge}}
-		cross := staticPosition{area: crossArea, align: staticAlign{
-			edge:     staticEdgeFor(align.Keyword, crossRTL, crossReversed),
-			safety:   align.Safety,
-			fallback: staticEdgeFor(resolveSelfSafety(align, true), crossRTL, crossReversed),
-		}}
+		cross := staticPosition{area: crossArea, align: staticAlignFor(align, crossRTL, crossReversed)}
 		static := Point[staticPosition]{main, cross}
 		if !row {
 			static = Point[staticPosition]{cross, main}
@@ -1243,6 +1239,14 @@ func (f *flexbox) collectCandidates(items []flexItem) []oofCandidate {
 		})
 	}
 	return candidates
+}
+
+func staticAlignFor(a Align, rtl, reversed bool) staticAlign {
+	return staticAlign{
+		edge:     staticEdgeFor(a.Keyword, rtl, reversed),
+		safety:   a.Safety,
+		fallback: staticEdgeFor(resolveSelfSafety(a, true), rtl, reversed),
+	}
 }
 
 // staticEdgeFor maps a keyword to a side. Start and End follow the text

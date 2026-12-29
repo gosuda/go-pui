@@ -46,7 +46,7 @@ func (e *element) child(name string) *element {
 }
 
 // TestFixtures compares layouts with those of Chrome, which Taffy recorded.
-// testdata/taffy.zip holds the fixtures of Taffy that use only flexbox.
+// testdata/taffy.zip holds the fixtures of Taffy that use only flexbox and block layout.
 func TestFixtures(t *testing.T) {
 	archive, err := zip.OpenReader("testdata/taffy.zip")
 	if err != nil {
@@ -318,7 +318,9 @@ func parseStyle(t *testing.T, e *element) Style {
 		}
 		switch a.Name.Local {
 		case "display":
-			style.Display = keyword(t, v, map[string]Display{"flex": DisplayFlex, "none": DisplayNone})
+			style.Display = keyword(t, v, map[string]Display{
+				"flex": DisplayFlex, "block": DisplayBlock, "none": DisplayNone,
+			})
 		case "box-sizing":
 			style.BoxSizing = keyword(t, v, map[string]BoxSizing{"border-box": BorderBox, "content-box": ContentBox})
 		case "direction":
@@ -330,7 +332,9 @@ func parseStyle(t *testing.T, e *element) Style {
 		case "scrollbar-width":
 			style.ScrollbarWidth = parseFloat(t, v)
 		case "contain":
-			style.Contain = keyword(t, v, map[string]Contain{"layout": ContainLayout, "paint": ContainPaint})
+			style.Contain = keyword(t, v, map[string]Contain{
+				"layout": ContainLayout, "paint": ContainPaint, "content": ContainLayout | ContainPaint,
+			})
 		case "position":
 			style.Position = keyword(t, v, map[string]Position{
 				"static": Static, "relative": Relative, "absolute": Absolute, "fixed": Fixed, "sticky": Sticky,

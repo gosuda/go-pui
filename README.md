@@ -37,7 +37,7 @@ Each stage must run end to end before the next one starts.
 |---|---|---|
 | Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
-| Layout | `Div`, flexbox and styling methods | In progress: the flexbox engine works; `Div` and styling methods are next |
+| Layout | `Div`, flexbox and styling methods | In progress: the flexbox and block layout engine works; `Div` and styling methods are next |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Not started |
 | State | Entities, contexts, notifications and subscriptions | Not started |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | Not started |

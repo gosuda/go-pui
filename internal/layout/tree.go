@@ -8,7 +8,7 @@
 // https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/src/tree/traits.rs
 // https://github.com/DioxusLabs/taffy/blob/d0ab9cf7344d702d2d24774d31e5237bde989c14/src/compute/mod.rs
 
-// Package layout computes CSS flexbox layouts.
+// Package layout computes CSS flexbox and block layouts.
 package layout
 
 import "slices"
@@ -163,6 +163,8 @@ func (t *Tree) layoutChild(node NodeID, in *Input) Output {
 	switch {
 	case n.style.Display == DisplayNone:
 		t.layoutHidden(node)
+	case len(n.children) > 0 && n.style.Display == DisplayBlock:
+		out = computeBlock(t, node, in)
 	case len(n.children) > 0:
 		out = computeFlexbox(t, node, in)
 	default:
@@ -241,16 +243,27 @@ func (t *Tree) layoutInFlowRoot(root NodeID, available Size[AvailableSpace]) (La
 	margin := resolveRect(style.Margin, icb.Width)
 	margins := sumAxes(margin)
 
+	space := Size[AvailableSpace]{
+		Width:  available.Width.sub(margins.Width).maybeMax(Some[float32](0)),
+		Height: available.Height.sub(margins.Height).maybeMax(Some[float32](0)),
+	}
+
+	var known Size[Float]
+	if style.Display == DisplayBlock {
+		paddingBorder := sumAxes(addRect(resolveRect(style.Padding, icb.Width), resolveRect(style.Border, icb.Width)))
+		known = fixedSize(style.borderBoxSizes(icb, paddingBorder))
+		known.Width = optMax(known.Width.Or(space.Width.Definite()), Some(paddingBorder.Width))
+		known.Height = optMax(known.Height, Some(paddingBorder.Height))
+	}
+
 	out := t.layoutChild(root, &Input{
 		RunMode:                    PerformLayout,
+		KnownDimensions:            known,
 		SizingMode:                 InherentSize,
 		Axis:                       RequestBoth,
 		KnownDimensionsAreDefinite: Size[bool]{true, true},
 		ParentSize:                 icb,
-		AvailableSpace: Size[AvailableSpace]{
-			Width:  available.Width.sub(margins.Width).maybeMax(Some[float32](0)),
-			Height: available.Height.sub(margins.Height).maybeMax(Some[float32](0)),
-		},
+		AvailableSpace:             space,
 	})
 
 	location := Point[float32]{margin.Left, margin.Top}
