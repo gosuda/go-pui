@@ -73,11 +73,16 @@ func Run(start func(*App) error) error {
 		return fmt.Errorf("register delegate: %w", err)
 	}
 
-	viewClass, err := objc.RegisterClass("GoPUIView", objc.GetClass("NSView"), nil, nil, []objc.MethodDef{
+	viewMethods := []objc.MethodDef{
 		{Cmd: sel("makeBackingLayer"), Fn: makeBackingLayer},
 		{Cmd: sel("displayLayer:"), Fn: displayLayer},
 		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
-	})
+		{Cmd: sel("acceptsFirstMouse:"), Fn: acceptsFirstMouse},
+	}
+	for _, name := range mouseSelectors {
+		viewMethods = append(viewMethods, objc.MethodDef{Cmd: sel(name), Fn: mouseEvent})
+	}
+	viewClass, err := objc.RegisterClass("GoPUIView", objc.GetClass("NSView"), nil, nil, viewMethods)
 	if err != nil {
 		return fmt.Errorf("register view: %w", err)
 	}

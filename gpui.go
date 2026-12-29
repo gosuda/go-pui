@@ -27,6 +27,7 @@ type App struct {
 	updates int      // nested update calls
 	effects []func() // run when the outermost update ends
 	drawing *Window  // the window being rendered
+	stopped bool     // a listener stopped the current event
 }
 
 // Run starts the application, calls start once it has launched, and blocks
@@ -66,6 +67,7 @@ type Window struct {
 	onClose  func()
 	accessed map[*entityState]struct{} // used by the last frame
 	closed   bool
+	mouse    mouseState
 }
 
 // OpenWindow opens a centered window, brings it to the front and shows the view
@@ -96,8 +98,11 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
 		app.update(func() {
 			c := newCanvas(s, Size{Width: Pixels(width), Height: Pixels(height)}, float32(scale), app.native.Text())
-			w.track(func() { c.paintElement(w, content) })
+			w.track(func() { w.drawFrame(c, content) })
 		})
+	})
+	native.OnMouse(func(e macos.MouseEvent) {
+		app.update(func() { w.handleMouse(e) })
 	})
 	return w, nil
 }

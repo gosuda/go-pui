@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
@@ -99,6 +100,46 @@ var scenarios = map[string]func() error{
 		})
 		if err == nil && fmt.Sprint(widths) != "[300 400 400]" {
 			return fmt.Errorf("drew widths %v", widths)
+		}
+		return err
+	},
+	"mouse events reach the window": func() error {
+		var got []MouseEvent
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("mouse", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			if !objc.Send[bool](w.view, sel("acceptsFirstMouse:"), objc.ID(0)) {
+				return errors.New("the first click is ignored")
+			}
+			if n := objc.Send[uint](w.view.Send(sel("trackingAreas")), sel("count")); n != 1 {
+				return fmt.Errorf("%d tracking areas", n)
+			}
+			number := objc.Send[int](w.native, sel("windowNumber"))
+			send := func(method string, kind, flags uint, clicks int) {
+				w.view.Send(sel(method), class("NSEvent").Send(
+					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+					kind, point{30, 150}, flags, float64(0), number, objc.ID(0), 0, clicks, float32(1)))
+			}
+			send("mouseMoved:", eventMouseMoved, 0, 0)
+			send("mouseDown:", eventLeftMouseDown, modifierShift|modifierCommand, 2)
+			send("mouseDragged:", eventLeftMouseDragged, modifierOption, 0)
+			send("mouseUp:", eventLeftMouseUp, modifierFunction, 2)
+			send("mouseDown:", eventLeftMouseDown, modifierControl, 2)
+			app.Quit()
+			return nil
+		})
+		want := []MouseEvent{
+			{Kind: MouseMove, X: 30, Y: 50, Button: -1},
+			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Shift: true, Command: true},
+			{Kind: MouseMove, X: 30, Y: 50, Alt: true},
+			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Function: true},
+			{Kind: MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
+		}
+		if err == nil && !slices.Equal(got, want) {
+			return fmt.Errorf("got %+v", got)
 		}
 		return err
 	},

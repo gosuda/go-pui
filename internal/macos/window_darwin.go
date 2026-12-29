@@ -46,6 +46,7 @@ type Window struct {
 	layer   objc.ID
 	onClose func()
 	onDraw  DrawFunc
+	onMouse func(MouseEvent)
 }
 
 // DrawFunc adds a frame's primitives to s. The size is in points, and scale is
@@ -103,6 +104,7 @@ func (a *App) addView(w *Window, frame rect) {
 
 	w.view = a.viewClass.Send(sel("alloc")).Send(sel("initWithFrame:"), frame)
 	a.views[w.view] = w
+	addTrackingArea(w.view)
 	w.view.Send(sel("setWantsLayer:"), true)
 	w.view.Send(sel("setLayerContentsRedrawPolicy:"), redrawDuringViewResize)
 	// Keep an old frame in place, not stretched, until the new size is drawn.

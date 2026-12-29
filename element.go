@@ -22,7 +22,9 @@ type builder struct {
 	tree   *layout.Tree // lengths are in device pixels
 	scale  float32
 	text   textSystem
-	style  textStyle // inherited from the parents
+	style  textStyle  // inherited from the parents
+	key    elementKey // of the parent
+	index  int        // among the parent's children
 }
 
 // box is an element that has been added to a layout tree.

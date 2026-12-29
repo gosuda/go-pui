@@ -37,6 +37,8 @@ type DivElement struct {
 	text        []func(*textStyle) // changes to the inherited text style
 
 	children []Element
+
+	interactivity interactivity
 }
 
 // Div returns an empty box.
@@ -57,12 +59,28 @@ func (d *DivElement) Children(children ...Element) *DivElement {
 }
 
 func (d *DivElement) build(parent builder) box {
+	key := parent.key.child(d.interactivity.id, parent.index)
+	w := parent.window
+	if w != nil {
+		d = w.mouse.styled(d, key)
+	}
+	parent.key = key
 	for _, set := range d.text {
 		set(&parent.style)
 	}
-	b := box{paint: d.paint}
+	b := box{paint: func(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
+		if d.invisible || d.layout.Display == layout.DisplayNone {
+			return
+		}
+		if w != nil && d.interactivity.needsHitbox() {
+			area := intersect(c.mask, c.scaleBounds(bounds, round))
+			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, area})
+		}
+		d.paint(c, bounds, children)
+	}}
 	nodes := make([]layout.NodeID, len(d.children))
 	for i, child := range d.children {
+		parent.index = i
 		built := child.build(parent)
 		b.children = append(b.children, built)
 		nodes[i] = built.node
@@ -108,10 +126,7 @@ func (d *DivElement) layoutStyle(scale float32) layout.Style {
 	return style
 }
 
-func (d *DivElement) paint(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
-	if d.invisible || d.layout.Display == layout.DisplayNone {
-		return
-	}
+func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
 	c = c.faded(d.opacity)
 	limit := max(0, min(bounds.Size.Width, bounds.Size.Height)/2)
 	radii := Corners{
