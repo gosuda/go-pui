@@ -41,7 +41,7 @@ Each stage must run end to end before the next one starts.
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, scrolling, key events, focus and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Drag and drop, actions and key bindings are not supported yet |
-| Elements | Images, SVG, scrolling and virtualized lists | In progress: scroll containers. Scrollbars, images, SVG and virtualized lists are not supported yet |
+| Elements | Images, SVG, scrolling and virtualized lists | In progress: scroll containers and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, scrollbars, images and SVG are not supported yet |
 | Platforms | Linux and Windows | Not started |
 
 To try the current stage on macOS, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
@@ -50,7 +50,7 @@ To try the current stage on macOS, run this from a checkout. It shows text and a
 go run ./examples/hello_world
 ```
 
-`./examples/input` has two text fields, `./examples/buttons` reacts to the mouse, `./examples/scroll` shows a long list, `./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
+`./examples/input` has two text fields, `./examples/buttons` reacts to the mouse, `./examples/scroll` shows a list of 100,000 rows, `./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 
@@ -116,7 +116,7 @@ func main() {
 | `*Context[T]` | Access to the app while working with one entity |
 | `*Subscription` | Lasts until `Cancel` or the release of either entity |
 | `Renderer[T]` | The `Render` method that turns state into an element tree |
-| `Element` | A node of that tree. `Div()` makes a box with chained styling methods, and `Text` wraps a string |
+| `Element` | A node of that tree. `Div()` makes a box with chained styling methods, `Text` wraps a string, and `UniformList` makes a long list |
 | `FocusHandle` | Identifies an element that can have the keyboard focus |
 | `ScrollHandle` | Reads and changes the scroll position of an element |
 | `InputHandler[T]` | Text that input methods can edit; pass it to `HandleInput` while painting |
@@ -125,7 +125,7 @@ func main() {
 
 | Question | Options or constraint |
 |---|---|
-| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times. `go test -run '^$' -bench Frame ./gui` measures a frame without Core Text and the GPU: a list of 100 rows takes about 1.1 ms and 1.9 MB on an Apple Silicon Mac. Most of the memory goes to layout nodes and elements |
+| Garbage collection | Element trees are rebuilt often, so their allocation must not disturb frame times. `go test -run '^$' -bench Frame ./gui` measures a frame without Core Text and the GPU: a list of 100 rows takes about 1.1 ms and 1.9 MB on an Apple Silicon Mac. Most of the memory goes to layout nodes and elements. `UniformList` avoids this for long lists, because it only builds the visible rows |
 
 ## Contributing
 

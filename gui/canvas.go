@@ -196,8 +196,8 @@ func (c *Canvas) paintRow(origin Point, row text.Row, color Color) {
 }
 
 // round returns the nearest integer, and the one closer to zero for ties.
-func round(v float32) float32 {
-	return float32(math.Copysign(math.Ceil(math.Abs(float64(v))-0.5), float64(v)))
+func round[T float32 | float64](v T) T {
+	return T(math.Copysign(math.Ceil(math.Abs(float64(v))-0.5), float64(v)))
 }
 
 func floor(v float32) float32 { return float32(math.Floor(float64(v))) }

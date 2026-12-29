@@ -1,4 +1,5 @@
-// Command scroll shows a long list with buttons that jump to its ends.
+// Command scroll shows a list of 100,000 rows with buttons that jump to its
+// ends.
 package main
 
 import (
@@ -21,16 +22,15 @@ func (l *list) button(cx *gui.Context[list], label string, jump func()) gui.Elem
 }
 
 func (l *list) Render(_ *gui.Window, cx *gui.Context[list]) gui.Element {
-	rows := gui.Div().Flex1().MinH(gui.Px(0)).OverflowYScroll().TrackScroll(&l.scroll)
-	for i := range 100 {
-		rows.Child(gui.Div().Px(gui.Px(12)).Py(gui.Px(6)).
+	rows := gui.UniformList(100_000, func(i int) gui.Element {
+		return gui.Div().Px(gui.Px(12)).Py(gui.Px(6)).
 			Hover(func(d *gui.DivElement) { d.Bg(gui.RGB(0x374151)) }).
-			Child(gui.Text(fmt.Sprintf("Row %d", i+1))))
-	}
+			Child(gui.Text(fmt.Sprintf("Row %d", i+1)))
+	}).Flex1().MinH(gui.Px(0)).TrackScroll(&l.scroll)
 	return gui.Div().Flex().FlexCol().SizeFull().Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).
 		Child(gui.Div().Flex().Gap(gui.Px(8)).P(gui.Px(12)).
 			Child(l.button(cx, "Top", func() { l.scroll.ScrollTo(gui.Point{}) })).
-			Child(l.button(cx, "Row 50", func() { l.scroll.ScrollToItem(49) })).
+			Child(l.button(cx, "Row 50000", func() { l.scroll.ScrollToItem(49_999) })).
 			Child(l.button(cx, "Bottom", l.scroll.ScrollToBottom))).
 		Child(rows)
 }

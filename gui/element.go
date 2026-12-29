@@ -36,6 +36,7 @@ type box struct {
 	// paint draws the element. Width is the unrounded width from layout.
 	// Paint calls children with the canvas to draw them on.
 	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
+	rows  *rows // replaces paint for the content of a UniformList
 }
 
 // paintElement lays out root in the whole canvas and draws it in w.
@@ -46,28 +47,33 @@ func (c *Canvas) paintElement(w *Window, root Element) {
 		Width:  layout.Definite(float32(c.size.Width) * c.scale),
 		Height: layout.Definite(float32(c.size.Height) * c.scale),
 	})
-	c.paintBox(tree, b, layout.Point[float32]{})
+	c.paintBox(tree, b, layout.Point[float64]{})
 }
 
 // paintBox draws b. Origin is the unrounded position of its parent, which is
 // also its containing block because every element is positioned. Rounding only
 // the final edges keeps adjacent elements free of gaps.
-func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float32]) {
+func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float64]) {
 	l := tree.Layout(b.node)
-	origin.X += l.Location.X
-	origin.Y += l.Location.Y
+	origin.X += float64(l.Location.X)
+	origin.Y += float64(l.Location.Y)
+	if b.rows != nil {
+		b.rows.paint(c, origin, l.Size.Width)
+		return
+	}
+	scale := float64(c.scale)
 	left, top := round(origin.X), round(origin.Y)
 	bounds := Bounds{
-		Origin: Point{Pixels(left / c.scale), Pixels(top / c.scale)},
+		Origin: Point{Pixels(left / scale), Pixels(top / scale)},
 		Size: Size{
-			Pixels((round(origin.X+l.Size.Width) - left) / c.scale),
-			Pixels((round(origin.Y+l.Size.Height) - top) / c.scale),
+			Pixels((round(origin.X+float64(l.Size.Width)) - left) / scale),
+			Pixels((round(origin.Y+float64(l.Size.Height)) - top) / scale),
 		},
 	}
 	b.paint(c, bounds, Pixels(l.Size.Width/c.scale), func(c *Canvas) {
 		content := origin // changing origin here would move it to the heap
 		if b.scroll != nil {
-			offset := b.scroll.place(tree, b, c.scale)
+			offset := b.scroll.place(tree, b, scale)
 			content.X -= offset.X
 			content.Y -= offset.Y
 		}

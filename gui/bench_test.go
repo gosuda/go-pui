@@ -5,25 +5,46 @@ import (
 	"testing"
 )
 
-// BenchmarkFrame builds, lays out and paints a list in which each row has three
-// elements and two texts. It leaves out Core Text and the GPU.
+// benchmarkRow has three elements and two texts.
+func benchmarkRow(int) Element {
+	return Div().Flex().ItemsCenter().Gap(Px(8)).P(Px(4)).
+		Hover(func(d *DivElement) { d.Bg(RGB(0x333333)) }).
+		Child(Div().Size(Px(16)).Rounded(4).Bg(RGB(0x3366ff))).
+		Child(Div().Flex().FlexCol().Child(Text("title")).Child(Text("some detail")))
+}
+
+// BenchmarkFrame builds, lays out and paints a list. It leaves out Core Text
+// and the GPU.
 func BenchmarkFrame(b *testing.B) {
 	for _, rows := range []int{10, 100, 1000} {
 		b.Run(fmt.Sprintf("rows=%d", rows), func(b *testing.B) {
-			m := newMouseTest(func(m *mouseTest) Element {
+			benchmarkFrames(b, func(*mouseTest) Element {
 				list := Div().Flex().FlexCol().SizeFull()
-				for range rows {
-					list.Child(Div().Flex().ItemsCenter().Gap(Px(8)).P(Px(4)).
-						Hover(func(d *DivElement) { d.Bg(RGB(0x333333)) }).
-						Child(Div().Size(Px(16)).Rounded(4).Bg(RGB(0x3366ff))).
-						Child(Div().Flex().FlexCol().Child(Text("title")).Child(Text("some detail"))))
+				for i := range rows {
+					list.Child(benchmarkRow(i))
 				}
 				return list
 			})
-			b.ReportAllocs()
-			for b.Loop() {
-				m.draw()
-			}
 		})
+	}
+}
+
+// BenchmarkUniformList is BenchmarkFrame with a UniformList, which only builds
+// the rows that fit in the window.
+func BenchmarkUniformList(b *testing.B) {
+	for _, rows := range []int{10, 1000, 1_000_000} {
+		b.Run(fmt.Sprintf("rows=%d", rows), func(b *testing.B) {
+			benchmarkFrames(b, func(*mouseTest) Element {
+				return UniformList(rows, benchmarkRow).SizeFull()
+			})
+		})
+	}
+}
+
+func benchmarkFrames(b *testing.B, render func(*mouseTest) Element) {
+	m := newMouseTest(render)
+	b.ReportAllocs()
+	for b.Loop() {
+		m.draw()
 	}
 }
