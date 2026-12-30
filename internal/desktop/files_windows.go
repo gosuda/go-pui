@@ -25,6 +25,12 @@ var (
 	createDataObject = shell32.NewProc("SHCreateDataObject")
 	doDragDrop       = shell32.NewProc("SHDoDragDrop")
 
+	kernel32     = windows.NewLazySystemDLL("kernel32.dll")
+	globalAlloc  = kernel32.NewProc("GlobalAlloc")
+	globalLock   = kernel32.NewProc("GlobalLock")
+	globalUnlock = kernel32.NewProc("GlobalUnlock")
+	globalFree   = kernel32.NewProc("GlobalFree")
+
 	dataObjectID = windows.GUID{Data1: 0x10e, Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
 	dropSourceID = windows.GUID{Data1: 0x121, Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
 )
@@ -43,9 +49,64 @@ const (
 )
 
 // dataObject is an IDataObject.
-type dataObject struct{ methods *[3]uintptr }
+type dataObject struct{ methods *[8]uintptr }
 
 func (o *dataObject) release() { syscall.SyscallN(o.methods[2], uintptr(unsafe.Pointer(o))) }
+
+// dataFormat is a FORMATETC.
+type dataFormat struct {
+	format uint16
+	device uintptr
+	aspect uint32
+	index  int32
+	medium uint32
+}
+
+// dataMedium is an STGMEDIUM.
+type dataMedium struct {
+	kind          uint32
+	handle, owner uintptr
+}
+
+// fileFormat is CF_HDROP in global memory.
+var fileFormat = dataFormat{format: 15, aspect: 1, index: -1, medium: 1}
+
+// setFiles adds the paths in the format that most apps read. The shell only
+// adds its own format.
+func (o *dataObject) setFiles(paths []string) error {
+	header := [...]uint32{20, 0, 0, 0, 1} // DROPFILES: its size, no position, and UTF-16
+	var names []uint16
+	for _, path := range paths {
+		name, err := windows.UTF16FromString(path)
+		if err != nil {
+			return err
+		}
+		names = append(names, name...)
+	}
+	names = append(names, 0)
+	const movable = 2
+	memory, _, err := globalAlloc.Call(movable, unsafe.Sizeof(header)+uintptr(len(names))*2)
+	if memory == 0 {
+		return fmt.Errorf("allocate the paths: %w", err)
+	}
+	data, _, err := globalLock.Call(memory)
+	if data == 0 {
+		globalFree.Call(memory)
+		return fmt.Errorf("lock the paths: %w", err)
+	}
+	p := *(*unsafe.Pointer)(unsafe.Pointer(&data))
+	*(*[5]uint32)(p) = header
+	copy(unsafe.Slice((*uint16)(unsafe.Add(p, unsafe.Sizeof(header))), len(names)), names)
+	globalUnlock.Call(memory)
+	medium := &dataMedium{kind: fileFormat.medium, handle: memory}
+	const giveAway = 1 // the object frees the memory
+	result, _, _ := syscall.SyscallN(o.methods[7], uintptr(unsafe.Pointer(o)), uintptr(unsafe.Pointer(&fileFormat)), uintptr(unsafe.Pointer(medium)), giveAway)
+	if int32(result) < 0 {
+		globalFree.Call(memory)
+		return fmt.Errorf("add the paths: %#x", uint32(result))
+	}
+	return nil
+}
 
 // newDataObject returns an object that holds files for other apps. Paths that
 // are not absolute or do not exist are left out; it is nil if none are left.
@@ -56,12 +117,13 @@ func newDataObject(paths []string) (*dataObject, []string, error) {
 			freeItem.Call(item)
 		}
 	}()
-	var found []string
+	var found, names []string
 	for _, path := range paths {
 		if !filepath.IsAbs(path) {
 			continue
 		}
-		name, err := windows.UTF16PtrFromString(filepath.Clean(path)) // the shell does not take slashes
+		clean := filepath.Clean(path) // the shell does not take slashes
+		name, err := windows.UTF16PtrFromString(clean)
 		if err != nil {
 			continue
 		}
@@ -70,7 +132,7 @@ func newDataObject(paths []string) (*dataObject, []string, error) {
 		if int32(result) < 0 || item == 0 {
 			continue
 		}
-		items, found = append(items, item), append(found, path)
+		items, found, names = append(items, item), append(found, path), append(names, clean)
 	}
 	if len(items) == 0 {
 		return nil, nil, nil
@@ -82,6 +144,10 @@ func newDataObject(paths []string) (*dataObject, []string, error) {
 		uintptr(unsafe.Pointer(&dataObjectID)), uintptr(unsafe.Pointer(&object)))
 	if int32(result) < 0 || object == nil {
 		return nil, nil, fmt.Errorf("describe the files: %#x", uint32(result))
+	}
+	if err := object.setFiles(names); err != nil {
+		object.release()
+		return nil, nil, err
 	}
 	return object, found, nil
 }

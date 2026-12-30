@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"time"
 	"unsafe"
@@ -92,18 +93,8 @@ func testFiles() ([]string, error) {
 
 // objectPaths reads the files of an object as other apps do.
 func objectPaths(object *dataObject) ([]string, error) {
-	format := &struct {
-		format uint16
-		device uintptr
-		aspect uint32
-		index  int32
-		medium uint32
-	}{format: 15, aspect: 1, index: -1, medium: 1} // CF_HDROP in global memory
-	medium := new(struct {
-		kind          uint32
-		handle, owner uintptr
-	})
-	err := (*comObject)(unsafe.Pointer(object)).call(0, uintptr(unsafe.Pointer(format)), uintptr(unsafe.Pointer(medium)))
+	medium := new(dataMedium)
+	err := (*comObject)(unsafe.Pointer(object)).call(0, uintptr(unsafe.Pointer(&fileFormat)), uintptr(unsafe.Pointer(medium)))
 	if err != nil {
 		return nil, err
 	}
@@ -158,13 +149,20 @@ func dragScenario(quit bool) error {
 			}
 		})
 		steps := func() error {
+			debug.SetTraceback("all")
+			step := "open"
 			// do runs fn on the main thread, also during a drag.
 			do := func(fn func()) {
 				done := make(chan struct{})
 				a.Dispatch(func() { fn(); close(done) })
-				<-done
+				select {
+				case <-done:
+				case <-time.After(5 * time.Second):
+					panic(fmt.Sprintf("the main thread is stuck after %q, in a step: %v", step, dropSource.inStep))
+				}
 			}
 			wait := func(what string, ok func() bool) error {
+				step = what
 				for range 150 {
 					var reached bool
 					do(func() { reached = ok() })
@@ -178,6 +176,7 @@ func dragScenario(quit bool) error {
 				return fmt.Errorf("%s: %s", what, state)
 			}
 			move := func(i, x int) {
+				step = fmt.Sprintf("move to %d in window %d", x, i)
 				do(func() {
 					left, top, err := windows[i].native.Position()
 					failed = errors.Join(failed, err)
