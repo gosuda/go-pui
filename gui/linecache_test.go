@@ -59,6 +59,11 @@ func TestLinesAreShapedAgainOnlyWhenNeeded(t *testing.T) {
 		expectLog(t, log, "cd")
 	}
 	log = nil
+	draw(Div().FontFamily("Menlo", "Arial").Child(Text("e")))
+	draw(Div().FontFamily("Menlo", "Times").Child(Text("e")))
+	draw(Div().FontFamily("Menlo", "Times").Child(Text("e")))
+	expectLog(t, log, "e", "e")
+	log = nil
 	draw(Div().Child(Spans(Span("cd").FontFamily("Menlo")))) // changes earlier
 	expectLog(t, log, "cd")
 }

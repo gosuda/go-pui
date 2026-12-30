@@ -300,10 +300,12 @@ func (d *DivElement) Text2xl() *DivElement { return d.TextSize(24) }
 // Text3xl sets the font size to 30.
 func (d *DivElement) Text3xl() *DivElement { return d.TextSize(30) }
 
-// FontFamily sets the font of text in the element. The system font is used if
-// it is empty or not installed.
-func (d *DivElement) FontFamily(name string) *DivElement {
-	return d.setText(func(s *textStyle) { s.font.Family = name })
+// FontFamily sets the fonts of text in the element. Each character uses the
+// first font that is installed and has it, and then the fonts of the system. An
+// empty name stands for the system font.
+func (d *DivElement) FontFamily(names ...string) *DivElement {
+	family := strings.Join(names, "\n")
+	return d.setText(func(s *textStyle) { s.font.Family = family })
 }
 
 // FontWeight sets the thickness of text in the element.

@@ -118,12 +118,12 @@ func TestSpanFonts(t *testing.T) {
 	c := newCanvas(&scene.Scene{}, Size{100, 100}, 1, changeLog{changes: &got})
 	c.paintElement(nil, Div().Italic().Child(Spans(
 		Span("a").TextColor(ink), Span("").FontWeight(Black), Span("b").FontWeight(Bold), Span("c\n").NotItalic(),
-		Span("d").FontWeight(Light), Span("e").FontFamily("Menlo"), Span("f"), Span("\ng").FontWeight(Thin))))
+		Span("d").FontWeight(Light), Span("e").FontFamily("Menlo", "", "Arial"), Span("f"), Span("\ng").FontWeight(Thin))))
 	c.paintElement(nil, Div().Child(Spans(Span("a").Italic())))
 	base, upright := text.Font{Weight: 400, Italic: true}, text.Font{Weight: 400}
 	want := [][]text.FontChange{
 		{{Start: 1, Font: text.Font{Weight: 700, Italic: true}}, {Start: 2, Font: upright}},
-		{{Start: 0, Font: text.Font{Weight: 300, Italic: true}}, {Start: 1, Font: text.Font{Family: "Menlo", Weight: 400, Italic: true}}, {Start: 2, Font: base}},
+		{{Start: 0, Font: text.Font{Weight: 300, Italic: true}}, {Start: 1, Font: text.Font{Family: "Menlo\n\nArial", Weight: 400, Italic: true}}, {Start: 2, Font: base}},
 		{{Start: 0, Font: text.Font{Weight: 100, Italic: true}}},
 		{{Start: 0, Font: base}},
 	}

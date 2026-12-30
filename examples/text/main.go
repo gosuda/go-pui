@@ -25,6 +25,8 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 			gui.Span("Several "), gui.Span("styles").FontWeight(gui.Bold).TextColor(gui.RGB(0xfbbf24)),
 			gui.Span(" in "), gui.Span("one text").Bg(gui.RGB(0x4b5563)), gui.Span(", "),
 			gui.Span("한 글에 여러 스타일").Italic().Underline())).
+		Child(gui.Div().FontFamily("Menlo", "Consolas", "DejaVu Sans Mono", "AppleMyungjo", "Batang", "Noto Serif CJK KR").
+			Child(gui.Text("Fallback fonts, 대체 글꼴"))).
 		Child(gui.Div().Truncate().Child(gui.Text(long))).
 		Child(gui.Div().TruncateStart().Child(gui.Text(path))).
 		Child(gui.Div().TruncateMiddle().Child(gui.Text(path))).
@@ -33,7 +35,7 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
-		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 470}},
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 505}},
 			func(*gui.Context[styles]) *styles { return &styles{} })
 		if err != nil {
 			return err

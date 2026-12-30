@@ -19,7 +19,9 @@ import (
 
 // Font selects a typeface.
 type Font struct {
-	Family string  // empty for the system font
+	// Family has the names of the fonts to try, separated by line breaks. An
+	// empty name stands for the system font.
+	Family string
 	Weight float32 // from 100 to 900
 	Italic bool
 }

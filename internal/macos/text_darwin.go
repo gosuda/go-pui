@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"unicode/utf16"
 	"unsafe"
@@ -276,18 +277,23 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 		return font
 	}
 	size, weight := float64(key.size), nativeWeight(key.Weight)
+	system := class("NSFont").Send(sel("systemFontOfSize:weight:"), size, weight)
+	// The first installed font is the main one, and the others are its fallbacks.
 	var native objc.ID
-	if key.Family != "" {
-		traits := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"),
-			class("NSNumber").Send(sel("numberWithDouble:"), weight), nsString("NSCTFontWeightTrait"))
-		attributes := class("NSMutableDictionary").Send(sel("dictionary"))
-		attributes.Send(sel("setObject:forKey:"), nsString(key.Family), nsString("NSFontFamilyAttribute"))
-		attributes.Send(sel("setObject:forKey:"), traits, nsString("NSCTFontTraitsAttribute"))
-		descriptor := class("NSFontDescriptor").Send(sel("fontDescriptorWithFontAttributes:"), attributes)
-		native = class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size)
+	fallbacks := class("NSMutableArray").Send(sel("array"))
+	for name := range strings.SplitSeq(key.Family, "\n") {
+		descriptor := system.Send(sel("fontDescriptor"))
+		if name != "" {
+			descriptor = familyDescriptor(name, weight)
+		}
+		if native != 0 {
+			fallbacks.Send(sel("addObject:"), descriptor)
+		} else {
+			native = class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size)
+		}
 	}
 	if native == 0 {
-		native = class("NSFont").Send(sel("systemFontOfSize:weight:"), size, weight)
+		native = system
 	}
 	if key.Italic {
 		traits := ctFontGetTraits(native) | fontTraitItalic
@@ -296,10 +302,26 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 			native = italic
 		}
 	}
+	if objc.Send[uint](fallbacks, sel("count")) > 0 {
+		attributes := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"), fallbacks, nsString("NSCTFontCascadeListAttribute"))
+		descriptor := native.Send(sel("fontDescriptor")).Send(sel("fontDescriptorByAddingAttributes:"), attributes)
+		if font := class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size); font != 0 {
+			native = font
+		}
+	}
 	font := loadedFont{native: native.Send(sel("retain"))}
 	font.paragraph = newParagraph(font)
 	t.requested[key] = font
 	return font
+}
+
+func familyDescriptor(name string, weight float64) objc.ID {
+	traits := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"),
+		class("NSNumber").Send(sel("numberWithDouble:"), weight), nsString("NSCTFontWeightTrait"))
+	attributes := class("NSMutableDictionary").Send(sel("dictionary"))
+	attributes.Send(sel("setObject:forKey:"), nsString(name), nsString("NSFontFamilyAttribute"))
+	attributes.Send(sel("setObject:forKey:"), traits, nsString("NSCTFontTraitsAttribute"))
+	return class("NSFontDescriptor").Send(sel("fontDescriptorWithFontAttributes:"), attributes)
 }
 
 // newParagraph returns a style that puts a tab stop every four spaces.

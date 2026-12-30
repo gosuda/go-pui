@@ -13,6 +13,7 @@ import (
 	"log"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
@@ -65,7 +66,13 @@ func NewTextSystem() (*TextSystem, error) {
 func (t *TextSystem) selectFont(f text.Font) {
 	query := fontscan.Query{Families: systemFamilies, Aspect: font.Aspect{Weight: font.Weight(f.Weight)}}
 	if f.Family != "" {
-		query.Families = append([]string{f.Family}, systemFamilies...)
+		names := strings.Split(f.Family, "\n")
+		for i, name := range names {
+			if name == "" {
+				names[i] = systemFamilies[0]
+			}
+		}
+		query.Families = append(names, systemFamilies...)
 	}
 	if f.Italic {
 		query.Aspect.Style = font.StyleItalic
