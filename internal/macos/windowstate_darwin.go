@@ -13,6 +13,7 @@ type fullscreen struct {
 
 func windowStateMethods() []objc.MethodDef {
 	return []objc.MethodDef{
+		{Cmd: sel("windowShouldZoom:toFrame:"), Fn: windowShouldZoom},
 		{Cmd: sel("windowWillEnterFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, n objc.ID) { fullscreenStarts(n, true) }},
 		{Cmd: sel("windowWillExitFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, n objc.ID) { fullscreenStarts(n, false) }},
 		{Cmd: sel("windowDidEnterFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, n objc.ID) { fullscreenEnds(n.Send(sel("object")), false) }},
@@ -28,6 +29,9 @@ func fullscreenStarts(notification objc.ID, enter bool) {
 			w.full.want = enter
 		}
 		w.full.changing = true
+		if enter {
+			w.keepNormal()
+		}
 	}
 }
 

@@ -147,6 +147,10 @@ func (a *App) handleEvents() {
 	for ok := sdl.WaitEventTimeout(&e, timeout); ok && !a.quit; ok = sdl.PollEvent(&e) {
 		a.handle(&e)
 	}
+	// Not during the events, as a window can grow before it counts as maximized.
+	for _, w := range a.windows {
+		w.keepNormal()
+	}
 }
 
 func (a *App) handle(e *sdl.Event) {

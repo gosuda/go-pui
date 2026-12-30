@@ -55,7 +55,9 @@ type Window struct {
 	onFiles  func(platform.FileEvent) bool
 	input    platform.InputHandler // nil if no text field has the focus
 
-	full fullscreen
+	full   fullscreen
+	normal platform.Rect      // content area before the window was maximized or in full screen
+	last   platform.Placement // when it closed
 
 	displayLink    objc.ID // zero until the first RequestFrame
 	frameRequested bool    // by RequestFrame, for the next refresh of the display
@@ -67,6 +69,12 @@ type Window struct {
 
 // OpenWindow shows a centered window whose content area has the given size in points.
 func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
+	return a.RestoreWindow(title, platform.Placement{Width: width, Height: height}, true)
+}
+
+// RestoreWindow shows a window as p describes, or centered on the screen.
+func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*Window, error) {
+	width, height := p.Width, p.Height
 	if !(width > 0 && height > 0) {
 		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
 	}
@@ -95,12 +103,22 @@ func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
 	native.Send(sel("setReleasedWhenClosed:"), false)
 	native.Send(sel("setTitle:"), nsString(title))
 	native.Send(sel("setDelegate:"), a.delegate)
-	native.Send(sel("center"))
-
 	w := &Window{native: native}
+	if center {
+		native.Send(sel("center"))
+	} else {
+		w.moveTo(p.X, p.Y)
+	}
+	w.normal = w.contentRect()
 	a.windows[native] = w
 	a.addView(w, rect{Size: size{width, height}})
 	native.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
+	if p.Maximized {
+		w.SetMaximized(true)
+	}
+	if p.Fullscreen {
+		w.SetFullscreen(true)
+	}
 	return w, nil
 }
 
@@ -208,6 +226,7 @@ func windowWillClose(_ objc.ID, _ objc.SEL, notification objc.ID) {
 	if w == nil {
 		return
 	}
+	w.last = w.Placement()
 	delete(current.windows, native)
 	delete(current.views, w.view)
 	w.stopDisplayLink()

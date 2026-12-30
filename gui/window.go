@@ -25,6 +25,10 @@ type WindowOptions struct {
 	Size Size
 	// MinSize is the smallest size of the content area.
 	MinSize Size
+	// Restore opens the window as Window.State described it, instead of
+	// centered and with Size. If no screen shows that position anymore, the
+	// window is centered.
+	Restore *WindowState
 }
 
 // Window is an open window.
@@ -54,8 +58,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	if options.Size == (Size{}) {
 		options.Size = Size{Width: 800, Height: 600}
 	}
-	size := options.Size.atLeast(options.MinSize)
-	native, err := app.native.OpenWindow(options.Title, float64(size.Width), float64(size.Height))
+	native, err := app.openNative(options)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +101,19 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 		return accepted
 	})
 	return w, nil
+}
+
+func (cx *App) openNative(options WindowOptions) (*system.Window, error) {
+	r := options.Restore
+	if r == nil || r.Size.Width <= 0 || r.Size.Height <= 0 {
+		size := options.Size.atLeast(options.MinSize)
+		return cx.native.OpenWindow(options.Title, float64(size.Width), float64(size.Height))
+	}
+	size := r.Size.atLeast(options.MinSize)
+	return cx.native.RestoreWindow(options.Title, platform.Placement{
+		X: float64(r.Position.X), Y: float64(r.Position.Y), Width: float64(size.Width), Height: float64(size.Height),
+		Maximized: r.Maximized, Fullscreen: r.Fullscreen,
+	}, !reachable(r.Position, size, cx.Displays()))
 }
 
 // OnClose sets the function called when the user or Close closes the window.
