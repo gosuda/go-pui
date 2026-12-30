@@ -24,6 +24,8 @@ type ScrollHandle struct {
 	// From the last frame.
 	x, y bool // the axes that scroll
 	line Pixels
+
+	barX, barY scrollbar
 }
 
 // Offset returns how far the content is scrolled to the right and down.
