@@ -120,6 +120,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 		w.keys.reset()
 		w.native.SetInput(nil) // HandleInput sets it again
 		c.paintElement(w, content)
+		w.paintTooltip(c)
 		if !m.updateHover() {
 			break
 		}

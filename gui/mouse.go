@@ -116,6 +116,8 @@ type mouseState struct {
 	dropTarget elementKey  // the element that would get the dragged value, or 0
 
 	scrollbar *scrollbarDrag // nil unless the user drags a scrollbar
+
+	tooltip tooltipState
 }
 
 // hit returns the hitboxes under the pointer, from front to back.
@@ -187,6 +189,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	}
 	hit := m.hit()
 	w.app.stopped, w.prevented = false, false
+	w.updateTooltip(hit, e.Kind, button)
 
 	switch e.Kind {
 	case macos.MouseDown:

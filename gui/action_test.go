@@ -13,13 +13,13 @@ type (
 	quit struct{}
 )
 
-// timers replaces the timeout of m's app. It returns a function that ends the
+// timers replaces the timers of m's app, which must all have the same delay. It returns a function that ends the
 // running timers, and reports how many there were.
-func (m *mouseTest) timers() (fire func() int) {
+func (m *mouseTest) timers(delay time.Duration) (fire func() int) {
 	type timer struct{ fn func() }
 	running := map[*timer]bool{}
 	m.w.app.after = func(d time.Duration, fn func()) func() {
-		if d != time.Second {
+		if d != delay {
 			panic(d)
 		}
 		t := &timer{fn}
@@ -148,7 +148,7 @@ func TestLongerBindings(t *testing.T) {
 				}
 			})))
 	})
-	fire := m.timers()
+	fire := m.timers(pendingTimeout)
 	m.w.app.update(func() { field = m.w.app.New(func(*Context[editor]) *editor { return &editor{} }) })
 	m.bind(t, KeyBinding{Keys: "a b c", Action: 1}, KeyBinding{Keys: "g", Action: 2}, KeyBinding{Keys: "g h", Action: 3},
 		KeyBinding{Keys: "p", Action: 4}, KeyBinding{Keys: "p q r", Action: 5})
@@ -210,7 +210,7 @@ func TestBoundKeysGoBeforeTheInputMethod(t *testing.T) {
 	m := newMouseTest(func(m *mouseTest) Element {
 		return Div().TrackFocus(h).Child(PaintFunc(func(_ *Canvas, bounds Bounds) { HandleInput(m.w, h, bounds, field) }))
 	})
-	m.timers()
+	m.timers(pendingTimeout)
 	m.w.app.update(func() { field = m.w.app.New(func(*Context[editor]) *editor { return &editor{} }) })
 	m.bind(t, KeyBinding{Keys: "a", Action: quit{}}, KeyBinding{Keys: "b c", Action: quit{}})
 	m.w.Focus(h)
