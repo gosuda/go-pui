@@ -2,6 +2,7 @@ package gui
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +36,14 @@ func TestParseKeystroke(t *testing.T) {
 		if got, err := parseKeystroke(s); err == nil {
 			t.Errorf("%q: %+v, want an error", s, got)
 		}
+	}
+}
+
+func TestSecondaryModifier(t *testing.T) {
+	mac := runtime.GOOS == "darwin"
+	want := keystroke{key: "c", modifiers: Modifiers{Control: !mac, Platform: mac}}
+	if got, err := parseKeystroke("secondary-c"); got != want || err != nil {
+		t.Errorf("%+v %v, want %+v", got, err, want)
 	}
 }
 

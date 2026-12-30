@@ -37,7 +37,7 @@ You may use AI tools, but you are responsible for the result. Review and underst
 | `internal/platform` | Types that every operating system's package shares with `gui` |
 | `internal/system` | Chooses the package for the operating system |
 | `internal/macos` | AppKit, Core Text and Metal |
-| `internal/desktop` | Windows, drawing, text and SVG on Linux through SDL, go-text and okage. Not used by `gui` yet |
+| `internal/desktop` | Windows, input, drawing, text and SVG on Linux through SDL, go-text and okage |
 | `examples/` | One runnable program per directory |
 | `docs/` | Rules and design documents |
 
@@ -45,7 +45,7 @@ Keep Go files out of the repository root. Name a file after its subject, and put
 
 ## Checks
 
-Run these on macOS before you open a pull request that changes Go code:
+Run these on macOS or Linux before you open a pull request that changes Go code:
 
 ```sh
 gofmt -l .
@@ -55,7 +55,7 @@ go test ./...
 
 `gofmt -l .` must print nothing. The tests briefly open windows, so run them in a logged-in desktop session.
 
-[CI](workflows/ci.yml) runs these checks on every pull request, on arm64 and amd64 Macs. It also runs the tests with the race detector and without cgo, and checks that `go.mod` is tidy.
+[CI](workflows/ci.yml) runs these checks on every pull request, on arm64 and amd64 Macs and on Linux. It also runs the tests with the race detector and without cgo, and checks that `go.mod` is tidy.
 
 ## Commits
 

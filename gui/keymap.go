@@ -13,6 +13,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -22,7 +23,8 @@ import (
 type KeyBinding struct {
 	// Keys is a key with its modifiers, such as "cmd-shift-p", or several to
 	// press one after another, separated by spaces, such as "cmd-k cmd-c". The
-	// modifiers are ctrl, alt, shift, cmd and fn. The key is a name from
+	// modifiers are ctrl, alt, shift, cmd, fn and secondary, which is cmd on
+	// macOS and ctrl on other systems. The key is a name from
 	// KeyDownEvent or the character it types. Shift only goes with the letters
 	// a to z and named keys: write "cmd-?", not "cmd-shift-/".
 	Keys string
@@ -125,6 +127,11 @@ func (m *Modifiers) named(name string) *bool {
 		return &m.Platform
 	case "fn":
 		return &m.Function
+	case "secondary":
+		if runtime.GOOS == "darwin" {
+			return &m.Platform
+		}
+		return &m.Control
 	}
 	return nil
 }

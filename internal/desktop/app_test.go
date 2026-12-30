@@ -18,6 +18,7 @@ import (
 
 	"github.com/Zyko0/go-sdl3/sdl"
 
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 	"github.com/gosuda/go-pui/internal/text"
 )
@@ -140,6 +141,150 @@ var scenarios = map[string]func() error{
 		})
 		if err == nil && (used != 1 || left != 0) {
 			return fmt.Errorf("%d textures with the image and %d without it", used, left)
+		}
+		return err
+	},
+	"the mouse and the keyboard reach the window": func() error {
+		var got []string
+		var failed error
+		var cursor bool
+		f := &field{}
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("input", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.SetCursor(platform.CursorText)
+			w.OnMouse(func(e platform.MouseEvent) {
+				if e.Kind == platform.MouseExit {
+					got = append(got, "exit")
+				} else if e.Kind != platform.MouseMove {
+					got = append(got, fmt.Sprint(e.Kind, e.X, e.Y, e.Button, e.Clicks, e.ScrollY, e.Control))
+				}
+			})
+			w.OnKey(func(e platform.KeyEvent) bool {
+				if e.Kind == platform.KeyDown {
+					if e.Key == "a" {
+						cursor = sdl.GetCursor() == a.cursors[sdl.SYSTEM_CURSOR_TEXT]
+					}
+					got = append(got, fmt.Sprintf("%s %q %v", e.Key, e.Char, e.Control))
+				}
+				return e.Key == "x"
+			})
+			w.OnDraw(func(*scene.Scene, float64, float64, float64) { w.SetInput(f) })
+			time.AfterFunc(500*time.Millisecond, func() {
+				// The window has no window manager, so it gets the focus from here.
+				out, err := exec.Command("sh", "-c", `id=$(xdotool search --name '^input$') && xdotool windowfocus --sync $id \
+					mousemove --window $id 40 30 sleep 0.1 click 1 sleep 0.1 click 3 sleep 0.1 click 5 sleep 0.1 \
+					key a sleep 0.1 key x sleep 0.1 key shift+b sleep 0.1 key ctrl+c sleep 0.1 key Left sleep 0.1 \
+					keydown ctrl sleep 0.1 click 1 sleep 0.1 keyup ctrl sleep 0.1 mousemove 1 1 sleep 0.2`).CombinedOutput()
+				if err != nil {
+					failed = fmt.Errorf("xdotool: %w: %s", err, out)
+				}
+				a.Dispatch(a.Quit)
+			})
+			return nil
+		})
+		if err = errors.Join(err, failed); err != nil {
+			return err
+		}
+		want := []string{
+			"0 40 30 0 1 0 false", "1 40 30 0 1 0 false", "0 40 30 1 1 0 false", "1 40 30 1 1 0 false", "4 40 30 -1 0 3 false",
+			`a "a" false`, `x "x" false`, `b "B" false`, `c "" true`, `left "" false`,
+			"0 40 30 0 1 0 true", "1 40 30 0 1 0 true", "exit",
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			return fmt.Errorf("events %q, want %q", got, want)
+		}
+		if typed := fmt.Sprint(f.log); typed != `[replace <nil> "a" replace <nil> "B"]` {
+			return fmt.Errorf("typed %s", typed)
+		}
+		if !cursor {
+			return errors.New("the window did not show its cursor")
+		}
+		return nil
+	},
+	"events change the state of the window": func() error {
+		var failed error
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("state", 300, 200)
+			if err != nil {
+				return err
+			}
+			f := &field{}
+			w.SetInput(f)
+			w.updateInput()
+			if !w.native.TextInputActive() {
+				return errors.New("a text field did not start text input")
+			}
+
+			// A click ends the composition, also for the input method.
+			f.marked = true
+			w.mouseButton(&sdl.MouseButtonEvent{Button: 1, Down: true})
+			if f.marked || w.native.TextInputActive() {
+				failed = errors.New("a click did not end the composition")
+			}
+
+			// A key that was used up does not affect later text.
+			w.skipText = true
+			var e sdl.Event
+			e.Type = sdl.EVENT_MOUSE_MOTION
+			*(*sdl.WindowID)(unsafe.Add(unsafe.Pointer(&e), unsafe.Offsetof(sdl.WindowEvent{}.WindowID))) = w.id
+			a.handle(&e)
+			if w.skipText {
+				failed = errors.New("the mouse did not end the last key")
+			}
+
+			// SDL has one cursor for all windows, so each sets its own on entry.
+			w.cursor = platform.CursorCrosshair
+			e.Type = sdl.EVENT_WINDOW_MOUSE_ENTER
+			a.handle(&e)
+			if c := a.cursors[sdl.SYSTEM_CURSOR_CROSSHAIR]; c == nil || sdl.GetCursor() != c {
+				failed = errors.New("the window did not show its cursor on entry")
+			}
+
+			var zoom float64
+			w.OnMouse(func(e platform.MouseEvent) { zoom += e.Zoom })
+			for _, step := range []sdl.PinchFingerEvent{
+				{Type: sdl.EVENT_PINCH_BEGIN, WindowID: w.id}, {Type: sdl.EVENT_PINCH_UPDATE, WindowID: w.id, Scale: 1.5},
+			} {
+				var e sdl.Event
+				*pinchEvent(&e) = step
+				a.handle(&e)
+			}
+			if zoom != 0.5 {
+				failed = fmt.Errorf("pinch zoomed by %v, want 0.5", zoom)
+			}
+			a.Quit()
+			return nil
+		})
+		return errors.Join(err, failed)
+	},
+	"dropped files reach the window": func() error {
+		var got []string
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("files", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnFiles(func(e platform.FileEvent) bool {
+				got = append(got, fmt.Sprint(e.Kind, e.X, e.Y, e.Paths))
+				return true
+			})
+			drop := func(kind sdl.EventType, path string) {
+				w.fileDrop(&sdl.DropEvent{Type: kind, X: 30, Y: 40, Data: path})
+			}
+			w.fileDrop(&sdl.DropEvent{Type: sdl.EVENT_DROP_COMPLETE}) // left the window
+			drop(sdl.EVENT_DROP_FILE, "/old")                         // a drop that never ended
+			drop(sdl.EVENT_DROP_BEGIN, "")
+			drop(sdl.EVENT_DROP_FILE, "/a b")
+			drop(sdl.EVENT_DROP_FILE, "/한")
+			drop(sdl.EVENT_DROP_COMPLETE, "")
+			a.Quit()
+			return nil
+		})
+		if err == nil && fmt.Sprint(got) != "[0 30 40 [/a b /한] 3 30 40 []]" {
+			return fmt.Errorf("events %q", got)
 		}
 		return err
 	},
