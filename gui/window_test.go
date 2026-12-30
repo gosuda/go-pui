@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -102,8 +104,48 @@ func animationScenario() error {
 	return err
 }
 
+type plainView struct{ sizes *[]Size }
+
+func (v *plainView) Render(*Window, *Context[plainView]) Element {
+	return PaintFunc(func(c *Canvas, _ Bounds) { *v.sizes = append(*v.sizes, c.Size()) })
+}
+
+// sizeScenario checks the limits that WindowOptions.MinSize sets.
+func sizeScenario() error {
+	var sizes []Size
+	err := Run(func(cx *App) error {
+		w, err := OpenWindow(cx, WindowOptions{Size: Size{200, 300}, MinSize: Size{250, 150}}, func(*Context[plainView]) *plainView {
+			return &plainView{sizes: &sizes}
+		})
+		if err != nil {
+			return err
+		}
+		time.AfterFunc(300*time.Millisecond, func() { cx.Dispatch(func() { w.SetSize(Size{}); w.SetSize(Size{400, 100}) }) })
+		time.AfterFunc(700*time.Millisecond, func() {
+			cx.Dispatch(func() {
+				if runtime.GOOS != "darwin" { // macOS only limits what the user does
+					w.native.SetSize(400, 100)
+				}
+				w.minSize = Size{}
+				w.SetSize(Size{})
+				w.SetSize(Size{Width: 100})
+			})
+		})
+		time.AfterFunc(1200*time.Millisecond, func() { cx.Dispatch(cx.Quit) })
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	sizes = slices.Compact(sizes)
+	if got := fmt.Sprint(sizes); got != "[{250 300} {250 150} {400 150}]" && got != "[{250 300} {400 150}]" {
+		return errors.New("sizes " + got)
+	}
+	return nil
+}
+
 func TestMain(m *testing.M) {
-	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario}
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario}
 	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
 		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -115,6 +157,8 @@ func TestMain(m *testing.M) {
 }
 
 func TestNotifyFromAGoroutineRedrawsAndCloseReleasesTheView(t *testing.T) { runScenario(t, "views") }
+
+func TestMinSizeLimitsTheWindow(t *testing.T) { runScenario(t, "size") }
 
 func TestAnimationRunsInAWindow(t *testing.T) { runScenario(t, "animation") }
 
