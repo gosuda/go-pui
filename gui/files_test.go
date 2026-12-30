@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
-func (m *mouseTest) files(kind macos.FileKind, x, y float64, paths ...string) (accepted bool) {
-	m.w.app.update(func() { accepted = m.w.handleFiles(macos.FileEvent{Kind: kind, X: x, Y: y, Paths: paths}) })
+func (m *mouseTest) files(kind platform.FileKind, x, y float64, paths ...string) (accepted bool) {
+	m.w.app.update(func() { accepted = m.w.handleFiles(platform.FileEvent{Kind: kind, X: x, Y: y, Paths: paths}) })
 	return accepted
 }
 
@@ -24,17 +24,17 @@ func TestDropFiles(t *testing.T) {
 				CanDrop(func(files FilePaths) bool { return len(files) == 2 }).
 				OnDrop(func(files FilePaths, _ *Window, _ *App) { m.log = append(m.log, fmt.Sprint("drop ", files)) }))
 	})
-	if m.files(macos.FilesEntered, 10, 10, "/a", "/b") {
+	if m.files(platform.FilesEntered, 10, 10, "/a", "/b") {
 		t.Error("an element for another type took the files")
 	}
-	if !m.files(macos.FilesMoved, 60, 60) || !m.files(macos.FilesMoved, 60, 60) {
+	if !m.files(platform.FilesMoved, 60, 60) || !m.files(platform.FilesMoved, 60, 60) {
 		t.Error("the element did not take the files")
 	}
 	m.draw()
 	if _, ok := m.hasQuad(over); !ok {
 		t.Error("the element is not marked")
 	}
-	if !m.files(macos.FilesDropped, 60, 60) {
+	if !m.files(platform.FilesDropped, 60, 60) {
 		t.Error("the drop was refused")
 	}
 	expectLog(t, m.log, "move {10 10}", "move {60 60}", "drop [/a /b]")
@@ -42,13 +42,13 @@ func TestDropFiles(t *testing.T) {
 	if _, ok := m.hasQuad(over); ok || m.w.Dragged() != nil {
 		t.Error("the drag did not end")
 	}
-	m.files(macos.FilesLeft, 0, 0) // AppKit reports the end after a drop too
+	m.files(platform.FilesLeft, 0, 0) // AppKit reports the end after a drop too
 
 	m.log = nil
-	if m.files(macos.FilesEntered, 60, 60, "/a") || m.files(macos.FilesDropped, 60, 60) {
+	if m.files(platform.FilesEntered, 60, 60, "/a") || m.files(platform.FilesDropped, 60, 60) {
 		t.Error("CanDrop was ignored")
 	}
-	if m.files(macos.FilesDropped, 60, 60) {
+	if m.files(platform.FilesDropped, 60, 60) {
 		t.Error("files were dropped twice")
 	}
 	expectLog(t, m.log, "move {60 60}")
@@ -61,15 +61,15 @@ func TestFilesLeaveTheWindow(t *testing.T) {
 			OnDrop(func(FilePaths, *Window, *App) { m.log = append(m.log, "drop") })
 	})
 	m.down(10, 10)
-	m.files(macos.FilesEntered, 10, 10, "/a")
-	if m.files(macos.FilesLeft, 0, 0) || m.w.Dragged() != nil {
+	m.files(platform.FilesEntered, 10, 10, "/a")
+	if m.files(platform.FilesLeft, 0, 0) || m.w.Dragged() != nil {
 		t.Error("the drag did not end")
 	}
 	m.draw()
 	if _, ok := m.hasQuad(hover); ok {
 		t.Error("the element is hovered after the files left")
 	}
-	if m.files(macos.FilesMoved, 10, 10) || m.files(macos.FilesDropped, 10, 10) {
+	if m.files(platform.FilesMoved, 10, 10) || m.files(platform.FilesDropped, 10, 10) {
 		t.Error("files are taken after they left")
 	}
 	m.up(10, 10)
@@ -80,8 +80,8 @@ func TestFileDropListenerClosesTheWindow(t *testing.T) {
 	m := newMouseTest(func(m *mouseTest) Element {
 		return Div().SizeFull().OnDrop(func(_ FilePaths, w *Window, _ *App) { w.closed = true })
 	})
-	m.files(macos.FilesEntered, 10, 10, "/a")
-	if !m.files(macos.FilesDropped, 10, 10) {
+	m.files(platform.FilesEntered, 10, 10, "/a")
+	if !m.files(platform.FilesDropped, 10, 10) {
 		t.Error("the drop was refused")
 	}
 }
@@ -130,32 +130,32 @@ func TestDragFilesOut(t *testing.T) {
 	}
 
 	for range 2 { // the original value returns every time
-		if !m.files(macos.FilesEntered, 60, 60, "/7") || m.w.Dragged() != 7 {
+		if !m.files(platform.FilesEntered, 60, 60, "/7") || m.w.Dragged() != 7 {
 			t.Errorf("dragged %v after coming back", m.w.Dragged())
 		}
 		m.draw()
 		if _, ok := m.hasQuad(preview); ok {
 			t.Error("the preview covers the icons of macOS")
 		}
-		if m.files(macos.FilesMoved, 60, 10) {
+		if m.files(platform.FilesMoved, 60, 10) {
 			t.Error("an element for files took the value")
 		}
-		m.files(macos.FilesLeft, 0, 0)
+		m.files(platform.FilesLeft, 0, 0)
 		if m.w.Dragged() != nil {
 			t.Error("the value stayed in the window")
 		}
 	}
-	m.files(macos.FilesEntered, 60, 60, "/7")
-	if !m.files(macos.FilesDropped, 60, 60) {
+	m.files(platform.FilesEntered, 60, 60, "/7")
+	if !m.files(platform.FilesDropped, 60, 60) {
 		t.Error("the drop was refused")
 	}
-	m.files(macos.FilesEnded, 0, 0)
+	m.files(platform.FilesEnded, 0, 0)
 	expectLog(t, m.log, "paths", "start [/7]", "int 7")
 
 	// A later drag from another app has nothing to do with this one.
 	m.log = nil
-	m.files(macos.FilesEntered, 60, 10, "/a")
-	m.files(macos.FilesDropped, 60, 10)
+	m.files(platform.FilesEntered, 60, 10, "/a")
+	m.files(platform.FilesDropped, 60, 10)
 	expectLog(t, m.log, "files [/a]")
 }
 
@@ -164,15 +164,15 @@ func TestDragFilesEndsOutside(t *testing.T) {
 	m := dragOut(&started)
 	m.down(10, 10)
 	m.drag(-1, 10)
-	m.files(macos.FilesEnded, 0, 0)
+	m.files(platform.FilesEnded, 0, 0)
 	if m.w.mouse.systemDrag != nil {
 		t.Error("the drag did not end")
 	}
-	m.files(macos.FilesEntered, 60, 10, "/a")
+	m.files(platform.FilesEntered, 60, 10, "/a")
 	if _, ok := m.w.Dragged().(FilePaths); !ok {
 		t.Errorf("dragged %v", m.w.Dragged())
 	}
-	m.files(macos.FilesEnded, 0, 0)
+	m.files(platform.FilesEnded, 0, 0)
 	if m.w.Dragged() != nil {
 		t.Error("the drag did not end inside the window")
 	}

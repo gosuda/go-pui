@@ -13,8 +13,9 @@ package gui
 import (
 	"maps"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 // WindowOptions configures a new window.
@@ -27,7 +28,7 @@ type WindowOptions struct {
 // Window is an open window.
 type Window struct {
 	app       *App
-	native    *macos.Window
+	native    *system.Window
 	dragFiles func(paths []string) bool // native.DragFiles, except in tests
 	onClose   func()
 	accessed  map[*entityState]struct{} // used by the last frame
@@ -73,14 +74,14 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 			w.track(func() { w.drawFrame(c, content) })
 		})
 	})
-	native.OnMouse(func(e macos.MouseEvent) {
+	native.OnMouse(func(e platform.MouseEvent) {
 		app.update(func() { w.handleMouse(e) })
 	})
-	native.OnKey(func(e macos.KeyEvent) (handled bool) {
+	native.OnKey(func(e platform.KeyEvent) (handled bool) {
 		app.update(func() { handled = w.handleKey(e) })
 		return handled
 	})
-	native.OnFiles(func(e macos.FileEvent) (accepted bool) {
+	native.OnFiles(func(e platform.FileEvent) (accepted bool) {
 		app.update(func() { accepted = w.handleFiles(e) })
 		return accepted
 	})
@@ -129,7 +130,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	w.paintDrag(c)
 	w.animations.endFrame()
 	w.scheduleFrame()
-	w.native.SetCursor(macos.Cursor(m.cursor))
+	w.native.SetCursor(platform.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range m.hitboxes {
 		shown[h.key] = true

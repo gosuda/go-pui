@@ -18,26 +18,9 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/platform"
 )
-
-// KeyKind says what a KeyEvent reports.
-type KeyKind int
-
-const (
-	KeyDown KeyKind = iota
-	KeyUp
-	ModifiersChanged // only Modifiers and CapsLock are set
-)
-
-// KeyEvent is a keyboard event in a window.
-type KeyEvent struct {
-	Kind KeyKind
-	Modifiers
-	Key      string // the key's name, or what it types without modifiers
-	Char     string // what the key types, or empty
-	Held     bool   // a repeat of a key that is held down
-	CapsLock bool
-}
 
 const (
 	eventKeyUp        = 11
@@ -71,16 +54,16 @@ var namedKeys = map[rune]string{
 	0xf746: "insert", // AppKit reports Help
 }
 
-func newKeyEvent(native objc.ID) KeyEvent {
+func newKeyEvent(native objc.ID) platform.KeyEvent {
 	flags := objc.Send[uint](native, sel("modifierFlags"))
-	e := KeyEvent{Modifiers: newModifiers(flags)}
+	e := platform.KeyEvent{Modifiers: newModifiers(flags)}
 	switch objc.Send[uint](native, sel("type")) {
 	case eventFlagsChanged:
-		e.Kind = ModifiersChanged
+		e.Kind = platform.ModifiersChanged
 		e.CapsLock = flags&modifierCapsLock != 0
 		return e
 	case eventKeyUp:
-		e.Kind = KeyUp
+		e.Kind = platform.KeyUp
 	default:
 		e.Held = objc.Send[bool](native, sel("isARepeat"))
 	}
@@ -103,7 +86,7 @@ func newKeyEvent(native objc.ID) KeyEvent {
 		e.Key = fmt.Sprint("f", first-functionKeyF1+1)
 	default:
 		code := objc.Send[uint16](native, sel("keyCode"))
-		e.translate(func(modifiers uint32) string { return keyboard.translate(code, modifiers) }, keyboard.commandLayout())
+		translateKey(&e, func(modifiers uint32) string { return keyboard.translate(code, modifiers) }, keyboard.commandLayout())
 	}
 	return e
 }
@@ -115,7 +98,7 @@ const (
 	layoutOption  = 8
 )
 
-// translate sets Key and Char from the keyboard layout. Typed returns what the
+// translateKey sets Key and Char from the keyboard layout. Typed returns what the
 // key types with modifiers. CommandLayout is set if shortcuts use the
 // characters that the key types with Command.
 //
@@ -129,7 +112,7 @@ const (
 //	Norwegian        7    7     cmd-7  cmd-/        macOS reports cmd-7 for both
 //	Russian          7    7     cmd-7  cmd-&        shift-7 types a period without command
 //	German QWERTZ    ;    ö     cmd-ö  cmd-Ö        only a to z keep the shift modifier
-func (e *KeyEvent) translate(typed func(modifiers uint32) string, commandLayout bool) {
+func translateKey(e *platform.KeyEvent, typed func(modifiers uint32) string, commandLayout bool) {
 	plain, shifted := typed(0), typed(layoutShift)
 	if e.Platform || commandLayout {
 		command, both := typed(layoutCommand), typed(layoutCommand|layoutShift)
@@ -258,9 +241,9 @@ func (k *keyboardLayout) composes() bool {
 
 // OnKey sets the function that receives the window's keyboard events. It
 // reports whether it handled the event.
-func (w *Window) OnKey(fn func(KeyEvent) bool) { w.onKey = fn }
+func (w *Window) OnKey(fn func(platform.KeyEvent) bool) { w.onKey = fn }
 
-func (w *Window) sendKey(e KeyEvent) bool { return w.onKey != nil && w.onKey(e) }
+func (w *Window) sendKey(e platform.KeyEvent) bool { return w.onKey != nil && w.onKey(e) }
 
 func acceptsFirstResponder(_ objc.ID, _ objc.SEL) bool { return true }
 
@@ -284,7 +267,7 @@ func handleKeyDown(view, native objc.ID, equivalent bool) bool {
 		return false
 	}
 	e := newKeyEvent(native)
-	if e.Kind != KeyDown {
+	if e.Kind != platform.KeyDown {
 		return false
 	}
 	// AppKit sends an unhandled key equivalent again as a key down event.
@@ -310,14 +293,14 @@ func handleKeyDown(view, native objc.ID, equivalent bool) bool {
 		return true
 	}
 	// Shortcuts of macOS, like cmd-`, only work if the input method does not get them.
-	if equivalent && e.Modifiers != (Modifiers{Function: true}) {
+	if equivalent && e.Modifiers != (platform.Modifiers{Function: true}) {
 		return false
 	}
 	return w.interpret(native)
 }
 
 // inputMethodFirst reports whether the input method gets a key before the app.
-func (w *Window) inputMethodFirst(e KeyEvent) bool {
+func (w *Window) inputMethodFirst(e platform.KeyEvent) bool {
 	if w.input != nil {
 		if _, composing := w.input.MarkedRange(); composing {
 			return true

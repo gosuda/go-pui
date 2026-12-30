@@ -8,6 +8,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 func TestTranslate(t *testing.T) {
@@ -21,36 +23,36 @@ func TestTranslate(t *testing.T) {
 		norwegian = layout{"7", "/", "7", "/"}
 		german    = layout{"ö", "Ö", "ö", "Ö"}
 	)
-	shift, command := Modifiers{Shift: true}, Modifiers{Platform: true}
-	both := Modifiers{Shift: true, Platform: true}
+	shift, command := platform.Modifiers{Shift: true}, platform.Modifiers{Platform: true}
+	both := platform.Modifiers{Shift: true, Platform: true}
 	tests := []struct {
 		name          string
 		layout        layout
 		commandLayout bool
-		held          Modifiers
+		held          platform.Modifiers
 		key, char     string
-		want          Modifiers
+		want          platform.Modifiers
 	}{
-		{"letter", us, false, Modifiers{}, "s", "s", Modifiers{}},
+		{"letter", us, false, platform.Modifiers{}, "s", "s", platform.Modifiers{}},
 		{"shifted letter", us, false, shift, "s", "S", shift},
-		{"control has no char", us, false, Modifiers{Control: true}, "s", "", Modifiers{Control: true}},
-		{"function has no char", us, false, Modifiers{Function: true}, "s", "", Modifiers{Function: true}},
+		{"control has no char", us, false, platform.Modifiers{Control: true}, "s", "", platform.Modifiers{Control: true}},
+		{"function has no char", us, false, platform.Modifiers{Function: true}, "s", "", platform.Modifiers{Function: true}},
 		{"command", us, false, command, "s", "", command},
 		{"command shift", us, false, both, "s", "", both},
-		{"armenian", armenian, true, Modifiers{}, "s", "ս", Modifiers{}},
+		{"armenian", armenian, true, platform.Modifiers{}, "s", "ս", platform.Modifiers{}},
 		{"armenian command", armenian, true, command, "s", "", command},
-		{"dvorak", dvorak, false, Modifiers{}, "o", "o", Modifiers{}},
+		{"dvorak", dvorak, false, platform.Modifiers{}, "o", "o", platform.Modifiers{}},
 		{"dvorak command", dvorak, false, command, "s", "", command},
 		{"czech command", czech, false, command, "ý", "", command},
 		{"czech command shift", czech, false, both, "7", "", command},
-		{"norwegian shift", norwegian, false, shift, "/", "/", Modifiers{}},
+		{"norwegian shift", norwegian, false, shift, "/", "/", platform.Modifiers{}},
 		{"norwegian command shift", norwegian, false, both, "/", "", command},
 		{"german command shift", german, false, both, "Ö", "", command},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			e := KeyEvent{Modifiers: test.held}
-			e.translate(func(modifiers uint32) string {
+			e := platform.KeyEvent{Modifiers: test.held}
+			translateKey(&e, func(modifiers uint32) string {
 				i := 0
 				if modifiers&layoutShift != 0 {
 					i |= 1
@@ -60,7 +62,7 @@ func TestTranslate(t *testing.T) {
 				}
 				return test.layout[i]
 			}, test.commandLayout)
-			if want := (KeyEvent{Modifiers: test.want, Key: test.key, Char: test.char}); e != want {
+			if want := (platform.KeyEvent{Modifiers: test.want, Key: test.key, Char: test.char}); e != want {
 				t.Errorf("got %+v, want %+v", e, want)
 			}
 		})
@@ -68,29 +70,29 @@ func TestTranslate(t *testing.T) {
 }
 
 func TestNSRange(t *testing.T) {
-	if r := newNSRange(Range{2, 5}, true); r != (nsRange{2, 3}) || *r.toRange() != (Range{2, 5}) {
+	if r := newNSRange(platform.Range{Start: 2, End: 5}, true); r != (nsRange{2, 3}) || *r.toRange() != (platform.Range{Start: 2, End: 5}) {
 		t.Errorf("got %v", r)
 	}
-	if r := newNSRange(Range{}, false); r.toRange() != nil {
+	if r := newNSRange(platform.Range{}, false); r.toRange() != nil {
 		t.Errorf("missing range became %v", r.toRange())
 	}
 }
 
 func TestInputMethodFirst(t *testing.T) {
-	composing := &fakeInput{marked: &Range{0, 1}}
+	composing := &fakeInput{marked: &platform.Range{Start: 0, End: 1}}
 	for _, tt := range []struct {
 		name  string
-		input InputHandler
-		e     KeyEvent
+		input platform.InputHandler
+		e     platform.KeyEvent
 		want  bool
 	}{
-		{"arrow", nil, KeyEvent{Key: "left"}, true},
-		{"shortcut", &fakeInput{}, KeyEvent{Key: "`", Modifiers: Modifiers{Platform: true}}, false},
-		{"control", &fakeInput{}, KeyEvent{Key: "a", Modifiers: Modifiers{Control: true}}, false},
-		{"shortcut while composing", composing, KeyEvent{Key: "a", Modifiers: Modifiers{Platform: true}}, true},
-		{"enter", &fakeInput{}, KeyEvent{Key: "enter", Char: "\n"}, false},
-		{"enter while composing", composing, KeyEvent{Key: "enter", Char: "\n"}, true},
-		{"text without a field", nil, KeyEvent{Key: "a", Char: "a"}, false},
+		{"arrow", nil, platform.KeyEvent{Key: "left"}, true},
+		{"shortcut", &fakeInput{}, platform.KeyEvent{Key: "`", Modifiers: platform.Modifiers{Platform: true}}, false},
+		{"control", &fakeInput{}, platform.KeyEvent{Key: "a", Modifiers: platform.Modifiers{Control: true}}, false},
+		{"shortcut while composing", composing, platform.KeyEvent{Key: "a", Modifiers: platform.Modifiers{Platform: true}}, true},
+		{"enter", &fakeInput{}, platform.KeyEvent{Key: "enter", Char: "\n"}, false},
+		{"enter while composing", composing, platform.KeyEvent{Key: "enter", Char: "\n"}, true},
+		{"text without a field", nil, platform.KeyEvent{Key: "a", Char: "a"}, false},
 	} {
 		if got := (&Window{input: tt.input}).inputMethodFirst(tt.e); got != tt.want {
 			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)
@@ -100,7 +102,7 @@ func TestInputMethodFirst(t *testing.T) {
 
 // fakeInput records the calls of the input method.
 type fakeInput struct {
-	marked *Range
+	marked *platform.Range
 	log    []string
 }
 
@@ -108,30 +110,34 @@ func (f *fakeInput) add(format string, args ...any) {
 	f.log = append(f.log, fmt.Sprintf(format, args...))
 }
 
-func (f *fakeInput) AcceptsText(KeyEvent) bool    { return true }
-func (f *fakeInput) SelectedRange() (Range, bool) { return Range{1, 3}, true }
-func (f *fakeInput) MarkedRange() (Range, bool) {
+func (f *fakeInput) AcceptsText(platform.KeyEvent) bool { return true }
+func (f *fakeInput) SelectedRange() (platform.Range, bool) {
+	return platform.Range{Start: 1, End: 3}, true
+}
+func (f *fakeInput) MarkedRange() (platform.Range, bool) {
 	if f.marked == nil {
-		return Range{}, false
+		return platform.Range{}, false
 	}
 	return *f.marked, true
 }
-func (f *fakeInput) Text(r Range) (string, Range, bool) {
-	return "한", Range{r.Start, r.Start + 1}, true
+func (f *fakeInput) Text(r platform.Range) (string, platform.Range, bool) {
+	return "한", platform.Range{Start: r.Start, End: r.Start + 1}, true
 }
-func (f *fakeInput) Replace(r *Range, text string) {
+func (f *fakeInput) Replace(r *platform.Range, text string) {
 	f.add("replace %v %s", r, text)
 	f.marked = nil
 }
-func (f *fakeInput) Mark(r *Range, text string, selected *Range) {
+func (f *fakeInput) Mark(r *platform.Range, text string, selected *platform.Range) {
 	f.add("mark %v %s %v", r, text, selected)
-	f.marked = &Range{0, 1}
+	f.marked = &platform.Range{Start: 0, End: 1}
 }
 func (f *fakeInput) Unmark() {
 	f.add("unmark")
 	f.marked = nil
 }
-func (f *fakeInput) Bounds(Range) (x, y, width, height float64, ok bool) { return 10, 20, 30, 40, true }
+func (f *fakeInput) Bounds(platform.Range) (x, y, width, height float64, ok bool) {
+	return 10, 20, 30, 40, true
+}
 func (f *fakeInput) IndexAt(x, y float64) (int, bool) {
 	f.add("index %v %v", x, y)
 	return 7, true
@@ -147,7 +153,7 @@ func newNativeKey(w *Window, kind, flags uint, characters string, repeat bool, c
 func init() {
 	scenarios["keys reach the window"] = func() error {
 		const down = 10
-		var got []KeyEvent
+		var got []platform.KeyEvent
 		err := Run(func(app *App) error {
 			w, err := app.OpenWindow("keys", 300, 200)
 			if err != nil {
@@ -156,7 +162,7 @@ func init() {
 			if objc.Send[objc.ID](w.native, sel("firstResponder")) != w.view {
 				return errors.New("the view is not the first responder")
 			}
-			w.OnKey(func(e KeyEvent) bool { got = append(got, e); return true })
+			w.OnKey(func(e platform.KeyEvent) bool { got = append(got, e); return true })
 			w.view.Send(sel("keyDown:"), newNativeKey(w, down, modifierFunction, "\uf700", true, 126))
 			w.view.Send(sel("keyDown:"), newNativeKey(w, down, modifierShift, "\x19", false, 48))
 			w.view.Send(sel("keyDown:"), newNativeKey(w, down, 0, "\r", false, 36))
@@ -167,7 +173,7 @@ func init() {
 			}
 
 			// An unhandled shortcut comes back as a key down event.
-			w.OnKey(func(e KeyEvent) bool { got = append(got, e); return false })
+			w.OnKey(func(e platform.KeyEvent) bool { got = append(got, e); return false })
 			shortcut := newNativeKey(w, down, modifierCommand, "\x7f", false, 51)
 			if objc.Send[bool](w.view, sel("performKeyEquivalent:"), shortcut) {
 				return errors.New("unhandled shortcut is kept from the menu bar")
@@ -176,14 +182,14 @@ func init() {
 			app.Quit()
 			return nil
 		})
-		want := []KeyEvent{
+		want := []platform.KeyEvent{
 			{Key: "up", Held: true},
-			{Key: "tab", Modifiers: Modifiers{Shift: true}},
+			{Key: "tab", Modifiers: platform.Modifiers{Shift: true}},
 			{Key: "enter", Char: "\n"},
 			{Key: "f12"},
-			{Kind: KeyUp, Key: "space", Char: " "},
-			{Key: "escape", Modifiers: Modifiers{Platform: true}},
-			{Key: "backspace", Modifiers: Modifiers{Platform: true}},
+			{Kind: platform.KeyUp, Key: "space", Char: " "},
+			{Key: "escape", Modifiers: platform.Modifiers{Platform: true}},
+			{Key: "backspace", Modifiers: platform.Modifiers{Platform: true}},
 		}
 		if err == nil && !slices.Equal(got, want) {
 			return fmt.Errorf("got %+v", got)
@@ -248,7 +254,7 @@ func init() {
 			}
 
 			// A click ends the composition.
-			input.marked = &Range{0, 1}
+			input.marked = &platform.Range{Start: 0, End: 1}
 			w.view.Send(sel("mouseDown:"), class("NSEvent").Send(
 				sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
 				uint(eventLeftMouseDown), point{30, 150}, uint(0), float64(0), objc.Send[int](w.native, sel("windowNumber")),
@@ -264,13 +270,13 @@ func init() {
 
 			// A key that the input method returns goes to the app once.
 			var keys []string
-			w.OnKey(func(e KeyEvent) bool { keys = append(keys, e.Key); return true })
-			input.marked = &Range{0, 1}
+			w.OnKey(func(e platform.KeyEvent) bool { keys = append(keys, e.Key); return true })
+			input.marked = &platform.Range{Start: 0, End: 1}
 			w.view.Send(sel("keyDown:"), newNativeKey(w, 10, modifierFunction, "\uf702", false, 123))
 			if !slices.Equal(keys, []string{"left"}) {
 				return fmt.Errorf("keys = %q", keys)
 			}
-			w.OnKey(func(e KeyEvent) bool { keys = append(keys, e.Key); return false })
+			w.OnKey(func(e platform.KeyEvent) bool { keys = append(keys, e.Key); return false })
 			if objc.Send[bool](w.view, sel("performKeyEquivalent:"), newNativeKey(w, 10, modifierFunction, "\uf703", false, 124)) {
 				return errors.New("a key that the app ignores counts as handled")
 			}

@@ -8,54 +8,14 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ebitengine/purego/objc"
 
-// MouseKind says what a MouseEvent reports.
-type MouseKind int
-
-const (
-	MouseDown MouseKind = iota
-	MouseUp
-	MouseMove
-	MouseExit // the pointer left the window
-	MouseScroll
-	MousePinch
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
-// Phase says where in a trackpad gesture an event belongs.
-//
-// It follows GPUI's TouchPhase, which is based on the winit enum of the same
-// name (https://github.com/rust-windowing/winit), licensed under Apache-2.0.
-type Phase int
-
-const (
-	PhaseMoved Phase = iota // also for devices without gestures
-	PhaseStarted
-	PhaseEnded
-)
-
-// MouseEvent is a mouse event in a window.
-type MouseEvent struct {
-	Kind   MouseKind
-	X, Y   float64 // in points from the top left of the content area
-	Button int     // AppKit's number, or -1 if a move has no button pressed
-	Clicks int     // 2 for a double click; only set for MouseDown and MouseUp
-
-	// Only set for MouseScroll. Positive values scroll right and down.
-	ScrollX, ScrollY float64
-	Lines            bool // they count lines instead of points
-
-	Zoom  float64 // only set for MousePinch; 0.1 is 10% larger
-	Phase Phase   // only set for MouseScroll and MousePinch
-
-	Modifiers
-}
-
-// Modifiers are the modifier keys that are held down. Platform is Command.
-type Modifiers struct{ Control, Alt, Shift, Platform, Function bool }
-
-func newModifiers(flags uint) Modifiers {
-	return Modifiers{
+func newModifiers(flags uint) platform.Modifiers {
+	return platform.Modifiers{
 		Control:  flags&modifierControl != 0,
 		Alt:      flags&modifierOption != 0,
 		Shift:    flags&modifierShift != 0,
@@ -118,7 +78,7 @@ func addTrackingArea(view objc.ID) {
 }
 
 // OnMouse sets the function that receives the window's mouse events.
-func (w *Window) OnMouse(fn func(MouseEvent)) { w.onMouse = fn }
+func (w *Window) OnMouse(fn func(platform.MouseEvent)) { w.onMouse = fn }
 
 // acceptsFirstMouse makes the click that activates the window also reach it.
 func acceptsFirstMouse(_ objc.ID, _ objc.SEL, _ objc.ID) bool { return true }
@@ -133,7 +93,7 @@ func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	if !ok {
 		return
 	}
-	if e.Kind == MouseDown {
+	if e.Kind == platform.MouseDown {
 		w.endComposition(native)
 	}
 	if w.onMouse == nil {
@@ -143,19 +103,19 @@ func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	defer func() { w.event = 0 }()
 	w.onMouse(e)
 	if objc.Send[uint](native, sel("type")) == eventSwipe && w.onMouse != nil {
-		e.Kind = MouseUp // a swipe has no release of its own
+		e.Kind = platform.MouseUp // a swipe has no release of its own
 		w.onMouse(e)
 	}
 }
 
-func gesturePhase(native objc.ID) Phase {
+func gesturePhase(native objc.ID) platform.Phase {
 	switch objc.Send[uint](native, sel("phase")) {
 	case phaseBegan:
-		return PhaseStarted
+		return platform.PhaseStarted
 	case phaseEnded, phaseCancelled:
-		return PhaseEnded
+		return platform.PhaseEnded
 	}
-	return PhaseMoved
+	return platform.PhaseMoved
 }
 
 // endComposition ends a composition when a click is not meant for the input
@@ -174,10 +134,10 @@ func (w *Window) endComposition(click objc.ID) {
 	}
 }
 
-func newMouseEvent(native objc.ID, height float64) (MouseEvent, bool) {
+func newMouseEvent(native objc.ID, height float64) (platform.MouseEvent, bool) {
 	position := objc.Send[point](native, sel("locationInWindow"))
 	flags := objc.Send[uint](native, sel("modifierFlags"))
-	e := MouseEvent{
+	e := platform.MouseEvent{
 		X:         position.X,
 		Y:         height - position.Y, // AppKit measures from the bottom
 		Button:    -1,
@@ -185,46 +145,46 @@ func newMouseEvent(native objc.ID, height float64) (MouseEvent, bool) {
 	}
 	switch objc.Send[uint](native, sel("type")) {
 	case eventLeftMouseDown, eventRightMouseDown, eventOtherMouseDown:
-		e.Kind = MouseDown
+		e.Kind = platform.MouseDown
 	case eventLeftMouseUp, eventRightMouseUp, eventOtherMouseUp:
-		e.Kind = MouseUp
+		e.Kind = platform.MouseUp
 	case eventLeftMouseDragged, eventRightMouseDragged, eventOtherMouseDragged:
-		e.Kind = MouseMove
+		e.Kind = platform.MouseMove
 		e.Button = objc.Send[int](native, sel("buttonNumber"))
 		return e, true
 	case eventMouseMoved:
-		e.Kind = MouseMove
+		e.Kind = platform.MouseMove
 		return e, true
 	case eventMouseExited:
-		e.Kind = MouseExit
+		e.Kind = platform.MouseExit
 		return e, true
 	case eventScrollWheel:
-		e.Kind = MouseScroll
+		e.Kind = platform.MouseScroll
 		// AppKit reports how the content moves, which is the other way.
 		e.ScrollX = -objc.Send[float64](native, sel("scrollingDeltaX"))
 		e.ScrollY = -objc.Send[float64](native, sel("scrollingDeltaY"))
 		e.Lines = !objc.Send[bool](native, sel("hasPreciseScrollingDeltas"))
 		e.Phase = gesturePhase(native)
 		// A trackpad also reports when fingers rest on it without scrolling.
-		return e, e.ScrollX != 0 || e.ScrollY != 0 || e.Phase != PhaseMoved
+		return e, e.ScrollX != 0 || e.ScrollY != 0 || e.Phase != platform.PhaseMoved
 	case eventMagnify:
-		e.Kind = MousePinch
+		e.Kind = platform.MousePinch
 		e.Zoom = objc.Send[float64](native, sel("magnification"))
 		e.Phase = gesturePhase(native)
-		return e, e.Zoom != 0 || e.Phase != PhaseMoved
+		return e, e.Zoom != 0 || e.Phase != platform.PhaseMoved
 	case eventSwipe:
 		// Some mice send their back and forward buttons as swipes.
 		x := objc.Send[float64](native, sel("deltaX"))
 		if x == 0 || objc.Send[uint](native, sel("phase")) != phaseEnded {
-			return MouseEvent{}, false
+			return platform.MouseEvent{}, false
 		}
-		e.Kind, e.Button, e.Clicks = MouseDown, 3, 1
+		e.Kind, e.Button, e.Clicks = platform.MouseDown, 3, 1
 		if x < 0 {
 			e.Button = 4
 		}
 		return e, true
 	default:
-		return MouseEvent{}, false
+		return platform.MouseEvent{}, false
 	}
 	e.Button = objc.Send[int](native, sel("buttonNumber"))
 	e.Clicks = objc.Send[int](native, sel("clickCount"))

@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/system"
 	"github.com/gosuda/go-pui/internal/text"
 )
 
@@ -21,7 +21,7 @@ func (c countingText) Shape(s string, font text.Font, size float32, changes ...t
 }
 
 func TestLinesAreShapedAgainOnlyWhenNeeded(t *testing.T) {
-	w := &Window{app: &App{}, native: &macos.Window{}}
+	w := &Window{app: &App{}, native: &system.Window{}}
 	var log []string
 	draw := func(content Element) {
 		w.app.update(func() {

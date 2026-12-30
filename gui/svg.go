@@ -8,8 +8,8 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/gosuda/go-pui/internal/macos"
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 // SVG is a drawing that stays sharp at any size. Keep it in the state of a view
@@ -24,7 +24,7 @@ func NewSVG(data []byte) (*SVG, error) {
 	if err := checkSVG(data); err != nil {
 		return nil, fmt.Errorf("read SVG: %w", err)
 	}
-	width, height, err := macos.SVGSize(data)
+	width, height, err := system.SVGSize(data)
 	if err != nil {
 		return nil, fmt.Errorf("read SVG: %w", err)
 	}
@@ -58,7 +58,7 @@ func (s *SVG) Size() Size { return s.size }
 // Image draws the SVG in its own colors, stretched to a size in pixels. Show it
 // with Img. It can be called from any goroutine.
 func (s *SVG) Image(width, height int) (*Image, error) {
-	pixels, err := macos.RasterizeSVG(s.vector.SVG, width, height)
+	pixels, err := system.RasterizeSVG(s.vector.SVG, width, height)
 	if err != nil {
 		return nil, err
 	}

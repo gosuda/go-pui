@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/gosuda/go-pui/internal/layout"
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 // tooltipDelay is the time before a tooltip appears, and before a hoverable one
@@ -91,17 +91,17 @@ func (t *tooltipState) target(hit []hitbox) (key elementKey, inside bool) {
 }
 
 // updateTooltip starts, shows or hides tooltips after a mouse event.
-func (w *Window) updateTooltip(hit []hitbox, kind macos.MouseKind, pressed MouseButton) {
+func (w *Window) updateTooltip(hit []hitbox, kind platform.MouseKind, pressed MouseButton) {
 	t := &w.mouse.tooltip
 	target, inside := t.target(hit)
 	switch kind {
-	case macos.MouseDown, macos.MouseScroll:
+	case platform.MouseDown, platform.MouseScroll:
 		t.cancelWait()
 		if t.shown != 0 && !inside {
 			t.hide()
 			w.Refresh()
 		}
-	case macos.MouseMove, macos.MouseExit:
+	case platform.MouseMove, platform.MouseExit:
 		if t.waiting != target {
 			t.cancelWait()
 			if target != 0 && target != t.shown && pressed == 0 {

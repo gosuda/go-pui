@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 type model struct{ n int }
@@ -141,7 +141,7 @@ func TestReadBeforeNewReturnsPanics(t *testing.T) {
 
 func TestWindowTracksTheEntitiesOfItsLastFrame(t *testing.T) {
 	cx := &App{}
-	w := &Window{app: cx, native: &macos.Window{}}
+	w := &Window{app: cx, native: &system.Window{}}
 	observed := 0
 	var a, b Entity[model]
 	cx.update(func() {

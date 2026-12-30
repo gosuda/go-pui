@@ -11,12 +11,12 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 // App is the running application.
 type App struct {
-	native  *macos.App
+	native  *system.App
 	updates int                  // nested update calls
 	effects []func()             // run when the outermost update ends
 	drawing *Window              // the window being rendered
@@ -35,7 +35,7 @@ type App struct {
 // until App.Quit. If start fails, Run stops and returns its error. Run can be
 // called once per process.
 func Run(start func(cx *App) error) error {
-	return macos.Run(func(native *macos.App) error {
+	return system.Run(func(native *system.App) error {
 		cx := &App{native: native}
 		cx.after, cx.reduceMotion = cx.startTimer, native.ReduceMotion
 		var err error

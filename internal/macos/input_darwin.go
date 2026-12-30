@@ -11,49 +11,22 @@ import (
 	"math"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
-// Range is a range of UTF-16 code units, which AppKit counts text in.
-type Range struct{ Start, End int }
-
-// InputHandler is the text field that an input method edits. Methods that
-// return a bool report whether there is a result.
-type InputHandler interface {
-	// AcceptsText reports whether an input method can take a key that types a
-	// character before OnKey gets it.
-	AcceptsText(KeyEvent) bool
-	SelectedRange() (Range, bool)
-	// MarkedRange returns the text that is still being composed.
-	MarkedRange() (Range, bool)
-	// Text returns the text in a range, and the range adjusted to the text.
-	Text(Range) (string, Range, bool)
-	// Replace replaces a range and ends the composition. A nil range is the
-	// marked text, or the selection if there is none.
-	Replace(r *Range, text string)
-	// Mark is like Replace, but the new text is still being composed. Selected
-	// is relative to the new text.
-	Mark(r *Range, text string, selected *Range)
-	// Unmark ends the composition and keeps its text.
-	Unmark()
-	// Bounds returns where a range is, in points from the top left of the
-	// content area.
-	Bounds(Range) (x, y, width, height float64, ok bool)
-	// IndexAt returns the index of the character at a position.
-	IndexAt(x, y float64) (int, bool)
-}
-
 // SetInput sets the text field that has the focus, or nil if there is none.
-func (w *Window) SetInput(input InputHandler) { w.input = input }
+func (w *Window) SetInput(input platform.InputHandler) { w.input = input }
 
 // Input returns the text field set by SetInput.
-func (w *Window) Input() InputHandler { return w.input }
+func (w *Window) Input() platform.InputHandler { return w.input }
 
 const notFound = math.MaxInt // NSNotFound
 
 // nsRange is NSRange.
 type nsRange struct{ Location, Length uint }
 
-func newNSRange(r Range, ok bool) nsRange {
+func newNSRange(r platform.Range, ok bool) nsRange {
 	if !ok {
 		return nsRange{Location: notFound}
 	}
@@ -61,11 +34,11 @@ func newNSRange(r Range, ok bool) nsRange {
 }
 
 // toRange returns nil if r is not a valid range.
-func (r nsRange) toRange() *Range {
+func (r nsRange) toRange() *platform.Range {
 	if r.Location >= notFound {
 		return nil
 	}
-	return &Range{int(r.Location), int(r.Location + r.Length)}
+	return &platform.Range{Start: int(r.Location), End: int(r.Location + r.Length)}
 }
 
 // textInputMethods implement NSTextInputClient.
@@ -86,7 +59,7 @@ func textInputMethods() []objc.MethodDef {
 }
 
 // inputOf returns the text field that has the focus in a view's window, or nil.
-func inputOf(view objc.ID) InputHandler {
+func inputOf(view objc.ID) platform.InputHandler {
 	if w := current.views[view]; w != nil {
 		return w.input
 	}
@@ -106,14 +79,14 @@ func markedRange(view objc.ID, _ objc.SEL) nsRange {
 	if input := inputOf(view); input != nil {
 		return newNSRange(input.MarkedRange())
 	}
-	return newNSRange(Range{}, false)
+	return newNSRange(platform.Range{}, false)
 }
 
 func selectedRange(view objc.ID, _ objc.SEL) nsRange {
 	if input := inputOf(view); input != nil {
 		return newNSRange(input.SelectedRange())
 	}
-	return newNSRange(Range{}, false)
+	return newNSRange(platform.Range{}, false)
 }
 
 func insertText(view objc.ID, _ objc.SEL, text objc.ID, replaced nsRange) {

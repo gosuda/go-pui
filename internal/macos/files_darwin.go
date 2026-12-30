@@ -12,25 +12,9 @@ import (
 	"path/filepath"
 
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/platform"
 )
-
-// FileKind says what a FileEvent reports.
-type FileKind int
-
-const (
-	FilesEntered FileKind = iota
-	FilesMoved
-	FilesLeft // also when the user cancels the drag
-	FilesDropped
-	FilesEnded // a drag that DragFiles started is over, wherever it was dropped
-)
-
-// FileEvent is a step of dragging files over a window, or of a drag that it started.
-type FileEvent struct {
-	Kind  FileKind
-	X, Y  float64  // in points from the top left of the content area; not set for FilesLeft and FilesEnded
-	Paths []string // only set for FilesEntered
-}
 
 const (
 	pasteboardFileURL = "public.file-url"
@@ -57,28 +41,28 @@ func acceptFiles(view objc.ID) {
 
 // OnFiles sets the function that receives files dragged from other apps. It
 // reports whether the window takes them at that position.
-func (w *Window) OnFiles(fn func(FileEvent) bool) { w.onFiles = fn }
+func (w *Window) OnFiles(fn func(platform.FileEvent) bool) { w.onFiles = fn }
 
 func draggingEntered(view objc.ID, _ objc.SEL, info objc.ID) uint {
 	paths := filePaths(info.Send(sel("draggingPasteboard")))
 	if len(paths) == 0 {
 		return dragOperationNone
 	}
-	return dragOperation(sendFiles(view, info, FileEvent{Kind: FilesEntered, Paths: paths}))
+	return dragOperation(sendFiles(view, info, platform.FileEvent{Kind: platform.FilesEntered, Paths: paths}))
 }
 
 func draggingUpdated(view objc.ID, _ objc.SEL, info objc.ID) uint {
-	return dragOperation(sendFiles(view, info, FileEvent{Kind: FilesMoved}))
+	return dragOperation(sendFiles(view, info, platform.FileEvent{Kind: platform.FilesMoved}))
 }
 
 func performDragOperation(view objc.ID, _ objc.SEL, info objc.ID) bool {
-	return sendFiles(view, info, FileEvent{Kind: FilesDropped})
+	return sendFiles(view, info, platform.FileEvent{Kind: platform.FilesDropped})
 }
 
 // draggingLeft gets no information about the drag if it left the window.
 func draggingLeft(view objc.ID, _ objc.SEL, _ objc.ID) {
 	if w := current.views[view]; w != nil && w.onFiles != nil {
-		w.onFiles(FileEvent{Kind: FilesLeft})
+		w.onFiles(platform.FileEvent{Kind: platform.FilesLeft})
 	}
 }
 
@@ -89,7 +73,7 @@ func dragOperation(accepted bool) uint {
 	return dragOperationNone
 }
 
-func sendFiles(view, info objc.ID, e FileEvent) bool {
+func sendFiles(view, info objc.ID, e platform.FileEvent) bool {
 	w := current.views[view]
 	if w == nil || w.onFiles == nil {
 		return false
@@ -167,7 +151,7 @@ func dragSourceEnded(_ objc.ID, _ objc.SEL, _ objc.ID, _ point, _ uint) {
 	w := current.dragSource
 	current.dragSource = nil
 	if w != nil && w.onFiles != nil {
-		w.onFiles(FileEvent{Kind: FilesEnded})
+		w.onFiles(platform.FileEvent{Kind: platform.FilesEnded})
 	}
 }
 

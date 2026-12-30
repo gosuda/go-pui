@@ -8,7 +8,7 @@
 
 package gui
 
-import "github.com/gosuda/go-pui/internal/macos"
+import "github.com/gosuda/go-pui/internal/platform"
 
 // FilePaths are the absolute paths of files and folders that the user drags from
 // another app. They work like a value dragged with OnDrag: use OnDrop, CanDrop,
@@ -20,10 +20,10 @@ type FilePaths []string
 
 // handleFiles handles files dragged from another app or with DragFiles, and
 // reports whether an element takes them.
-func (w *Window) handleFiles(e macos.FileEvent) bool {
+func (w *Window) handleFiles(e platform.FileEvent) bool {
 	m := &w.mouse
 	w.app.stopped, w.prevented = false, false
-	if e.Kind == macos.FilesEntered {
+	if e.Kind == platform.FilesEntered {
 		m.dragPress, m.pressed, m.active = nil, nil, nil
 		m.drag = m.systemDrag // back from outside the window
 		if m.drag == nil {
@@ -31,7 +31,7 @@ func (w *Window) handleFiles(e macos.FileEvent) bool {
 		}
 		w.Refresh()
 	}
-	if e.Kind == macos.FilesEnded {
+	if e.Kind == platform.FilesEnded {
 		w.StopDrag()
 	}
 	if m.drag == nil { // dropped already, or a listener stopped the drag
@@ -39,17 +39,17 @@ func (w *Window) handleFiles(e macos.FileEvent) bool {
 	}
 	position := Point{Pixels(e.X), Pixels(e.Y)}
 	// AppKit repeats the last move while the pointer rests.
-	moved := e.Kind == macos.FilesEntered || e.Kind == macos.FilesMoved && position != m.position
-	m.inside = e.Kind != macos.FilesLeft
+	moved := e.Kind == platform.FilesEntered || e.Kind == platform.FilesMoved && position != m.position
+	m.inside = e.Kind != platform.FilesLeft
 	if m.inside {
 		m.position = position
 	}
 	accepted := false
 	switch {
-	case e.Kind == macos.FilesLeft:
+	case e.Kind == platform.FilesLeft:
 		m.drag = nil
 		w.Refresh()
-	case e.Kind == macos.FilesDropped:
+	case e.Kind == platform.FilesDropped:
 		value := m.drag.value
 		hit := m.hit()
 		w.StopDrag()

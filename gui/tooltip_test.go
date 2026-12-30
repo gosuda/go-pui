@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -64,11 +64,11 @@ func TestTooltipAppearsAfterTheDelay(t *testing.T) {
 	m.move(60, 60)
 	expectTimers("left before the delay", 0)
 	m.move(10, 10)
-	m.send(macos.MouseExit, 10, 10, -1)
+	m.send(platform.MouseExit, 10, 10, -1)
 	expectTimers("left the window before the delay", 0)
 	m.move(10, 10)
 	fire()
-	m.send(macos.MouseExit, 10, 10, -1)
+	m.send(platform.MouseExit, 10, 10, -1)
 	m.expectTip(t, "left the window")
 }
 
@@ -79,7 +79,7 @@ func TestTooltipGoesAwayOnPressAndScroll(t *testing.T) {
 	fire := m.timers(tooltipDelay)
 	for name, act := range map[string]func(){
 		"press":  func() { m.down(10, 10) },
-		"scroll": func() { m.send(macos.MouseScroll, 10, 10, -1) },
+		"scroll": func() { m.send(platform.MouseScroll, 10, 10, -1) },
 	} {
 		m.move(10, 10)
 		act()
@@ -92,7 +92,7 @@ func TestTooltipGoesAwayOnPressAndScroll(t *testing.T) {
 		m.expectTip(t, name+": shown", tipColor)
 		act()
 		m.expectTip(t, name)
-		m.send(macos.MouseMove, 11, 11, 0)
+		m.send(platform.MouseMove, 11, 11, 0)
 		if n := fire(); n != 0 {
 			t.Errorf("%s: %d timers with the button down", name, n)
 		}
@@ -200,7 +200,7 @@ func TestHoverableTooltip(t *testing.T) {
 	}
 	m.down(30, 25)
 	m.up(30, 25)
-	m.send(macos.MouseScroll, 30, 25, -1)
+	m.send(platform.MouseScroll, 30, 25, -1)
 	m.expectTip(t, "pressed and scrolled inside", tip2Color)
 	expectLog(t, m.log, "tip") // not the element behind it
 
@@ -244,7 +244,7 @@ func TestTooltipHidesWhileDragging(t *testing.T) {
 	fire := m.timers(tooltipDelay)
 	m.move(10, 10)
 	fire()
-	m.files(macos.FilesEntered, 10, 10, "/a")
+	m.files(platform.FilesEntered, 10, 10, "/a")
 	m.w.mouse.drag = &activeDrag{dragSource: &dragSource{value: 1}}
 	m.expectTip(t, "dragging")
 }

@@ -15,6 +15,7 @@ import (
 
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -44,26 +45,22 @@ type Window struct {
 	native  objc.ID // zero once closed
 	view    objc.ID
 	layer   objc.ID
-	cursor  Cursor
+	cursor  platform.Cursor
 	onClose func()
-	onDraw  DrawFunc
-	onMouse func(MouseEvent)
+	onDraw  platform.DrawFunc
+	onMouse func(platform.MouseEvent)
 	event   objc.ID // that onMouse is handling, or zero
-	onKey   func(KeyEvent) bool
-	onFiles func(FileEvent) bool
-	input   InputHandler // nil if no text field has the focus
+	onKey   func(platform.KeyEvent) bool
+	onFiles func(platform.FileEvent) bool
+	input   platform.InputHandler // nil if no text field has the focus
 
 	displayLink    objc.ID // zero until the first RequestFrame
 	frameRequested bool    // by RequestFrame, for the next refresh of the display
 
-	lastEquivalent *KeyEvent // the last key performKeyEquivalent: got
-	command        *KeyEvent // the key the input method is handling
-	commandHandled *bool     // set once the input method returned that key
+	lastEquivalent *platform.KeyEvent // the last key performKeyEquivalent: got
+	command        *platform.KeyEvent // the key the input method is handling
+	commandHandled *bool              // set once the input method returned that key
 }
-
-// DrawFunc adds a frame's primitives to s. The size is in points, and scale is
-// the number of device pixels per point.
-type DrawFunc func(s *scene.Scene, width, height, scale float64)
 
 // OpenWindow shows a centered window whose content area has the given size in points.
 func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
@@ -129,7 +126,7 @@ func (a *App) addView(w *Window, frame rect) {
 }
 
 // OnDraw sets the function that draws the window and requests a frame.
-func (w *Window) OnDraw(fn DrawFunc) {
+func (w *Window) OnDraw(fn platform.DrawFunc) {
 	w.onDraw = fn
 	w.Refresh()
 }

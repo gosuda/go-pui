@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 // mouseTest is a 100x100 window at scale 2 that shows what render returns.
@@ -17,7 +18,7 @@ type mouseTest struct {
 }
 
 func newMouseTest(render func(m *mouseTest) Element) *mouseTest {
-	m := &mouseTest{w: &Window{app: &App{}, native: &macos.Window{}}}
+	m := &mouseTest{w: &Window{app: &App{}, native: &system.Window{}}}
 	m.render = func() Element { return render(m) }
 	m.draw()
 	return m
@@ -30,13 +31,13 @@ func (m *mouseTest) draw() {
 	})
 }
 
-func (m *mouseTest) send(kind macos.MouseKind, x, y float64, button int) {
-	m.w.app.update(func() { m.w.handleMouse(macos.MouseEvent{Kind: kind, X: x, Y: y, Button: button, Clicks: 1}) })
+func (m *mouseTest) send(kind platform.MouseKind, x, y float64, button int) {
+	m.w.app.update(func() { m.w.handleMouse(platform.MouseEvent{Kind: kind, X: x, Y: y, Button: button, Clicks: 1}) })
 }
 
-func (m *mouseTest) move(x, y float64) { m.send(macos.MouseMove, x, y, -1) }
-func (m *mouseTest) down(x, y float64) { m.send(macos.MouseDown, x, y, 0) }
-func (m *mouseTest) up(x, y float64)   { m.send(macos.MouseUp, x, y, 0) }
+func (m *mouseTest) move(x, y float64) { m.send(platform.MouseMove, x, y, -1) }
+func (m *mouseTest) down(x, y float64) { m.send(platform.MouseDown, x, y, 0) }
+func (m *mouseTest) up(x, y float64)   { m.send(platform.MouseUp, x, y, 0) }
 
 func (m *mouseTest) onClick(name string) func(ClickEvent, *Window, *App) {
 	return func(ClickEvent, *Window, *App) { m.log = append(m.log, name) }
@@ -56,8 +57,8 @@ func TestClickNeedsPressAndReleaseOnTheElement(t *testing.T) {
 	m.up(10, 10)
 	m.down(60, 10)
 	m.up(10, 10)
-	m.send(macos.MouseDown, 10, 10, 1)
-	m.send(macos.MouseUp, 10, 10, 1)
+	m.send(platform.MouseDown, 10, 10, 1)
+	m.send(platform.MouseUp, 10, 10, 1)
 	expectLog(t, m.log, "click")
 }
 
@@ -108,12 +109,12 @@ func TestMouseListenersGetTheirEvents(t *testing.T) {
 			OnMouseMove(func(e MouseMoveEvent, _ *Window, _ *App) { m.log = append(m.log, fmt.Sprint("move ", e.Pressed)) })
 	})
 	m.move(1, 2)
-	m.send(macos.MouseDown, 3, 4, 1)
-	m.send(macos.MouseMove, 3, 4, 1)
-	m.send(macos.MouseUp, 3, 4, 1)
+	m.send(platform.MouseDown, 3, 4, 1)
+	m.send(platform.MouseMove, 3, 4, 1)
+	m.send(platform.MouseUp, 3, 4, 1)
 	m.down(3, 4)
 	m.up(3, 4)
-	m.send(macos.MouseDown, 3, 4, 9) // unknown button
+	m.send(platform.MouseDown, 3, 4, 9) // unknown button
 	expectLog(t, m.log, "move 0", "down {3 4} 1", fmt.Sprint("move ", int(RightButton)), "up")
 }
 
@@ -133,7 +134,7 @@ func TestHoverAndActiveStyles(t *testing.T) {
 	}
 	check("start", base)
 	m.move(10, 10)
-	m.send(macos.MouseDown, 10, 10, 9) // unknown button
+	m.send(platform.MouseDown, 10, 10, 9) // unknown button
 	check("hover", hover)
 	m.down(10, 10)
 	check("press", active)
@@ -142,7 +143,7 @@ func TestHoverAndActiveStyles(t *testing.T) {
 	m.up(60, 10)
 	check("release outside", base)
 	m.move(10, 10)
-	m.send(macos.MouseExit, 10, 10, -1)
+	m.send(platform.MouseExit, 10, 10, -1)
 	check("leave the window", base)
 }
 

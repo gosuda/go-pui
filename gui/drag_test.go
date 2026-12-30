@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
-func (m *mouseTest) drag(x, y float64) { m.send(macos.MouseMove, x, y, 0) }
+func (m *mouseTest) drag(x, y float64) { m.send(platform.MouseMove, x, y, 0) }
 
 func (m *mouseTest) onDrop(name string) func(int, *Window, *App) {
 	return func(value int, _ *Window, _ *App) { m.log = append(m.log, fmt.Sprint(name, " ", value)) }
@@ -69,8 +69,8 @@ func TestDragNeedsTheLeftButton(t *testing.T) {
 	m := newMouseTest(func(m *mouseTest) Element {
 		return Div().SizeFull().OnDrop(m.onDrop("drop")).Child(at(0, 0).OnDrag(7, nil))
 	})
-	m.send(macos.MouseDown, 10, 10, 1)
-	m.send(macos.MouseMove, 60, 60, 1)
+	m.send(platform.MouseDown, 10, 10, 1)
+	m.send(platform.MouseMove, 60, 60, 1)
 	m.drag(60, 60)
 	if m.w.Dragged() != nil {
 		t.Error("the right button started a drag")
@@ -81,7 +81,7 @@ func TestDragNeedsTheLeftButton(t *testing.T) {
 		t.Error("a move without a button started a drag")
 	}
 	m.drag(60, 60)
-	m.send(macos.MouseUp, 60, 60, 1)
+	m.send(platform.MouseUp, 60, 60, 1)
 	expectLog(t, m.log)
 	m.up(60, 60)
 	expectLog(t, m.log, "drop 7")
