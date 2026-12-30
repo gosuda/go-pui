@@ -85,6 +85,7 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("displayLinkFired:"), Fn: displayLinkFired},
 		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: acceptsFirstMouse},
+		{Cmd: sel("_opaqueRectForWindowMoveWhenInTitlebar"), Fn: opaqueTitleBarRect},
 		{Cmd: sel("resetCursorRects"), Fn: resetCursorRects},
 		{Cmd: sel("acceptsFirstResponder"), Fn: acceptsFirstResponder},
 		{Cmd: sel("keyDown:"), Fn: keyDown},

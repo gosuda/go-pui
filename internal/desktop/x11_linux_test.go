@@ -28,7 +28,7 @@ func TestButtonFilter(t *testing.T) {
 	} {
 		f := &buttonFilter{}
 		for i, s := range steps {
-			if got := f.keep(s.event); got != s.keep {
+			if got := f.keep(s.event, false); got != s.keep {
 				t.Errorf("%s: event %d: keep = %v, want %v", name, i, got, s.keep)
 			}
 		}
@@ -36,12 +36,40 @@ func TestButtonFilter(t *testing.T) {
 
 	f := &buttonFilter{}
 	for i := range uintptr(1000) {
-		f.keep(event(down, mouse, 1, i))
+		f.keep(event(down, mouse, 1, i), false)
 	}
 	if len(f.unmatched) != maxUnmatchedClicks {
 		t.Errorf("%d unmatched events are kept, want %d", len(f.unmatched), maxUnmatchedClicks)
 	}
-	if f.keep(event(down, pointer, 1, 999)) {
+	if f.keep(event(down, pointer, 1, 999), false) {
 		t.Error("the newest event is not matched after many others")
+	}
+}
+
+func TestButtonFilterMovesWindow(t *testing.T) {
+	const mouse, pointer = 4, 2
+	f := &buttonFilter{}
+	for i, s := range []struct {
+		evtype, device, button int32
+		time                   uintptr
+		moves, keep            bool
+	}{
+		{x11ButtonPressed, mouse, 1, 10, true, false},
+		{x11ButtonReleased, mouse, 1, 20, false, false}, // also dropped once the area is left
+		{x11ButtonPressed, pointer, 1, 10, true, true},
+		{x11ButtonReleased, pointer, 1, 20, true, true},
+		{x11ButtonPressed, mouse, 4, 30, true, true}, // the wheel
+		{x11ButtonPressed, pointer, 4, 30, true, false},
+		{x11ButtonPressed, mouse, 1, 40, true, false}, // the window manager keeps the release
+		{x11ButtonPressed, pointer, 1, 40, true, true},
+		{x11ButtonPressed, mouse, 1, 50, false, true},
+		{x11ButtonPressed, pointer, 1, 50, false, false},
+		{x11ButtonReleased, mouse, 1, 60, true, true},
+		{x11ButtonReleased, pointer, 1, 60, true, false},
+	} {
+		e := &x11DeviceEvent{evtype: s.evtype, device: s.device, source: mouse, detail: s.button, time: s.time, window: 1}
+		if got := f.keep(e, s.moves); got != s.keep {
+			t.Errorf("event %d: keep = %v, want %v", i, got, s.keep)
+		}
 	}
 }

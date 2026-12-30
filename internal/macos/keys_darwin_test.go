@@ -155,7 +155,7 @@ func init() {
 		const down = 10
 		var got []platform.KeyEvent
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("keys", 300, 200)
+			w, err := openWindow(app, "keys", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -198,7 +198,7 @@ func init() {
 	}
 	scenarios["input method edits text"] = func() error {
 		return Run(func(app *App) error {
-			w, err := app.OpenWindow("input", 300, 200)
+			w, err := openWindow(app, "input", 300, 200)
 			if err != nil {
 				return err
 			}

@@ -1,5 +1,5 @@
-// Command window changes the size and state of its window with buttons, and
-// opens it where it was the last time.
+// Command window draws its own title bar, changes the size and state of its
+// window with buttons, and opens it where it was the last time.
 package main
 
 import (
@@ -10,11 +10,26 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/gosuda/go-pui/gui"
 )
 
-type controls struct{ renamed int }
+type controls struct {
+	title   string
+	renamed int
+}
+
+// titleBar moves the window. macOS shows its own buttons on the left of it.
+func (c *controls) titleBar(w *gui.Window, cx *gui.Context[controls]) gui.Element {
+	bar := gui.Div().Flex().ItemsCenter().JustifyCenter().Gap(gui.Px(12)).H(gui.Px(36)).Px(gui.Px(12)).
+		Bg(gui.RGB(0x111827)).MoveWindow().
+		Child(gui.Text(c.title))
+	if runtime.GOOS != "darwin" {
+		bar.Child(c.button(cx, "Close", func(_ *controls, w *gui.Window) { w.Close() }))
+	}
+	return bar
+}
 
 func (c *controls) button(cx *gui.Context[controls], label string, click func(c *controls, w *gui.Window)) gui.Element {
 	return gui.Div().ID(label).Px(gui.Px(16)).Py(gui.Px(8)).Rounded(8).
@@ -25,12 +40,12 @@ func (c *controls) button(cx *gui.Context[controls], label string, click func(c 
 }
 
 func (c *controls) Render(w *gui.Window, cx *gui.Context[controls]) gui.Element {
-	return gui.Div().Flex().FlexWrap().Gap(gui.Px(12)).P(gui.Px(24)).SizeFull().
+	buttons := gui.Div().Flex().FlexWrap().FlexGrow(1).Gap(gui.Px(12)).P(gui.Px(24)).
 		JustifyCenter().ItemsCenter().ContentCenter().
-		Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).
 		Child(c.button(cx, "Rename", func(c *controls, w *gui.Window) {
 			c.renamed++
-			w.SetTitle(fmt.Sprint("Window ", c.renamed))
+			c.title = fmt.Sprint("Window ", c.renamed)
+			w.SetTitle(c.title)
 		})).
 		Child(c.button(cx, "480 x 360", func(_ *controls, w *gui.Window) { w.SetSize(gui.Size{Width: 480, Height: 360}) })).
 		Child(c.button(cx, "Minimize", func(_ *controls, w *gui.Window) { w.Minimize() })).
@@ -40,6 +55,9 @@ func (c *controls) Render(w *gui.Window, cx *gui.Context[controls]) gui.Element 
 		Child(c.button(cx, state(w.IsFullscreen(), "Leave full screen", "Full screen"), func(_ *controls, w *gui.Window) {
 			w.SetFullscreen(!w.IsFullscreen())
 		}))
+	return gui.Div().Flex().FlexCol().SizeFull().Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).
+		Child(c.titleBar(w, cx)).
+		Child(buttons)
 }
 
 func state(on bool, yes, no string) string {
@@ -98,8 +116,10 @@ func main() {
 			Size:    gui.Size{Width: 640, Height: 400},
 			MinSize: gui.Size{Width: 360, Height: 240},
 			Restore: saved,
+
+			HideTitleBar: true,
 		}
-		w, err := gui.OpenWindow(cx, options, func(*gui.Context[controls]) *controls { return &controls{} })
+		w, err := gui.OpenWindow(cx, options, func(*gui.Context[controls]) *controls { return &controls{title: "Window"} })
 		if err != nil {
 			return err
 		}

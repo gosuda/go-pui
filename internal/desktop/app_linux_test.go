@@ -30,6 +30,24 @@ func screenPixel(*Window) (string, error) {
 	return string(bytes.Join(bytes.Fields(out), []byte(" "))), err
 }
 
+// startOpenbox starts a window manager and waits until it is ready. It would
+// add a title bar to a window that was there before.
+func startOpenbox() (stop func(), err error) {
+	manager := exec.Command("openbox")
+	if err := manager.Start(); err != nil {
+		return nil, err
+	}
+	stop = func() { _ = manager.Process.Kill(); _ = manager.Wait() }
+	for range 100 {
+		if exec.Command("xdotool", "get_num_desktops").Run() == nil {
+			return stop, nil
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	stop()
+	return nil, errors.New("openbox did not start")
+}
+
 func init() {
 	scenarios["the mouse and the keyboard reach the window"] = func() error {
 		var got []string
@@ -37,7 +55,7 @@ func init() {
 		var cursor bool
 		f := &field{}
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("input", 300, 200)
+			w, err := openWindow(a, "input", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -94,15 +112,15 @@ func init() {
 		return nil
 	}
 	scenarios["a short click under Openbox is one click"] = func() error {
-		manager := exec.Command("openbox")
-		if err := manager.Start(); err != nil {
+		stop, err := startOpenbox()
+		if err != nil {
 			return err
 		}
-		defer func() { _ = manager.Process.Kill(); _ = manager.Wait() }()
+		defer stop()
 		var got []string
 		var failed error
-		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("click", 300, 200)
+		err = Run(func(a *App) error {
+			w, err := openWindow(a, "click", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -131,11 +149,11 @@ func init() {
 		return nil
 	}
 	scenarios["the window changes its size and state"] = func() error {
-		manager := exec.Command("openbox")
-		if err := manager.Start(); err != nil {
+		stop, err := startOpenbox()
+		if err != nil {
 			return err
 		}
-		defer func() { _ = manager.Process.Kill(); _ = manager.Wait() }()
+		defer stop()
 		return stateScenario(nativeStateSteps)
 	}
 	scenarios["interrupt"] = func() error {

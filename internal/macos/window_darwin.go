@@ -42,18 +42,19 @@ type rect struct {
 
 // Window is a native window.
 type Window struct {
-	native   objc.ID // zero once closed
-	view     objc.ID
-	layer    objc.ID
-	cursor   platform.Cursor
-	canClose func() bool // nil means yes
-	onClose  func()
-	onDraw   platform.DrawFunc
-	onMouse  func(platform.MouseEvent)
-	event    objc.ID // that onMouse is handling, or zero
-	onKey    func(platform.KeyEvent) bool
-	onFiles  func(platform.FileEvent) bool
-	input    platform.InputHandler // nil if no text field has the focus
+	native     objc.ID // zero once closed
+	view       objc.ID
+	layer      objc.ID
+	cursor     platform.Cursor
+	canClose   func() bool // nil means yes
+	onClose    func()
+	onDraw     platform.DrawFunc
+	onMouse    func(platform.MouseEvent)
+	event      objc.ID // that onMouse is handling, or zero
+	onKey      func(platform.KeyEvent) bool
+	onFiles    func(platform.FileEvent) bool
+	onMoveArea func(x, y float64) bool
+	input      platform.InputHandler // nil if no text field has the focus
 
 	full   fullscreen
 	normal platform.Rect      // content area before the window was maximized or in full screen
@@ -67,13 +68,9 @@ type Window struct {
 	commandHandled *bool              // set once the input method returned that key
 }
 
-// OpenWindow shows a centered window whose content area has the given size in points.
-func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
-	return a.RestoreWindow(title, platform.Placement{Width: width, Height: height}, true)
-}
-
-// RestoreWindow shows a window as p describes, or centered on the screen.
-func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*Window, error) {
+// Open shows a new window.
+func (a *App) Open(options platform.WindowOptions) (*Window, error) {
+	p := options.Placement
 	width, height := p.Width, p.Height
 	if !(width > 0 && height > 0) {
 		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
@@ -89,10 +86,14 @@ func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*W
 		a.text.atlas = r.atlas
 		a.renderer = r
 	}
+	style := uint(styleTitled | styleClosable | styleMiniaturizable | styleResizable)
+	if options.HideTitleBar {
+		style |= styleFullSizeContentView
+	}
 	native := class("NSWindow").Send(sel("alloc")).Send(
 		sel("initWithContentRect:styleMask:backing:defer:"),
 		rect{Size: size{width, height}},
-		uint(styleTitled|styleClosable|styleMiniaturizable|styleResizable),
+		style,
 		uint(backingStoreBuffered),
 		false,
 	)
@@ -101,10 +102,14 @@ func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*W
 	}
 	// windowWillClose releases the window instead.
 	native.Send(sel("setReleasedWhenClosed:"), false)
-	native.Send(sel("setTitle:"), nsString(title))
+	native.Send(sel("setTitle:"), nsString(options.Title))
+	if options.HideTitleBar {
+		native.Send(sel("setTitlebarAppearsTransparent:"), true)
+		native.Send(sel("setTitleVisibility:"), titleHidden)
+	}
 	native.Send(sel("setDelegate:"), a.delegate)
 	w := &Window{native: native}
-	if center {
+	if options.Center {
 		native.Send(sel("center"))
 	} else {
 		w.moveTo(p.X, p.Y)

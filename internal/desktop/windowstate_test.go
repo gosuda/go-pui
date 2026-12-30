@@ -9,6 +9,7 @@ import (
 
 	"github.com/Zyko0/go-sdl3/sdl"
 
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -17,6 +18,11 @@ type step struct {
 	name string
 	do   func()
 	done func() bool
+}
+
+// openWindow opens a centered window.
+func openWindow(a *App, title string, width, height float64) (*Window, error) {
+	return a.Open(platform.WindowOptions{Title: title, Placement: platform.Placement{Width: width, Height: height}, Center: true})
 }
 
 // runSteps runs the steps one after the other and then quits. The error it
@@ -71,7 +77,7 @@ func stateSteps(w *Window, drawn *[2]float64) []step {
 func stateScenario(more func(w *Window) []step) error {
 	var failed *error
 	err := Run(func(a *App) error {
-		w, err := a.OpenWindow("state", 300, 200)
+		w, err := openWindow(a, "state", 300, 200)
 		if err != nil {
 			return err
 		}
@@ -89,7 +95,7 @@ func stateScenario(more func(w *Window) []step) error {
 func nativeStateSteps(w *Window) []step {
 	var other *Window
 	return []step{
-		{"other window", func() { other, _ = w.app.OpenWindow("other", 200, 100) }, func() bool {
+		{"other window", func() { other, _ = openWindow(w.app, "other", 200, 100) }, func() bool {
 			return other != nil && other.has(sdl.WINDOW_INPUT_FOCUS)
 		}},
 		{"activate behind the other window", w.Activate, func() bool { return w.has(sdl.WINDOW_INPUT_FOCUS) }},

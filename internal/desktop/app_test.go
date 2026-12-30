@@ -29,7 +29,7 @@ var scenarios = map[string]func() error{
 		var size [3]float64
 		var failed error
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("scene", 300, 200)
+			w, err := openWindow(a, "scene", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -77,7 +77,7 @@ var scenarios = map[string]func() error{
 		var pages []int
 		var failed error
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("text", 300, 200)
+			w, err := openWindow(a, "text", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -107,7 +107,7 @@ var scenarios = map[string]func() error{
 	"images that are gone are released between frames": func() error {
 		used, left := 0, -1
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("images", 300, 200)
+			w, err := openWindow(a, "images", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -139,7 +139,7 @@ var scenarios = map[string]func() error{
 	"events change the state of the window": func() error {
 		var failed error
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("state", 300, 200)
+			w, err := openWindow(a, "state", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -195,7 +195,7 @@ var scenarios = map[string]func() error{
 	"dropped files reach the window": func() error {
 		var got []string
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("files", 300, 200)
+			w, err := openWindow(a, "files", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -223,7 +223,7 @@ var scenarios = map[string]func() error{
 	"requested frames follow the display": func() error {
 		draws := 0
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("frames", 300, 200)
+			w, err := openWindow(a, "frames", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -241,7 +241,7 @@ var scenarios = map[string]func() error{
 		closed := false
 		var failed error
 		err := Run(func(a *App) error {
-			w, err := a.OpenWindow("events", 300, 200)
+			w, err := openWindow(a, "events", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -305,7 +305,7 @@ var scenarios = map[string]func() error{
 	"invalid size": func() error {
 		return Run(func(a *App) error {
 			for _, width := range []float64{0, -1, math.NaN()} {
-				if _, err := a.OpenWindow("", width, 100); err == nil {
+				if _, err := openWindow(a, "", width, 100); err == nil {
 					return fmt.Errorf("width %v was accepted", width)
 				}
 			}
