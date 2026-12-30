@@ -6,7 +6,7 @@
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/examples/input.rs
 
 // Command input shows two text fields that work with input methods and the
-// clipboard. Tab moves between them.
+// clipboard. Tab moves between them. On macOS, the menu bar has the same actions.
 package main
 
 import (
@@ -34,6 +34,7 @@ type (
 	paste       struct{}
 	nextField   struct{}
 	prevField   struct{}
+	quit        struct{}
 )
 
 var bindings = []gui.KeyBinding{
@@ -51,6 +52,19 @@ var bindings = []gui.KeyBinding{
 	{Keys: "secondary-v", Action: paste{}, Context: "TextInput"},
 	{Keys: "tab", Action: nextField{}},
 	{Keys: "shift-tab", Action: prevField{}},
+	{Keys: "secondary-q", Action: quit{}},
+}
+
+var menus = []gui.Menu{
+	{Name: "Input", Items: []gui.MenuItem{{Name: "Quit", Action: quit{}}}},
+	{Name: "Edit", Items: []gui.MenuItem{
+		{Name: "Cut", Action: cut{}, Edit: gui.EditCut},
+		{Name: "Copy", Action: copyText{}, Edit: gui.EditCopy},
+		{Name: "Paste", Action: paste{}, Edit: gui.EditPaste},
+		{},
+		{Name: "Select All", Action: selectAll{}, Edit: gui.EditSelectAll},
+	}},
+	{Name: "Window"},
 }
 
 // span is a range of byte offsets.
@@ -426,6 +440,8 @@ func main() {
 		if err := cx.BindKeys(bindings...); err != nil {
 			return err
 		}
+		cx.OnAction(func(quit, *gui.Window, *gui.App) { cx.Quit() })
+		cx.SetMenus(menus...)
 		first := newTextInput(cx, "Type here...")
 		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Input", Size: gui.Size{Width: 400, Height: 200}},
 			func(cx *gui.Context[form]) *form {

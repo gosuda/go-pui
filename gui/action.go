@@ -15,15 +15,21 @@ import (
 	"unicode"
 )
 
-// actionListener calls its function if action has the right type.
-type actionListener func(action any, w *Window, cx *App)
+// actionListener gets the actions of one type.
+type actionListener struct {
+	handles func(action any) bool
+	run     func(action any, w *Window, cx *App) // does nothing for other types
+}
 
 func newActionListener[A any](fn func(A, *Window, *App)) actionListener {
-	return func(action any, w *Window, cx *App) {
-		if a, ok := action.(A); ok {
-			cx.stopped = true // unless fn calls Propagate
-			fn(a, w, cx)
-		}
+	return actionListener{
+		handles: func(action any) bool { _, ok := action.(A); return ok },
+		run: func(action any, w *Window, cx *App) {
+			if a, ok := action.(A); ok {
+				cx.stopped = true // unless fn calls Propagate
+				fn(a, w, cx)
+			}
+		},
 	}
 }
 
@@ -37,7 +43,8 @@ func (d *DivElement) OnAction[A any](fn func(action A, w *Window, cx *App)) *Div
 }
 
 // OnAction calls fn for actions of type A that no element used up. The
-// function added last goes first.
+// function added last goes first. W is nil if the action comes from the menu bar
+// while no window of the app has the keyboard.
 func (cx *App) OnAction[A any](fn func(action A, w *Window, cx *App)) {
 	cx.actions = append(cx.actions, newActionListener(fn))
 }
@@ -69,14 +76,19 @@ func (w *Window) runAction(action any) bool {
 	cx := w.app
 	cx.stopped = false
 	for _, i := range w.keys.path() {
-		for _, fn := range i.action {
-			if fn(action, w, cx); cx.stopped || w.closed {
+		for _, l := range i.action {
+			if l.run(action, w, cx); cx.stopped || w.closed {
 				return true
 			}
 		}
 	}
-	for _, fn := range slices.Backward(cx.actions) {
-		if fn(action, w, cx); cx.stopped || w.closed {
+	return cx.runAction(action, w)
+}
+
+// runAction calls the functions of App.OnAction. W can be nil.
+func (cx *App) runAction(action any, w *Window) bool {
+	for _, l := range slices.Backward(cx.actions) {
+		if l.run(action, w, cx); cx.stopped || w != nil && w.closed {
 			return true
 		}
 	}
@@ -105,13 +117,18 @@ func (w *Window) matchKeys(input []keystroke) (actions []any, more bool) {
 	if len(w.app.keymap) == 0 {
 		return nil, false
 	}
+	return w.app.keymap.match(input, w.keyContexts())
+}
+
+// keyContexts returns the contexts around the focus, from the root.
+func (w *Window) keyContexts() []keyContext {
 	var contexts []keyContext
 	for _, i := range slices.Backward(w.keys.path()) {
 		if i.keyContext != "" {
 			contexts = append(contexts, parseKeyContext(i.keyContext))
 		}
 	}
-	return w.app.keymap.match(input, contexts)
+	return contexts
 }
 
 // handleBinding runs what a key is bound to, and reports whether that used up

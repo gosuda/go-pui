@@ -23,6 +23,7 @@ import (
 )
 
 const (
+	eventKeyDown      = 10
 	eventKeyUp        = 11
 	eventFlagsChanged = 12
 
