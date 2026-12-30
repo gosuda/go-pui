@@ -122,7 +122,7 @@ func (w *Window) handleKey(e platform.KeyEvent) bool {
 			k.last = true
 			w.Refresh()
 		}
-		if w.handleBinding(keystroke{key: e.Key, char: e.Char, modifiers: modifiers}) {
+		if len(w.prompts) == 0 && w.handleBinding(keystroke{key: e.Key, char: e.Char, modifiers: modifiers}) {
 			k.pressed = false
 			return true
 		}

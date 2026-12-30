@@ -1,5 +1,5 @@
-// Command dialogs asks for files and folders with the dialogs of the system, and
-// opens a web page.
+// Command dialogs asks for files and folders with the dialogs of the system, asks
+// a question, and opens a web page.
 package main
 
 import (
@@ -44,6 +44,19 @@ func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 		Child(button("Open a folder", open(gui.OpenFilesOptions{Folders: true}))).
 		Child(button("Save", func(w *gui.Window, _ *gui.App) {
 			w.SaveFile(gui.SaveFileOptions{Name: "notes.txt"}, func(path string, err error, cx *gui.App) { show(cx, err, path) })
+		})).
+		Child(button("Ask", func(w *gui.Window, _ *gui.App) {
+			answers := []gui.PromptButton{{Label: "Save"}, {Label: "Don't save"}, {Label: "Cancel", Cancel: true}}
+			w.Prompt(gui.PromptOptions{
+				Level:   gui.PromptWarning,
+				Message: "Save the changes?",
+				Detail:  "They are lost otherwise.",
+				Buttons: answers,
+			}, func(button int, cx *gui.App) {
+				if button >= 0 { // the window is still open
+					show(cx, nil, answers[button].Label)
+				}
+			})
 		})).
 		Child(button("Open the website", func(_ *gui.Window, cx *gui.App) {
 			if err := cx.OpenURL("https://github.com/gosuda/go-pui"); err != nil {
