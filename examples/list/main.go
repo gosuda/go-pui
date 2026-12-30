@@ -41,7 +41,6 @@ func (m *messages) Render(_ *gui.Window, cx *gui.Context[messages]) gui.Element 
 			})).
 			Child(m.button(cx, "Add below", func() {
 				m.last++
-				m.list.ScrollToBottom()
 			}))).
 		Child(rows)
 }
@@ -51,7 +50,7 @@ func main() {
 		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "List", Size: gui.Size{Width: 360, Height: 480}},
 			func(*gui.Context[messages]) *messages {
 				m := &messages{first: 1, last: 10_000}
-				m.list.ScrollToBottom()
+				m.list.FollowEnd(true)
 				return m
 			})
 		if err != nil {
