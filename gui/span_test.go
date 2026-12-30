@@ -63,6 +63,16 @@ func TestTruncatedSpans(t *testing.T) {
 	expectQuads(t, s, scene.Rect{X: 20, Y: 18, Width: 20, Height: 1})
 }
 
+func TestSpansTruncatedAtTheStartOrMiddle(t *testing.T) {
+	red, blue := RGB(0xff0000), RGB(0x0000ff)
+	spans := func() *DivElement {
+		return spans20(Span("abcd").TextColor(red), Span("efg").TextColor(blue)).W(Px(45))
+	}
+	expectColors(t, paint(1, spans().TruncateStart()), blue, blue, blue, blue)
+	expectColors(t, paint(1, spans().TruncateMiddle()), red, red, red, blue)
+	expectColors(t, paint(1, spans().W(Px(5)).TruncateStart()), red)
+}
+
 func TestSplitRowKeepsRunsTogether(t *testing.T) {
 	glyph := func(index int, x float32) text.Glyph { return text.Glyph{Index: index, X: x} }
 	first := []text.Glyph{glyph(0, 10), glyph(1, 20), glyph(2, 30)}

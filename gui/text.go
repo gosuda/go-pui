@@ -45,8 +45,9 @@ type textStyle struct {
 	lineHeight DefiniteLength
 	align      float32 // share of the free space to the left of each row
 	nowrap     bool
-	ellipsis   bool // truncate rows that are too wide
-	maxRows    int  // no limit if 0
+	ellipsis   bool    // truncate rows that are too wide
+	tail       float32 // share of the space for text after the "…"
+	maxRows    int     // no limit if 0
 
 	underline, lineThrough bool
 
@@ -98,8 +99,11 @@ func buildText(b builder, s string, styles []styleRange) box {
 			for j, row := range wrapped {
 				count++
 				last := count == style.maxRows
-				if last && (j+1 < len(wrapped) || slices.ContainsFunc(paragraphs[i+1:], notBlank)) ||
-					style.ellipsis && row.Width > limit {
+				more := last && (j+1 < len(wrapped) || slices.ContainsFunc(paragraphs[i+1:], notBlank))
+				wide := style.ellipsis && row.Width > limit
+				if wide && !more && style.nowrap && style.tail > 0 {
+					row = line.Elide(paragraphs[i], limit, style.tail, mark)
+				} else if wide || more {
 					row = line.Truncate(paragraphs[i], row, limit, mark)
 				}
 				visit(i, row)
@@ -330,8 +334,17 @@ func (d *DivElement) WhitespaceNowrap() *DivElement {
 }
 
 // Truncate keeps text on one row and ends it with "…" if it is too wide.
-func (d *DivElement) Truncate() *DivElement {
-	return d.OverflowHidden().setText(func(s *textStyle) { s.nowrap, s.ellipsis = true, true })
+func (d *DivElement) Truncate() *DivElement { return d.truncate(0) }
+
+// TruncateStart keeps text on one row and starts it with "…" if it is too wide.
+func (d *DivElement) TruncateStart() *DivElement { return d.truncate(1) }
+
+// TruncateMiddle keeps text on one row and replaces its middle with "…" if it
+// is too wide. More of the start than of the end is kept.
+func (d *DivElement) TruncateMiddle() *DivElement { return d.truncate(1. / 3) }
+
+func (d *DivElement) truncate(tail float32) *DivElement {
+	return d.OverflowHidden().setText(func(s *textStyle) { s.nowrap, s.ellipsis, s.tail = true, true, tail })
 }
 
 // LineClamp limits each Text in the element to a number of rows, and ends the

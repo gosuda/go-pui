@@ -203,16 +203,55 @@ func (l *Line) Truncate(s string, row Row, width float32, mark *Line) Row {
 		}
 	}
 	cut := l.row(row.start, end)
-	for _, run := range mark.Runs {
-		run.Glyphs = slices.Clone(run.Glyphs)
+	cut.addMark(mark)
+	return cut
+}
+
+// Elide returns l, the shaped form of s, with mark in place of the part that
+// does not fit in width. The text after the mark gets the share tail of the
+// space, and what the text before it leaves over. l must be wider than width.
+func (l *Line) Elide(s string, width, tail float32, mark *Line) Row {
+	space := width - mark.Width
+	var before cluster
+	after := cluster{at: position{run: len(l.Runs)}, x: l.Width}
+	for _, c := range l.clusters(s) {
+		if c.x <= space*(1-tail) {
+			before = c
+		}
+		if l.Width-c.x <= space-before.x {
+			after = c
+			break
+		}
+	}
+	row := l.row(cluster{}, before)
+	row.addMark(mark)
+	end := l.row(after, cluster{at: position{run: len(l.Runs)}, x: l.Width})
+	row.add(end.Runs, row.Width-after.x)
+	row.Width += end.Width
+	return row
+}
+
+// addMark puts mark at the end of r.
+func (r *Row) addMark(mark *Line) {
+	first := len(r.Runs)
+	r.add(mark.Runs, r.X+r.Width)
+	for _, run := range r.Runs[first:] {
 		for i := range run.Glyphs {
-			run.Glyphs[i].X += row.X + cut.Width
 			run.Glyphs[i].Index = -1
 		}
-		cut.Runs = append(cut.Runs, run)
 	}
-	cut.Width += mark.Width
-	return cut
+	r.Width += mark.Width
+}
+
+// add appends copies of runs, moved to the right by x.
+func (r *Row) add(runs []Run, x float32) {
+	for _, run := range runs {
+		run.Glyphs = slices.Clone(run.Glyphs)
+		for i := range run.Glyphs {
+			run.Glyphs[i].X += x
+		}
+		r.Runs = append(r.Runs, run)
+	}
 }
 
 func (l *Line) row(from, to cluster) Row {

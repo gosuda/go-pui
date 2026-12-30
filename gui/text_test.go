@@ -138,6 +138,34 @@ func TestTruncate(t *testing.T) {
 	expectQuads(t, s, scene.Rect{Width: 45, Height: 40})
 }
 
+func TestTruncateStartAndMiddle(t *testing.T) {
+	// "*" is a color glyph, which shows where the end of the text is.
+	for _, tt := range []struct {
+		name    string
+		element *DivElement
+		want    []scene.Batch
+	}{
+		{"start", text20("abcde*").TruncateStart(), []scene.Batch{{Kind: scene.Glyphs, Count: 3}, {Kind: scene.ColorGlyphs, Start: 3, Count: 1}}},
+		{"middle", text20("abcde*").TruncateMiddle(), []scene.Batch{{Kind: scene.Glyphs, Count: 3}, {Kind: scene.ColorGlyphs, Start: 3, Count: 1}}},
+		{"end again", Div().TruncateStart().Child(text20("abcde*").Truncate()), []scene.Batch{{Kind: scene.Glyphs, Count: 4}}},
+		{"wrapped", Div().TruncateStart().Child(text20("abcde*").WhitespaceNormal().LineClamp(1)), []scene.Batch{{Kind: scene.Glyphs, Count: 4}}},
+		{"more rows", text20("abcde*\nab").TruncateStart().LineClamp(1), []scene.Batch{{Kind: scene.Glyphs, Count: 4}}},
+	} {
+		s := paint(1, tt.element.W(Px(45)))
+		var got []scene.Batch
+		for _, b := range s.Batches {
+			if b.Kind != scene.Quads {
+				got = append(got, b)
+			}
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: batches = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+	s := paint(1, text20("abcd").W(Px(40)).TruncateStart())
+	expectGlyphs(t, s, [2]float32{0, 15}, [2]float32{10, 15}, [2]float32{20, 15}, [2]float32{30, 15})
+}
+
 func TestTextThatFitsIsNotTruncated(t *testing.T) {
 	s := paint(1, Div().TextSize(20).W(Px(40)).Truncate().Child(Text("abc*")))
 	want := []scene.Batch{{Kind: scene.Glyphs, Count: 3}, {Kind: scene.ColorGlyphs, Start: 3, Count: 1}}

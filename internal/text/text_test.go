@@ -108,6 +108,49 @@ func TestWrapAcrossRuns(t *testing.T) {
 	}
 }
 
+func TestElide(t *testing.T) {
+	const mark = -1
+	for _, tt := range []struct {
+		text        string
+		width, tail float32
+		want        []int // indexes of the glyphs
+	}{
+		{"abcdef", 45, 1, []int{mark, 3, 4, 5}},
+		{"abcdef", 40, 1, []int{mark, 3, 4, 5}},
+		{"abcdef", 39, 1, []int{mark, 4, 5}},
+		{"abcdef", 5, 1, []int{mark}},
+		{"abcdef", 45, 1. / 3, []int{0, 1, mark, 5}},
+		{"abcdef", 52, 1. / 3, []int{0, 1, mark, 4, 5}}, // the end gets the space left over
+		{"abcdef", 50, 0.5, []int{0, 1, mark, 4, 5}},
+		{"abcdef", 5, 1. / 3, []int{mark}},
+		{"e\u0301e\u0301e\u0301", 45, 1, []int{mark, 6, 7}},
+		{"e\u0301e\u0301e\u0301", 55, 0.5, []int{0, 1, mark, 6, 7}},
+	} {
+		l := shape(tt.text)
+		glyphs := l.Runs[0].Glyphs
+		l.Runs = []Run{{Font: 1, Glyphs: glyphs[:4]}, {Font: 2, Glyphs: glyphs[4:]}}
+		row := l.Elide(tt.text, tt.width, tt.tail, &Line{Runs: []Run{{Font: 7, Glyphs: []Glyph{{}}}}, Width: 10})
+		var got []int
+		x := float32(0)
+		for _, run := range row.Runs {
+			for _, g := range run.Glyphs {
+				if got = append(got, g.Index); g.X != x {
+					t.Errorf("%q: glyph %d at %v, want %v", tt.text, g.Index, g.X, x)
+				}
+				x += 10
+			}
+		}
+		if !reflect.DeepEqual(got, tt.want) || row.X != 0 || row.Width != x {
+			t.Errorf("%q in %v: glyphs %v at %v, width %v", tt.text, tt.width, got, row.X, row.Width)
+		}
+		for i, g := range glyphs {
+			if g.X != float32(10*i) {
+				t.Error("the line was changed")
+			}
+		}
+	}
+}
+
 func TestTruncate(t *testing.T) {
 	const mark = -1
 	for _, tt := range []struct {
