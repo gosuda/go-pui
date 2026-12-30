@@ -38,6 +38,15 @@ type Shadow struct {
 	_           [3]float32
 }
 
+// Wave is a wavy line that starts in the middle of the left edge of Bounds.
+type Wave struct {
+	Bounds      Rect // a third of its height is the size of the wave
+	Color       Color
+	ContentMask Rect
+	Thickness   float32
+	_           [3]float32
+}
+
 // Glyph is a copy of a glyph's image in the atlas.
 type Glyph struct {
 	Bounds      Rect // aligned to whole pixels
@@ -84,6 +93,7 @@ const (
 	Glyphs
 	ColorGlyphs // stored in Scene.Glyphs too
 	Images
+	Waves
 )
 
 // Batch is a run of consecutive primitives of one kind.
@@ -98,6 +108,7 @@ type Scene struct {
 	Shadows  []Shadow
 	Glyphs   []Glyph
 	Images   []Image
+	Waves    []Wave
 	Textures []*Texture
 	Batches  []Batch
 }
@@ -110,6 +121,11 @@ func (s *Scene) AddQuad(q Quad) {
 func (s *Scene) AddShadow(shadow Shadow) {
 	s.extend(Shadows, 0, len(s.Shadows))
 	s.Shadows = append(s.Shadows, shadow)
+}
+
+func (s *Scene) AddWave(w Wave) {
+	s.extend(Waves, 0, len(s.Waves))
+	s.Waves = append(s.Waves, w)
 }
 
 // AddGlyph adds a glyph whose image is on the given page of the atlas for kind,

@@ -330,3 +330,38 @@ fragment float4 image_fragment(ImageFragmentInput input [[stage_in]],
   color.a *= image.opacity.x * saturate(0.5 - distance);
   return color;
 }
+
+struct Wave {
+  float4 bounds;
+  float4 color;
+  float4 content_mask;
+  float4 thickness; // only x is used
+};
+
+struct WaveFragmentInput {
+  float4 position [[position]];
+  uint wave_id [[flat]];
+};
+
+vertex WaveFragmentInput wave_vertex(uint vertex_id [[vertex_id]],
+                                     uint wave_id [[instance_id]],
+                                     constant Wave *waves [[buffer(0)]],
+                                     constant float2 &viewport_size [[buffer(1)]]) {
+  float2 position = clipped_vertex(vertex_id, waves[wave_id].bounds, waves[wave_id].content_mask);
+  return WaveFragmentInput{to_device_position(position, viewport_size), wave_id};
+}
+
+fragment float4 wave_fragment(WaveFragmentInput input [[stage_in]],
+                              constant Wave *waves [[buffer(0)]]) {
+  Wave wave = waves[input.wave_id];
+  // The height has room for the wave and its thickness. A period is three heights long.
+  float height = wave.bounds.w;
+  float frequency = 2. * M_PI_F / (3. * height);
+  float amplitude = 0.8 / 3. * height;
+  float2 point = input.position.xy - wave.bounds.xy;
+  float sine = sin(point.x * frequency) * amplitude;
+  float slope = cos(point.x * frequency) * amplitude * frequency;
+  float distance = (point.y - height / 2. - sine) / sqrt(1. + slope * slope);
+  float alpha = saturate(0.5 + wave.thickness.x / 2. - abs(distance));
+  return float4(wave.color.rgb, wave.color.a * alpha);
+}
