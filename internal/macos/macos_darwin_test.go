@@ -177,6 +177,103 @@ var scenarios = map[string]func() error{
 		}
 		return nil
 	},
+	"trackpad gestures reach the window": func() error {
+		var got []MouseEvent
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("gestures", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
+			if err != nil {
+				return err
+			}
+			var newScroll func(source uintptr, unit, wheels uint32, y, x, z int32) uintptr
+			var setField func(event uintptr, field uint32, value int64)
+			purego.RegisterLibFunc(&newScroll, lib, "CGEventCreateScrollWheelEvent2")
+			purego.RegisterLibFunc(&setField, lib, "CGEventSetIntegerValueField")
+			const scrollPhase = 99
+			for _, phase := range []int64{phaseBegan, phaseEnded, 1 << 7} { // the last one is NSEventPhaseMayBegin
+				event := newScroll(0, 0, 2, 0, 0, 0)
+				setField(event, scrollPhase, phase)
+				w.view.Send(sel("scrollWheel:"), class("NSEvent").Send(sel("eventWithCGEvent:"), event))
+			}
+
+			// No public function makes the other gestures, so change what a mouse
+			// event says about itself. Its timestamp is the amount.
+			number := objc.Send[int](w.native, sel("windowNumber"))
+			newEvent := func(amount float64) objc.ID {
+				return class("NSEvent").Send(
+					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+					uint(eventMouseMoved), point{30, 150}, uint(modifierShift), amount, number, objc.ID(0), 0, 0, float32(0))
+			}
+			var kind, phase uint
+			gesture, err := objc.RegisterClass("GoPUITestGesture", objc.Send[objc.Class](newEvent(0), sel("class")), nil, nil, []objc.MethodDef{
+				{Cmd: sel("type"), Fn: func(objc.ID, objc.SEL) uint { return kind }},
+				{Cmd: sel("phase"), Fn: func(objc.ID, objc.SEL) uint { return phase }},
+			})
+			if err != nil {
+				return err
+			}
+			var methodOf func(objc.Class, objc.SEL) uintptr
+			var implementation func(uintptr) uintptr
+			var addMethod func(objc.Class, objc.SEL, uintptr, string) bool
+			var setClass func(objc.ID, objc.Class) objc.Class
+			purego.RegisterLibFunc(&methodOf, purego.RTLD_DEFAULT, "class_getInstanceMethod")
+			purego.RegisterLibFunc(&implementation, purego.RTLD_DEFAULT, "method_getImplementation")
+			purego.RegisterLibFunc(&addMethod, purego.RTLD_DEFAULT, "class_addMethod")
+			purego.RegisterLibFunc(&setClass, purego.RTLD_DEFAULT, "object_setClass")
+			timestamp := implementation(methodOf(gesture, sel("timestamp")))
+			for _, name := range []string{"magnification", "deltaX"} {
+				if !addMethod(gesture, sel(name), timestamp, "d@:") {
+					return errors.New("cannot add " + name)
+				}
+			}
+			send := func(method string, k, p uint, amount float64) {
+				event := newEvent(amount)
+				setClass(event, gesture)
+				kind, phase = k, p
+				w.view.Send(sel(method), event)
+			}
+			const changed = 1 << 2
+			send("magnifyWithEvent:", eventMagnify, phaseBegan, 0)
+			send("magnifyWithEvent:", eventMagnify, changed, 0.25)
+			send("magnifyWithEvent:", eventMagnify, changed, 0)
+			send("magnifyWithEvent:", eventMagnify, phaseEnded, 0)
+			send("magnifyWithEvent:", eventMagnify, phaseCancelled, 0)
+			send("swipeWithEvent:", eventSwipe, phaseBegan, 1)
+			send("swipeWithEvent:", eventSwipe, phaseEnded, 0)
+			send("swipeWithEvent:", eventSwipe, phaseEnded, 1)
+			send("swipeWithEvent:", eventSwipe, phaseEnded, -1)
+			app.Quit()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if len(got) < 2 || got[0].Kind != MouseScroll || got[0].Phase != PhaseStarted || got[1].Kind != MouseScroll || got[1].Phase != PhaseEnded {
+			return fmt.Errorf("got %+v", got)
+		}
+		at := func(e MouseEvent) MouseEvent {
+			e.X, e.Y, e.Modifiers = 30, 50, Modifiers{Shift: true}
+			return e
+		}
+		want := []MouseEvent{
+			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseStarted}),
+			at(MouseEvent{Kind: MousePinch, Button: -1, Zoom: 0.25}),
+			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseEnded}),
+			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseEnded}),
+			at(MouseEvent{Kind: MouseDown, Button: 3, Clicks: 1}),
+			at(MouseEvent{Kind: MouseUp, Button: 3, Clicks: 1}),
+			at(MouseEvent{Kind: MouseDown, Button: 4, Clicks: 1}),
+			at(MouseEvent{Kind: MouseUp, Button: 4, Clicks: 1}),
+		}
+		if !slices.Equal(got[2:], want) {
+			return fmt.Errorf("got %+v", got[2:])
+		}
+		return nil
+	},
 	"start error stops the app": func() error {
 		want := errors.New("start failed")
 		if err := Run(func(*App) error { return want }); err != want {

@@ -81,11 +81,13 @@ func (d *DivElement) TrackScroll(h *ScrollHandle) *DivElement {
 	return d
 }
 
-// ScrollWheelEvent is a turn of the mouse wheel or a scroll on a trackpad.
+// ScrollWheelEvent is a turn of the mouse wheel or a scroll on a trackpad. The
+// events that start and end a scroll on a trackpad can have no Delta.
 type ScrollWheelEvent struct {
 	Position  Point // in the window
 	Delta     Point // positive to scroll right and down
 	Lines     bool  // Delta counts lines instead of pixels
+	Phase     GesturePhase
 	Modifiers Modifiers
 }
 

@@ -43,6 +43,7 @@ type interactivity struct {
 
 	scroll      *ScrollHandle // set by TrackScroll
 	scrollWheel []func(ScrollWheelEvent, *Window, *App)
+	pinch       []func(PinchEvent, *Window, *App)
 
 	focus            FocusHandle
 	focusStyle       []func(*DivElement)
@@ -58,7 +59,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.dragMove)+len(i.drop) > 0
+	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
