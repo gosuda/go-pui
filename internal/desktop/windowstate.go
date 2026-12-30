@@ -33,6 +33,7 @@ func (w *Window) toNative(width, height float64) (int32, int32, error) {
 // SetTitle changes the title.
 func (w *Window) SetTitle(title string) {
 	w.change("set the window title", func() error { return w.native.SetTitle(title) })
+	w.updateAccessible()
 }
 
 // SetSize changes the size of the content area, in points.
