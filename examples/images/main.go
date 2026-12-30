@@ -1,15 +1,17 @@
 // Command images shows the ways an image fits into a box. It takes the path of
-// a PNG, JPEG or GIF file, and draws its own image without one.
+// a PNG, JPEG or GIF file, plays the GIF if it moves, and draws its own image without one.
 package main
 
 import (
 	"image"
 	"image/color"
-	_ "image/gif"
+	"image/gif"
 	_ "image/jpeg"
 	_ "image/png"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/gosuda/go-pui/gui"
 )
@@ -29,15 +31,25 @@ func (g *gallery) Render(*gui.Window, *gui.Context[gallery]) gui.Element {
 	return row
 }
 
-func load() (image.Image, error) {
+func load() (*gui.Image, error) {
 	if len(os.Args) > 1 {
 		file, err := os.Open(os.Args[1])
 		if err != nil {
 			return nil, err
 		}
 		defer file.Close()
+		if strings.EqualFold(filepath.Ext(os.Args[1]), ".gif") {
+			g, err := gif.DecodeAll(file)
+			if err != nil {
+				return nil, err
+			}
+			return gui.NewGIF(g), nil
+		}
 		m, _, err := image.Decode(file)
-		return m, err
+		if err != nil {
+			return nil, err
+		}
+		return gui.NewImage(m), nil
 	}
 	m := image.NewNRGBA(image.Rect(0, 0, 240, 135))
 	for y := range 135 {
@@ -49,7 +61,7 @@ func load() (image.Image, error) {
 			m.SetNRGBA(x, y, c)
 		}
 	}
-	return m, nil
+	return gui.NewImage(m), nil
 }
 
 func main() {
@@ -59,7 +71,7 @@ func main() {
 	}
 	err = gui.Run(func(cx *gui.App) error {
 		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Images", Size: gui.Size{Width: 760, Height: 240}},
-			func(*gui.Context[gallery]) *gallery { return &gallery{gui.NewImage(m)} })
+			func(*gui.Context[gallery]) *gallery { return &gallery{m} })
 		if err != nil {
 			return err
 		}

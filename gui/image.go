@@ -19,7 +19,10 @@ import (
 
 // Image is a picture that can be drawn. Keep it in the state of a view and use
 // it for every frame: its copy on the GPU lives as long as the Image.
-type Image struct{ texture *scene.Texture }
+type Image struct {
+	texture  *scene.Texture
+	playback *playback // nil if the image does not move
+}
 
 // NewImage copies m, which can come from image.Decode. It can be called from
 // any goroutine, so that decoding a large file does not block the UI.
@@ -27,7 +30,7 @@ func NewImage(m image.Image) *Image {
 	size := m.Bounds().Size()
 	pixels := image.NewRGBA(image.Rectangle{Max: size})
 	draw.Draw(pixels, pixels.Rect, m, m.Bounds().Min, draw.Src)
-	return &Image{&scene.Texture{Width: size.X, Height: size.Y, Pixels: pixels.Pix}}
+	return &Image{texture: &scene.Texture{Width: size.X, Height: size.Y, Pixels: pixels.Pix}}
 }
 
 // Size returns the size in pixels of the image.

@@ -127,9 +127,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	}
 	w.paintDrag(c)
 	w.animations.endFrame()
-	if w.animations.running {
-		w.RequestAnimationFrame()
-	}
+	w.scheduleFrame()
 	w.native.SetCursor(macos.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range m.hitboxes {

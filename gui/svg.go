@@ -62,7 +62,7 @@ func (s *SVG) Image(width, height int) (*Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Image{&scene.Texture{Width: width, Height: height, Pixels: pixels}}, nil
+	return &Image{texture: &scene.Texture{Width: width, Height: height, Pixels: pixels}}, nil
 }
 
 // Icon returns a box that shows the shape of an SVG in the text color, below its

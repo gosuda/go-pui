@@ -86,6 +86,12 @@ func (d *DivElement) build(parent builder) box {
 			d.paint(c, bounds, color, children)
 			return
 		}
+		d := d
+		if d.image != nil && d.image.playback != nil {
+			copied := *d
+			copied.image = w.currentFrame(d.image, key, !empty(intersect(c.mask, c.scaleBounds(bounds, round))))
+			d = &copied
+		}
 		if scroll != nil || d.interactivity.needsHitbox() {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
 			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, bounds, area, scroll, len(w.keys.nodes)})
