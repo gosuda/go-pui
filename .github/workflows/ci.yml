@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      PACKAGES: ./internal/desktop ./internal/layout ./internal/platform ./internal/scene ./internal/text
+      PACKAGES: ./internal/desktop ./internal/layout ./internal/platform ./internal/scene ./internal/shelf ./internal/text
     steps:
       - uses: actions/checkout@v7
         with:
@@ -53,11 +53,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install a virtual screen and a software GPU
+      - name: Install a virtual screen, a software GPU and fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers \
-            libvulkan1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxkbcommon0
+            libvulkan1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxkbcommon0 \
+            fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji
       - run: go vet $PACKAGES
       - run: xvfb-run -a -s "-screen 0 640x480x24" go test -race $PACKAGES
       - name: Test without cgo

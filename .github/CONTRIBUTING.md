@@ -33,10 +33,11 @@ You may use AI tools, but you are responsible for the result. Review and underst
 | `internal/layout` | Flexbox and block layout |
 | `internal/text` | Shaped text and line wrapping |
 | `internal/scene` | Primitives passed to the renderer |
+| `internal/shelf` | Placement of images in the pages of a texture atlas |
 | `internal/platform` | Types that every operating system's package shares with `gui` |
 | `internal/system` | Chooses the package for the operating system |
 | `internal/macos` | AppKit, Core Text and Metal |
-| `internal/desktop` | Windows and drawing on Linux through SDL. Not used by `gui` yet |
+| `internal/desktop` | Windows, drawing and text on Linux through SDL and go-text. Not used by `gui` yet |
 | `examples/` | One runnable program per directory |
 | `docs/` | Rules and design documents |
 

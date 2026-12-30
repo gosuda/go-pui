@@ -26,31 +26,47 @@ var shaders embed.FS
 
 type renderer struct {
 	device    *sdl.GPUDevice
-	pipelines [2]*sdl.GPUGraphicsPipeline // by scene.Kind
+	pipelines [4]*sdl.GPUGraphicsPipeline // by scene.Kind
+	sampler   *sdl.GPUSampler             // SDL needs one, but the shaders read single texels
+	atlas     *atlas
 	quads     instances
 	shadows   instances
+	glyphs    instances
 }
 
 func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer, error) {
-	r := &renderer{device: device}
-	for kind, name := range [...]string{scene.Quads: "quad", scene.Shadows: "shadow"} {
-		p, err := r.newPipeline(name, format)
+	r := &renderer{device: device, atlas: newAtlas(device)}
+	for kind, p := range [...]struct {
+		vertex, fragment string
+		samplers         uint32
+	}{
+		scene.Quads:       {"quad", "quad", 0},
+		scene.Shadows:     {"shadow", "shadow", 0},
+		scene.Glyphs:      {"glyph", "glyph", 1},
+		scene.ColorGlyphs: {"glyph", "color_glyph", 1},
+	} {
+		pipeline, err := r.newPipeline(p.vertex, p.fragment, p.samplers, format)
 		if err != nil {
 			r.release()
-			return nil, fmt.Errorf("create %s pipeline: %w", name, err)
+			return nil, fmt.Errorf("create %s pipeline: %w", p.fragment, err)
 		}
-		r.pipelines[kind] = p
+		r.pipelines[kind] = pipeline
+	}
+	var err error
+	if r.sampler, err = device.CreateSampler(&sdl.GPUSamplerCreateInfo{}); err != nil {
+		r.release()
+		return nil, fmt.Errorf("create a sampler: %w", err)
 	}
 	return r, nil
 }
 
-func (r *renderer) newPipeline(name string, format sdl.GPUTextureFormat) (*sdl.GPUGraphicsPipeline, error) {
-	vertex, err := r.newShader(name+".vert", sdl.GPU_SHADERSTAGE_VERTEX, 1)
+func (r *renderer) newPipeline(vertexName, fragmentName string, samplers uint32, format sdl.GPUTextureFormat) (*sdl.GPUGraphicsPipeline, error) {
+	vertex, err := r.newShader(vertexName+".vert", sdl.GPU_SHADERSTAGE_VERTEX, 1, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer r.device.ReleaseShader(vertex)
-	fragment, err := r.newShader(name+".frag", sdl.GPU_SHADERSTAGE_FRAGMENT, 0)
+	fragment, err := r.newShader(fragmentName+".frag", sdl.GPU_SHADERSTAGE_FRAGMENT, 0, samplers)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +92,7 @@ func (r *renderer) newPipeline(name string, format sdl.GPUTextureFormat) (*sdl.G
 	})
 }
 
-func (r *renderer) newShader(name string, stage sdl.GPUShaderStage, uniforms uint32) (*sdl.GPUShader, error) {
+func (r *renderer) newShader(name string, stage sdl.GPUShaderStage, uniforms, samplers uint32) (*sdl.GPUShader, error) {
 	code, err := shaders.ReadFile("shaders/" + name + ".spv")
 	if err != nil {
 		return nil, err
@@ -86,6 +102,7 @@ func (r *renderer) newShader(name string, stage sdl.GPUShaderStage, uniforms uin
 		Entrypoint:        "main",
 		Format:            sdl.GPU_SHADERFORMAT_SPIRV,
 		Stage:             stage,
+		NumSamplers:       samplers,
 		NumStorageBuffers: 1,
 		NumUniformBuffers: uniforms,
 	})
@@ -98,8 +115,13 @@ func (r *renderer) release() {
 			r.device.ReleaseGraphicsPipeline(p)
 		}
 	}
+	if r.sampler != nil {
+		r.device.ReleaseSampler(r.sampler)
+	}
+	r.atlas.release()
 	r.quads.release(r.device)
 	r.shadows.release(r.device)
+	r.glyphs.release(r.device)
 }
 
 // encode records s into commands. The texture has the given size in pixels.
@@ -109,6 +131,12 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 		return err
 	}
 	if err := upload(r.device, commands, &r.shadows, s.Shadows); err != nil {
+		return err
+	}
+	if err := upload(r.device, commands, &r.glyphs, s.Glyphs); err != nil {
+		return err
+	}
+	if err := r.atlas.upload(commands); err != nil {
 		return err
 	}
 	viewport := [2]float32{float32(width), float32(height)}
@@ -127,6 +155,10 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 			buffer = r.quads.buffer
 		case scene.Shadows:
 			buffer = r.shadows.buffer
+		case scene.Glyphs, scene.ColorGlyphs:
+			buffer = r.glyphs.buffer
+			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]
+			pass.BindFragmentSamplers([]sdl.GPUTextureSamplerBinding{{Texture: page.texture, Sampler: r.sampler}})
 		default:
 			return fmt.Errorf("primitives of kind %d are not supported", batch.Kind)
 		}
