@@ -222,17 +222,29 @@ var scenarios = map[string]func() error{
 	},
 	"requested frames follow the display": func() error {
 		draws := 0
+		var rate float32
+		var elapsed time.Duration
 		err := Run(func(a *App) error {
 			w, err := openWindow(a, "frames", 300, 200)
 			if err != nil {
 				return err
 			}
+			if mode, err := sdl.GetDisplayForWindow(w.native).CurrentDisplayMode(); err == nil {
+				rate = mode.RefreshRate
+			}
 			w.OnDraw(func(*scene.Scene, float64, float64, float64) { draws++; w.RequestFrame() })
-			time.AfterFunc(time.Second, func() { a.Dispatch(a.Quit) })
+			start := time.Now()
+			time.AfterFunc(time.Second, func() {
+				a.Dispatch(func() {
+					elapsed = time.Since(start)
+					a.Quit()
+				})
+			})
 			return nil
 		})
-		if err == nil && (draws < 20 || draws > 90) {
-			return fmt.Errorf("%d draws in a second", draws)
+		limit := frameDrawLimit(rate, elapsed)
+		if err == nil && (draws < 20 || draws > limit) {
+			return fmt.Errorf("%d draws in %v at %g Hz, want 20 to %d", draws, elapsed, rate, limit)
 		}
 		return err
 	},
@@ -313,6 +325,29 @@ var scenarios = map[string]func() error{
 			return nil
 		})
 	},
+}
+
+// frameDrawLimit allows 50% above the display's refresh rate. Keep the
+// 90 draws per second allowed at 60 Hz for slower and unknown displays.
+func frameDrawLimit(rate float32, elapsed time.Duration) int {
+	return int(1.5 * float64(max(rate, 60)) * elapsed.Seconds())
+}
+
+func TestFrameDrawLimit(t *testing.T) {
+	for _, tt := range []struct {
+		rate    float32
+		elapsed time.Duration
+		want    int
+	}{
+		{0, time.Second, 90},
+		{60, time.Second, 90},
+		{144, time.Second, 216},
+		{144, 1100 * time.Millisecond, 237},
+	} {
+		if got := frameDrawLimit(tt.rate, tt.elapsed); got != tt.want {
+			t.Errorf("limit at %g Hz for %v = %d, want %d", tt.rate, tt.elapsed, got, tt.want)
+		}
+	}
 }
 
 func TestScenarios(t *testing.T) {
