@@ -51,6 +51,9 @@ type Window struct {
 	onKey   func(KeyEvent) bool
 	input   InputHandler // nil if no text field has the focus
 
+	displayLink    objc.ID // zero until the first RequestFrame
+	frameRequested bool    // by RequestFrame, for the next refresh of the display
+
 	lastEquivalent *KeyEvent // the last key performKeyEquivalent: got
 	command        *KeyEvent // the key the input method is handling
 	commandHandled *bool     // set once the input method returned that key
@@ -190,6 +193,7 @@ func windowWillClose(_ objc.ID, _ objc.SEL, notification objc.ID) {
 	}
 	delete(current.windows, native)
 	delete(current.views, w.view)
+	w.stopDisplayLink()
 	w.native = 0
 	w.layer.Send(sel("release"))
 	w.layer = 0

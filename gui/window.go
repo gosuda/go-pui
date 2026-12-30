@@ -35,6 +35,8 @@ type Window struct {
 	keys     keyState
 	lines    lineCache
 
+	animations animations
+
 	prevented bool // a listener prevented the default of the current event
 }
 
@@ -89,6 +91,11 @@ func (w *Window) Close() { w.native.Close() }
 // Refresh requests a new frame. Requests before the next frame are combined.
 func (w *Window) Refresh() { w.native.Refresh() }
 
+// RequestAnimationFrame requests a frame at the next refresh of the display.
+// Call it while rendering or painting to draw something that keeps changing.
+// Animate does this on its own.
+func (w *Window) RequestAnimationFrame() { w.native.RequestFrame() }
+
 // PreventDefault keeps the current event from having its usual effect: a mouse
 // press does not move the focus, a key does not click the focused element, and
 // the mouse wheel does not scroll.
@@ -100,6 +107,7 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	m.scale = c.scale
 	w.lines.nextFrame(c.text)
 	c.text = &w.lines
+	w.animations.beginFrame(w.app.reduceMotion != nil && w.app.reduceMotion())
 	// Layout can move elements under a still pointer. Draw again with the new
 	// hover styles, but only once, as they can move the elements back.
 	for range 2 {
@@ -113,6 +121,10 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 		}
 	}
 	w.paintDrag(c)
+	w.animations.endFrame()
+	if w.animations.running {
+		w.RequestAnimationFrame()
+	}
 	w.native.SetCursor(macos.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range m.hitboxes {

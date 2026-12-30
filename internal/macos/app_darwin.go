@@ -76,6 +76,7 @@ func Run(start func(*App) error) error {
 	viewMethods := []objc.MethodDef{
 		{Cmd: sel("makeBackingLayer"), Fn: makeBackingLayer},
 		{Cmd: sel("displayLayer:"), Fn: displayLayer},
+		{Cmd: sel("displayLinkFired:"), Fn: displayLinkFired},
 		{Cmd: sel("viewDidChangeBackingProperties"), Fn: viewDidChangeBackingProperties},
 		{Cmd: sel("acceptsFirstMouse:"), Fn: acceptsFirstMouse},
 		{Cmd: sel("resetCursorRects"), Fn: resetCursorRects},

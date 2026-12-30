@@ -177,6 +177,43 @@ var scenarios = map[string]func() error{
 		}
 		return nil
 	},
+	"closing a window releases its display link and view": func() error {
+		var weak objc.ID
+		draws := 0
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("frames", 300, 200)
+			if err != nil {
+				return err
+			}
+			weak = class("NSHashTable").Send(sel("weakObjectsHashTable")).Send(sel("retain"))
+			weak.Send(sel("addObject:"), w.view)
+			w.OnDraw(func(*scene.Scene, float64, float64, float64) {
+				if draws++; draws < 3 {
+					w.RequestFrame()
+					return
+				}
+				if draws > 3 {
+					return
+				}
+				supported := objc.Send[bool](w.view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:"))
+				if supported != (w.displayLink != 0) {
+					app.startErr = fmt.Errorf("display link supported: %v, used: %v", supported, w.displayLink != 0)
+				}
+				app.Dispatch(w.Close)
+				time.AfterFunc(500*time.Millisecond, func() { app.Dispatch(app.Quit) })
+			})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		pool := class("NSAutoreleasePool").Send(sel("new"))
+		defer pool.Send(sel("drain"))
+		if n := objc.Send[uint](weak.Send(sel("allObjects")), sel("count")); n != 0 {
+			return errors.New("the view of the closed window is still alive")
+		}
+		return nil
+	},
 	"start error stops the app": func() error {
 		want := errors.New("start failed")
 		if err := Run(func(*App) error { return want }); err != want {

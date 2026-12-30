@@ -64,9 +64,47 @@ func scenario() error {
 	return nil
 }
 
+type animatedView struct {
+	progress []float32
+	ended    int // frames after the end
+}
+
+func (v *animatedView) Render(w *Window, cx *Context[animatedView]) Element {
+	return Animate("a", Animation{Duration: 100 * time.Millisecond}, func(t float32) Element {
+		v.progress = append(v.progress, t)
+		if t == 1 {
+			if v.ended++; v.ended == 1 {
+				time.AfterFunc(300*time.Millisecond, func() { cx.Dispatch(w.Close) })
+			}
+		}
+		return Div()
+	})
+}
+
+// animationScenario ends only if the display asks for the frames of an animation.
+func animationScenario() error {
+	v := &animatedView{}
+	err := Run(func(cx *App) error {
+		w, err := OpenWindow(cx, WindowOptions{Size: Size{200, 100}}, func(*Context[animatedView]) *animatedView { return v })
+		if err != nil {
+			return err
+		}
+		w.OnClose(cx.Quit)
+		return nil
+	})
+	if err == nil && v.progress[0] != 0 {
+		return fmt.Errorf("progress %v does not start at 0", v.progress)
+	}
+	if err == nil && v.ended > 5 { // others can ask for a frame too
+		return fmt.Errorf("%d frames after the end", v.ended)
+	}
+	return err
+}
+
 func TestMain(m *testing.M) {
-	if os.Getenv(scenarioEnv) != "" {
-		if err := scenario(); err != nil {
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario}
+	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
+		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -75,11 +113,16 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func TestNotifyFromAGoroutineRedrawsAndCloseReleasesTheView(t *testing.T) {
+func TestNotifyFromAGoroutineRedrawsAndCloseReleasesTheView(t *testing.T) { runScenario(t, "views") }
+
+func TestAnimationRunsInAWindow(t *testing.T) { runScenario(t, "animation") }
+
+func runScenario(t *testing.T, name string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0])
-	cmd.Env = append(os.Environ(), scenarioEnv+"=1")
+	cmd.Env = append(os.Environ(), scenarioEnv+"="+name)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v (%v)\n%s", err, ctx.Err(), out)
 	}
