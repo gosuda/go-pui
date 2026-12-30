@@ -67,11 +67,10 @@ func (w *Window) open(width, height float64) (err error) {
 	}
 	format := a.device.SwapchainTextureFormat(w.native)
 	if a.renderer == nil {
-		if a.renderer, err = newRenderer(a.device, format); err != nil {
+		if err := a.prepareDrawing(format); err != nil {
 			a.device.ReleaseWindow(w.native)
 			return err
 		}
-		a.format = format
 	}
 	if format != a.format {
 		a.device.ReleaseWindow(w.native)
@@ -81,6 +80,21 @@ func (w *Window) open(width, height float64) (err error) {
 		a.device.ReleaseWindow(w.native)
 		return err
 	}
+	return nil
+}
+
+// prepareDrawing creates what all windows share.
+func (a *App) prepareDrawing(format sdl.GPUTextureFormat) error {
+	system, err := NewTextSystem()
+	if err != nil {
+		return err
+	}
+	r, err := newRenderer(a.device, format)
+	if err != nil {
+		return err
+	}
+	system.atlas = r.atlas
+	a.renderer, a.text, a.format = r, system, format
 	return nil
 }
 
@@ -157,6 +171,7 @@ func (w *Window) draw() {
 		return
 	}
 	scale := float64(w.scale())
+	w.app.renderer.atlas.trim()
 	var s scene.Scene
 	if w.onDraw != nil {
 		w.onDraw(&s, float64(width)/scale, float64(height)/scale, scale)

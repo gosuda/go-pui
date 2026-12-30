@@ -18,6 +18,7 @@ import (
 	"github.com/Zyko0/go-sdl3/sdl"
 
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/text"
 )
 
 // screenPixel returns the color in the middle of the screen, which has a
@@ -77,6 +78,37 @@ var scenarios = map[string]func() error{
 			return fmt.Errorf("%d draws of a window that does not change", draws)
 		}
 		return nil
+	},
+	"windows share an atlas that is emptied between frames": func() error {
+		var pages []int
+		var failed error
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("text", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnDraw(func(*scene.Scene, float64, float64, float64) {
+				atlas := a.renderer.atlas
+				pages = append(pages, len(atlas.pages[false]))
+				if len(pages) == 2 {
+					a.Quit()
+					return
+				}
+				run := a.Text().Shape("g", text.Font{Weight: 400}, 16).Runs[0]
+				_, failed = a.Text().Glyph(text.Raster{Font: run.Font, Glyph: run.Glyphs[0].ID, Scale: 1})
+				big := text.Bitmap{Width: pageSize, Height: pageSize, Pixels: make([]byte, pageSize*pageSize)}
+				for range maxPages {
+					_, err := atlas.add(big, false)
+					failed = errors.Join(failed, err)
+				}
+				w.RequestFrame()
+			})
+			return nil
+		})
+		if err = errors.Join(err, failed); err == nil && fmt.Sprint(pages) != "[0 0]" {
+			return fmt.Errorf("pages at the start of the frames: %v", pages)
+		}
+		return err
 	},
 	"requested frames follow the display": func() error {
 		draws := 0

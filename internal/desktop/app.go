@@ -20,6 +20,7 @@ func init() { runtime.LockOSThread() }
 type App struct {
 	device   *sdl.GPUDevice
 	renderer *renderer // nil until a window has opened
+	text     *TextSystem
 	format   sdl.GPUTextureFormat
 	windows  map[sdl.WindowID]*Window
 	quit     bool
@@ -79,6 +80,9 @@ func (a *App) stop() {
 		a.renderer.release()
 	}
 }
+
+// Text returns the text system. It is nil until a window has opened.
+func (a *App) Text() *TextSystem { return a.text }
 
 // Quit stops the event loop, which makes Run return.
 func (a *App) Quit() { a.quit = true }

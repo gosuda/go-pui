@@ -7,6 +7,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 
 	"github.com/gosuda/go-pui/internal/scene"
+	"github.com/gosuda/go-pui/internal/shelf"
 	"github.com/gosuda/go-pui/internal/text"
 )
 
@@ -26,14 +27,10 @@ type atlas struct {
 	pages  map[bool][]*page // by whether glyphs have their own colors
 }
 
-// page is a texture filled with rows of images, called shelves.
 type page struct {
 	texture objc.ID
-	size    int
-	shelves []shelf
+	shelves shelf.Page
 }
-
-type shelf struct{ y, height, used int }
 
 func newAtlas(device objc.ID) *atlas {
 	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, icons: map[iconKey]scene.Tile{}, pages: map[bool][]*page{}}
@@ -63,7 +60,7 @@ func (a *atlas) add(b text.Bitmap, color bool) (scene.Tile, error) {
 	pages := a.pages[color]
 	placed := false
 	for i, p := range pages {
-		if tile.X, tile.Y, placed = p.place(b.Width, b.Height); placed {
+		if tile.X, tile.Y, placed = p.shelves.Place(b.Width, b.Height); placed {
 			tile.Page = i
 			break
 		}
@@ -75,7 +72,7 @@ func (a *atlas) add(b text.Bitmap, color bool) (scene.Tile, error) {
 		}
 		tile.Page = len(pages)
 		a.pages[color] = append(pages, p)
-		tile.X, tile.Y, _ = p.place(b.Width, b.Height)
+		tile.X, tile.Y, _ = p.shelves.Place(b.Width, b.Height)
 	}
 	type region struct{ X, Y, Z, Width, Height, Depth uint }
 	a.pages[color][tile.Page].texture.Send(sel("replaceRegion:mipmapLevel:withBytes:bytesPerRow:"),
@@ -100,29 +97,5 @@ func (a *atlas) newPage(size int, color bool) (*page, error) {
 	if texture == 0 {
 		return nil, fmt.Errorf("Metal could not create a %dx%d texture", size, size)
 	}
-	return &page{texture: texture, size: size}, nil
-}
-
-// place finds room for an image on the shelf that fits it best. It opens a new
-// shelf rather than waste more than half of an existing one.
-func (p *page) place(width, height int) (x, y int, ok bool) {
-	best, top := -1, 0
-	for i, s := range p.shelves {
-		top = s.y + s.height
-		if s.height >= height && s.used+width <= p.size && (best < 0 || s.height < p.shelves[best].height) {
-			best = i
-		}
-	}
-	hasRoom := top+height <= p.size && width <= p.size
-	if hasRoom && (best < 0 || p.shelves[best].height > 2*height) {
-		best = len(p.shelves)
-		p.shelves = append(p.shelves, shelf{y: top, height: height})
-	}
-	if best < 0 {
-		return 0, 0, false
-	}
-	s := &p.shelves[best]
-	x = s.used
-	s.used += width
-	return x, s.y, true
+	return &page{texture: texture, shelves: shelf.Page{Size: size}}, nil
 }
