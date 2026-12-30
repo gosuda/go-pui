@@ -56,6 +56,19 @@ func BenchmarkUniformList(b *testing.B) {
 	}
 }
 
+// BenchmarkList is BenchmarkUniformList with a List, scrolled to its end.
+func BenchmarkList(b *testing.B) {
+	for _, rows := range []int{10, 1000, 1_000_000} {
+		b.Run(fmt.Sprintf("rows=%d", rows), func(b *testing.B) {
+			var s ListState
+			s.ScrollToBottom()
+			benchmarkFrames(b, func(*mouseTest) Element {
+				return List(&s, rows, benchmarkRow).SizeFull()
+			})
+		})
+	}
+}
+
 func benchmarkFrames(b *testing.B, render func(*mouseTest) Element) {
 	m := newMouseTest(render)
 	b.ReportAllocs()

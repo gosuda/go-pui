@@ -36,7 +36,7 @@ type box struct {
 	// paint draws the element. Width is the unrounded width from layout.
 	// Paint calls children with the canvas to draw them on.
 	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
-	rows  *rows // replaces paint for the content of a UniformList
+	rows  *rows // replaces paint for the content of a UniformList or List
 }
 
 // paintElement lays out root in the whole canvas and draws it in w.

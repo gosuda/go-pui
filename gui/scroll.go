@@ -133,11 +133,15 @@ func (h *ScrollHandle) place(tree *layout.Tree, b box, scale float64) layout.Poi
 	top, bottom := l.Border.Top+l.Padding.Top, l.Border.Bottom+l.Padding.Bottom
 	i := h.item - 1
 	if len(b.children) > 0 && b.children[0].rows != nil {
-		rows := b.children[0].rows
-		row := float64(rows.measure(layout.Definite(tree.Layout(b.children[0].node).Size.Width)).Height)
-		height = float64(top) + float64(rows.count)*row + float64(bottom)
-		if i >= 0 && i < rows.count {
-			h.offset.Y = reveal(h.offset.Y, scale, float64(top)+float64(i)*row, row, top, l.Size.Height-bottom)
+		rows, width := b.children[0].rows, tree.Layout(b.children[0].node).Size.Width
+		if rows.state != nil {
+			height = float64(top) + rows.place(width, scale, float64(top), float64(bottom), float64(l.Size.Height)) + float64(bottom)
+		} else {
+			row := float64(rows.measure(layout.Definite(width)).Height)
+			height = float64(top) + float64(rows.count)*row + float64(bottom)
+			if i >= 0 && i < rows.count {
+				h.offset.Y = reveal(h.offset.Y, scale, float64(top)+float64(i)*row, row, top, l.Size.Height-bottom)
+			}
 		}
 	} else if i >= 0 && i < len(b.children) {
 		item := tree.Layout(b.children[i].node)
