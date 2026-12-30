@@ -268,6 +268,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			Position:  m.position,
 			Delta:     Point{Pixels(e.ScrollX), Pixels(e.ScrollY)},
 			Lines:     e.Lines,
+			Phase:     GesturePhase(e.Phase),
 			Modifiers: modifiers,
 		}
 		w.bubble(hit, func(h hitbox) {
@@ -277,6 +278,9 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 				w.Refresh()
 			}
 		})
+	case macos.MousePinch:
+		event := PinchEvent{Position: m.position, Delta: float32(e.Zoom), Phase: GesturePhase(e.Phase), Modifiers: modifiers}
+		w.bubble(hit, func(h hitbox) { send(w, h.pinch, event) })
 	}
 	if m.updateHover() {
 		w.Refresh()

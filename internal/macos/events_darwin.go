@@ -19,6 +19,19 @@ const (
 	MouseMove
 	MouseExit // the pointer left the window
 	MouseScroll
+	MousePinch
+)
+
+// Phase says where in a trackpad gesture an event belongs.
+//
+// It follows GPUI's TouchPhase, which is based on the winit enum of the same
+// name (https://github.com/rust-windowing/winit), licensed under Apache-2.0.
+type Phase int
+
+const (
+	PhaseMoved Phase = iota // also for devices without gestures
+	PhaseStarted
+	PhaseEnded
 )
 
 // MouseEvent is a mouse event in a window.
@@ -31,6 +44,9 @@ type MouseEvent struct {
 	// Only set for MouseScroll. Positive values scroll right and down.
 	ScrollX, ScrollY float64
 	Lines            bool // they count lines instead of points
+
+	Zoom  float64 // only set for MousePinch; 0.1 is 10% larger
+	Phase Phase   // only set for MouseScroll and MousePinch
 
 	Modifiers
 }
@@ -61,6 +77,12 @@ const (
 	eventOtherMouseDown    = 25
 	eventOtherMouseUp      = 26
 	eventOtherMouseDragged = 27
+	eventMagnify           = 30
+	eventSwipe             = 31
+
+	phaseBegan     = 1 << 0
+	phaseEnded     = 1 << 3
+	phaseCancelled = 1 << 4
 
 	modifierShift    = 1 << 17
 	modifierControl  = 1 << 18
@@ -80,7 +102,7 @@ var mouseSelectors = []string{
 	"mouseDown:", "mouseUp:", "mouseMoved:", "mouseDragged:", "mouseExited:",
 	"rightMouseDown:", "rightMouseUp:", "rightMouseDragged:",
 	"otherMouseDown:", "otherMouseUp:", "otherMouseDragged:",
-	"scrollWheel:",
+	"scrollWheel:", "magnifyWithEvent:", "swipeWithEvent:",
 }
 
 func addTrackingArea(view objc.ID) {
@@ -114,9 +136,24 @@ func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	if e.Kind == MouseDown {
 		w.endComposition(native)
 	}
-	if w.onMouse != nil {
+	if w.onMouse == nil {
+		return
+	}
+	w.onMouse(e)
+	if objc.Send[uint](native, sel("type")) == eventSwipe && w.onMouse != nil {
+		e.Kind = MouseUp // a swipe has no release of its own
 		w.onMouse(e)
 	}
+}
+
+func gesturePhase(native objc.ID) Phase {
+	switch objc.Send[uint](native, sel("phase")) {
+	case phaseBegan:
+		return PhaseStarted
+	case phaseEnded, phaseCancelled:
+		return PhaseEnded
+	}
+	return PhaseMoved
 }
 
 // endComposition ends a composition when a click is not meant for the input
@@ -165,8 +202,25 @@ func newMouseEvent(native objc.ID, height float64) (MouseEvent, bool) {
 		e.ScrollX = -objc.Send[float64](native, sel("scrollingDeltaX"))
 		e.ScrollY = -objc.Send[float64](native, sel("scrollingDeltaY"))
 		e.Lines = !objc.Send[bool](native, sel("hasPreciseScrollingDeltas"))
-		// A trackpad also reports when fingers touch or leave it.
-		return e, e.ScrollX != 0 || e.ScrollY != 0
+		e.Phase = gesturePhase(native)
+		// A trackpad also reports when fingers rest on it without scrolling.
+		return e, e.ScrollX != 0 || e.ScrollY != 0 || e.Phase != PhaseMoved
+	case eventMagnify:
+		e.Kind = MousePinch
+		e.Zoom = objc.Send[float64](native, sel("magnification"))
+		e.Phase = gesturePhase(native)
+		return e, e.Zoom != 0 || e.Phase != PhaseMoved
+	case eventSwipe:
+		// Some mice send their back and forward buttons as swipes.
+		x := objc.Send[float64](native, sel("deltaX"))
+		if x == 0 || objc.Send[uint](native, sel("phase")) != phaseEnded {
+			return MouseEvent{}, false
+		}
+		e.Kind, e.Button, e.Clicks = MouseDown, 3, 1
+		if x < 0 {
+			e.Button = 4
+		}
+		return e, true
 	default:
 		return MouseEvent{}, false
 	}
