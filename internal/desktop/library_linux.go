@@ -34,7 +34,11 @@ func loadSDL() error {
 	if _, err := io.Copy(file, r); err != nil {
 		return fmt.Errorf("decompress SDL: %w", err)
 	}
-	if err := sdl.LoadLibrary(fmt.Sprint("/proc/self/fd/", fd)); err != nil {
+	path := fmt.Sprint("/proc/self/fd/", fd)
+	if err := sdl.LoadLibrary(path); err != nil {
+		return fmt.Errorf("load SDL: %w", err)
+	}
+	if err := filterX11Events(path); err != nil {
 		return fmt.Errorf("load SDL: %w", err)
 	}
 	return nil
