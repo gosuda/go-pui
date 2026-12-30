@@ -183,8 +183,34 @@ func closeScenario() error {
 	return err
 }
 
+// promptScenario asks a question inside a window, which the user then cannot
+// close.
+func promptScenario() error {
+	var log []string
+	err := Run(func(cx *App) error {
+		var sizes []Size
+		w, err := OpenWindow(cx, WindowOptions{Title: "prompt", Size: Size{200, 100}}, func(*Context[plainView]) *plainView {
+			return &plainView{sizes: &sizes}
+		})
+		if err != nil {
+			return err
+		}
+		w.nativePrompt = nil
+		w.OnCloseRequest(func() bool { log = append(log, "asked"); return true })
+		w.OnClose(func() { log = append(log, "closed"); cx.Quit() })
+		w.Prompt(PromptOptions{Message: "?"}, func(button int, _ *App) { log = append(log, fmt.Sprint("answer ", button)) })
+		time.AfterFunc(300*time.Millisecond, func() { cx.Dispatch(w.native.RequestClose) })
+		time.AfterFunc(600*time.Millisecond, func() { cx.Dispatch(func() { log = append(log, "close"); w.Close() }) })
+		return nil
+	})
+	if got := fmt.Sprint(log); err == nil && got != "[close answer -1 closed]" {
+		return errors.New("got " + got)
+	}
+	return err
+}
+
 func TestMain(m *testing.M) {
-	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario, "restore": restoreScenario}
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario, "restore": restoreScenario, "prompt": promptScenario}
 	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
 		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -200,6 +226,8 @@ func TestNotifyFromAGoroutineRedrawsAndCloseReleasesTheView(t *testing.T) { runS
 func TestMinSizeLimitsTheWindow(t *testing.T) { runScenario(t, "size") }
 
 func TestOnCloseRequestKeepsTheWindow(t *testing.T) { runScenario(t, "close") }
+
+func TestPromptKeepsTheWindowOpen(t *testing.T) { runScenario(t, "prompt") }
 
 func TestAnimationRunsInAWindow(t *testing.T) { runScenario(t, "animation") }
 

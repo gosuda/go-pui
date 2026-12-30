@@ -41,14 +41,17 @@ type Window struct {
 	app       *App
 	native    *system.Window
 	dragFiles func(paths []string) bool // native.DragFiles, except in tests
-	onClose   func()
-	canClose  func() bool
-	accessed  map[*entityState]struct{} // used by the last frame
-	closed    bool
-	minSize   Size
-	mouse     mouseState
-	keys      keyState
-	lines     lineCache
+	// nativePrompt is native.Prompt, or nil in tests.
+	nativePrompt func(p platform.Prompt, done func(button int)) bool
+	prompts      []*prompt // drawn inside the window; only the first one shows
+	onClose      func()
+	canClose     func() bool
+	accessed     map[*entityState]struct{} // used by the last frame
+	closed       bool
+	minSize      Size
+	mouse        mouseState
+	keys         keyState
+	lines        lineCache
 
 	animations animations
 
@@ -70,13 +73,14 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	if options.MinSize != (Size{}) {
 		native.SetMinSize(float64(options.MinSize.Width), float64(options.MinSize.Height))
 	}
-	w := &Window{app: app, native: native, dragFiles: native.DragFiles, minSize: options.MinSize}
+	w := &Window{app: app, native: native, dragFiles: native.DragFiles, nativePrompt: native.Prompt, minSize: options.MinSize}
 	root := app.New(build)
 	native.OnClose(func() {
 		app.update(func() {
 			w.untrack(w.accessed)
 			w.closed = true
 			w.keys.clearPending()
+			w.cancelPrompts()
 			if w.onClose != nil {
 				w.onClose()
 			}
@@ -84,7 +88,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 		})
 	})
 	native.OnCloseRequest(func() (ok bool) {
-		app.update(func() { ok = w.canClose == nil || w.canClose() })
+		app.update(func() { ok = len(w.prompts) == 0 && (w.canClose == nil || w.canClose()) })
 		return ok
 	})
 	content := View[T, V](root)
@@ -156,12 +160,14 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	w.animations.beginFrame(w.app.reduceMotion != nil && w.app.reduceMotion())
 	// Layout can move elements under a still pointer. Draw again with the new
 	// hover styles, but only once, as they can move the elements back.
+	var covered []hitbox // by a prompt
 	for range 2 {
 		*c.scene = scene.Scene{}
 		m.hitboxes = nil
 		w.keys.reset()
 		w.native.SetInput(nil) // HandleInput sets it again
 		c.paintElement(w, content)
+		covered = w.paintPrompt(c)
 		w.paintTooltip(c)
 		if !m.updateHover() {
 			break
@@ -172,6 +178,9 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	w.scheduleFrame()
 	w.native.SetCursor(platform.Cursor(m.cursor))
 	shown := make(map[elementKey]bool, len(m.hitboxes))
+	for _, h := range covered {
+		shown[h.key] = true
+	}
 	for _, h := range m.hitboxes {
 		shown[h.key] = true
 	}
