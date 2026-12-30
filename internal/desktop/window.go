@@ -1,0 +1,192 @@
+//go:build linux
+
+package desktop
+
+import (
+	"fmt"
+	"log/slog"
+	"math"
+	"time"
+
+	"github.com/Zyko0/go-sdl3/sdl"
+
+	"github.com/gosuda/go-pui/internal/platform"
+	"github.com/gosuda/go-pui/internal/scene"
+)
+
+// Window is a native window.
+type Window struct {
+	app     *App
+	native  *sdl.Window // nil once closed
+	id      sdl.WindowID
+	onClose func()
+	onDraw  platform.DrawFunc
+
+	refresh        bool // draw as soon as possible
+	frameRequested bool // by RequestFrame, for the next refresh of the display
+	drawn          time.Time
+}
+
+// OpenWindow shows a window whose content area has the given size in points.
+func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
+	if !(width > 0 && height > 0) {
+		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
+	}
+	native, err := sdl.CreateWindow(title, int(math.Round(width)), int(math.Round(height)),
+		sdl.WINDOW_RESIZABLE|sdl.WINDOW_HIGH_PIXEL_DENSITY|sdl.WINDOW_HIDDEN)
+	if err != nil {
+		return nil, fmt.Errorf("create a window: %w", err)
+	}
+	w := &Window{app: a, native: native, refresh: true}
+	if err := w.open(width, height); err != nil {
+		native.Destroy()
+		w.native = nil
+		return nil, err
+	}
+	a.windows[w.id] = w
+	return w, nil
+}
+
+func (w *Window) open(width, height float64) (err error) {
+	if w.id, err = w.native.ID(); err != nil {
+		return err
+	}
+	// X11 measures windows in pixels, whatever the scale of the display is.
+	density, err := w.native.PixelDensity()
+	if err != nil {
+		return err
+	}
+	if ratio := float64(w.scale() / density); ratio != 1 {
+		if err := w.native.SetSize(int32(math.Round(width*ratio)), int32(math.Round(height*ratio))); err != nil {
+			return err
+		}
+	}
+	a := w.app
+	if err := a.device.ClaimWindow(w.native); err != nil {
+		return fmt.Errorf("draw in the window: %w", err)
+	}
+	format := a.device.SwapchainTextureFormat(w.native)
+	if a.renderer == nil {
+		if a.renderer, err = newRenderer(a.device, format); err != nil {
+			a.device.ReleaseWindow(w.native)
+			return err
+		}
+		a.format = format
+	}
+	if format != a.format {
+		a.device.ReleaseWindow(w.native)
+		return fmt.Errorf("the window has pixel format %d, but the first one had %d", format, a.format)
+	}
+	if err := w.native.Show(); err != nil {
+		a.device.ReleaseWindow(w.native)
+		return err
+	}
+	return nil
+}
+
+// scale returns the number of device pixels per point.
+func (w *Window) scale() float32 {
+	scale, err := w.native.DisplayScale()
+	if err != nil || scale <= 0 {
+		return 1
+	}
+	return scale
+}
+
+// OnDraw sets the function that draws the window and requests a frame.
+func (w *Window) OnDraw(fn platform.DrawFunc) {
+	w.onDraw = fn
+	w.Refresh()
+}
+
+// Refresh requests a new frame. Requests before the next frame are combined.
+func (w *Window) Refresh() { w.refresh = true }
+
+// RequestFrame requests a new frame at the next refresh of the display. Unlike
+// Refresh, it can be called while the window is drawn. Requests are combined.
+func (w *Window) RequestFrame() { w.frameRequested = true }
+
+// OnClose sets the function called when the window closes.
+func (w *Window) OnClose(fn func()) { w.onClose = fn }
+
+// Close closes the window. Closing a closed window does nothing.
+func (w *Window) Close() {
+	if w.native == nil {
+		return
+	}
+	w.destroy()
+	if w.onClose != nil {
+		w.onClose()
+	}
+}
+
+func (w *Window) destroy() {
+	delete(w.app.windows, w.id)
+	w.app.device.ReleaseWindow(w.native)
+	w.native.Destroy()
+	w.native = nil
+}
+
+// untilDraw returns how long to wait before drawing the window. It reports
+// false if the window needs no frame or cannot be seen.
+func (w *Window) untilDraw() (time.Duration, bool) {
+	if !w.refresh && !w.frameRequested || w.native.Flags()&(sdl.WINDOW_HIDDEN|sdl.WINDOW_MINIMIZED|sdl.WINDOW_OCCLUDED) != 0 {
+		return 0, false
+	}
+	if w.refresh {
+		return 0, true
+	}
+	return w.interval() - time.Since(w.drawn), true
+}
+
+// interval returns the time between two frames of an animation. It is a bit
+// shorter than that of the display, whose vertical sync does the exact timing.
+func (w *Window) interval() time.Duration {
+	rate := float32(60)
+	if mode, err := sdl.GetDisplayForWindow(w.native).CurrentDisplayMode(); err == nil && mode.RefreshRate > 0 {
+		rate = mode.RefreshRate
+	}
+	return time.Duration(0.9 / rate * float32(time.Second))
+}
+
+func (w *Window) draw() {
+	w.refresh, w.frameRequested, w.drawn = false, false, time.Now()
+	width, height, err := w.native.SizeInPixels()
+	if err != nil {
+		slog.Error("go-pui: draw window", "error", err)
+		return
+	}
+	scale := float64(w.scale())
+	var s scene.Scene
+	if w.onDraw != nil {
+		w.onDraw(&s, float64(width)/scale, float64(height)/scale, scale)
+	}
+	if w.native == nil { // onDraw closed the window
+		return
+	}
+	if err := w.present(&s); err != nil {
+		slog.Error("go-pui: draw window", "error", err)
+	}
+}
+
+func (w *Window) present(s *scene.Scene) error {
+	commands, err := w.app.device.AcquireCommandBuffer()
+	if err != nil {
+		return err
+	}
+	target, err := commands.WaitAndAcquireGPUSwapchainTexture(w.native)
+	if err != nil {
+		_ = commands.Cancel()
+		return err
+	}
+	if target.Texture == nil { // the window cannot be drawn right now
+		w.frameRequested = true
+		return commands.Cancel()
+	}
+	// Commands with a texture of the window must be submitted even after an error.
+	err = w.app.renderer.encode(commands, target.Texture, target.Width, target.Height, s)
+	if submitErr := commands.Submit(); err == nil {
+		err = submitErr
+	}
+	return err
+}

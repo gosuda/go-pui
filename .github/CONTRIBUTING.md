@@ -36,6 +36,7 @@ You may use AI tools, but you are responsible for the result. Review and underst
 | `internal/platform` | Types that every operating system's package shares with `gui` |
 | `internal/system` | Chooses the package for the operating system |
 | `internal/macos` | AppKit, Core Text and Metal |
+| `internal/desktop` | Windows and drawing on Linux through SDL. Not used by `gui` yet |
 | `examples/` | One runnable program per directory |
 | `docs/` | Rules and design documents |
 

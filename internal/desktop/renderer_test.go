@@ -1,0 +1,248 @@
+//go:build linux
+
+package desktop
+
+import (
+	"fmt"
+	"os"
+	"testing"
+	"unsafe"
+
+	"github.com/Zyko0/go-sdl3/sdl"
+
+	"github.com/gosuda/go-pui/internal/scene"
+)
+
+const side = 100
+
+type pixel struct{ R, G, B int }
+
+var testDevice *sdl.GPUDevice
+
+const scenarioEnv = "GOPUI_TEST_SCENARIO"
+
+// TestMain runs one scenario if the environment names it, as Run works once per
+// process. Otherwise it loads SDL for the tests of the renderer.
+func TestMain(m *testing.M) {
+	if name := os.Getenv(scenarioEnv); name != "" {
+		if err := scenarios[name](); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	err := loadSDL()
+	if err == nil {
+		err = sdl.Init(sdl.INIT_VIDEO)
+	}
+	if err == nil {
+		testDevice, err = sdl.CreateGPUDevice(sdl.GPU_SHADERFORMAT_SPIRV, true, "")
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	code := m.Run()
+	testDevice.Destroy()
+	sdl.Quit()
+	os.Exit(code)
+}
+
+func newTestRenderer(t *testing.T) *renderer {
+	t.Helper()
+	r, err := newRenderer(testDevice, sdl.GPU_TEXTUREFORMAT_B8G8R8A8_UNORM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.release)
+	return r
+}
+
+// render draws s offscreen and returns a function that reads its pixels.
+// Primitives without a content mask are not clipped.
+func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
+	t.Helper()
+	return renderWith(t, newTestRenderer(t), s)
+}
+
+func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel {
+	t.Helper()
+	unclipped := scene.Rect{Width: side, Height: side}
+	for i := range s.Quads {
+		if s.Quads[i].ContentMask == (scene.Rect{}) {
+			s.Quads[i].ContentMask = unclipped
+		}
+	}
+	for i := range s.Shadows {
+		if s.Shadows[i].ContentMask == (scene.Rect{}) {
+			s.Shadows[i].ContentMask = unclipped
+		}
+	}
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	texture, err := r.device.CreateTexture(&sdl.GPUTextureCreateInfo{
+		Format: sdl.GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, Usage: sdl.GPU_TEXTUREUSAGE_COLOR_TARGET,
+		Width: side, Height: side, LayerCountOrDepth: 1, NumLevels: 1,
+	})
+	check(err)
+	defer r.device.ReleaseTexture(texture)
+	result, err := r.device.CreateTransferBuffer(&sdl.GPUTransferBufferCreateInfo{Usage: sdl.GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, Size: side * side * 4})
+	check(err)
+	defer r.device.ReleaseTransferBuffer(result)
+	commands, err := r.device.AcquireCommandBuffer()
+	check(err)
+	check(r.encode(commands, texture, side, side, s))
+	pass := commands.BeginCopyPass()
+	pass.DownloadFromGPUTexture(&sdl.GPUTextureRegion{Texture: texture, W: side, H: side, D: 1}, &sdl.GPUTextureTransferInfo{TransferBuffer: result})
+	pass.End()
+	check(commands.Submit())
+	check(r.device.WaitForIdle())
+	address, err := r.device.MapTransferBuffer(result, false)
+	check(err)
+	data := append([]byte(nil), unsafe.Slice(*(**byte)(unsafe.Pointer(&address)), side*side*4)...)
+	r.device.UnmapTransferBuffer(result)
+	return func(x, y int) pixel {
+		p := data[(y*side+x)*4:]
+		return pixel{int(p[2]), int(p[1]), int(p[0])}
+	}
+}
+
+func expect(t *testing.T, at func(x, y int) pixel, x, y int, want pixel) {
+	t.Helper()
+	got := at(x, y)
+	for _, d := range []int{got.R - want.R, got.G - want.G, got.B - want.B} {
+		if d < -1 || d > 1 {
+			t.Errorf("pixel (%d,%d) = %v, want %v", x, y, got, want)
+			return
+		}
+	}
+}
+
+var (
+	red   = scene.Color{R: 1, A: 1}
+	green = scene.Color{G: 1, A: 1}
+	white = scene.Color{R: 1, G: 1, B: 1, A: 1}
+	black = pixel{}
+)
+
+func TestQuadEdgesAndBorders(t *testing.T) {
+	var s scene.Scene
+	s.AddQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 10, Y: 20, Width: 60, Height: 40},
+		BorderWidths: scene.Edges{Top: 1, Right: 2, Bottom: 3, Left: 4},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at := render(t, &s)
+	r, g := pixel{R: 255}, pixel{G: 255}
+	for _, c := range []struct {
+		x, y int
+		want pixel
+	}{
+		{9, 40, black}, {10, 40, g}, {13, 40, g}, {14, 40, r}, // left
+		{67, 40, r}, {68, 40, g}, {69, 40, g}, {70, 40, black}, // right
+		{40, 19, black}, {40, 20, g}, {40, 21, r}, // top
+		{40, 56, r}, {40, 57, g}, {40, 59, g}, {40, 60, black}, // bottom
+	} {
+		expect(t, at, c.x, c.y, c.want)
+	}
+}
+
+func TestQuadCornersAreIndependent(t *testing.T) {
+	var s scene.Scene
+	s.AddQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 10, Y: 10, Width: 80, Height: 80},
+		CornerRadii:  scene.Corners{TopLeft: 30, BottomRight: 30},
+		BorderWidths: scene.Edges{Top: 5, Right: 5, Bottom: 5, Left: 5},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at := render(t, &s)
+	expect(t, at, 12, 12, black)
+	expect(t, at, 87, 87, black)
+	expect(t, at, 87, 12, pixel{G: 255})
+	expect(t, at, 12, 87, pixel{G: 255})
+	// On the diagonal, the top left arc spans 18.8 to 22.3 from the origin.
+	expect(t, at, 20, 20, pixel{G: 255})
+	expect(t, at, 25, 25, pixel{R: 255})
+}
+
+func TestPaintOrderAndBlending(t *testing.T) {
+	var s scene.Scene
+	bounds := scene.Rect{Width: side, Height: side}
+	half := scene.Rect{Width: side / 2, Height: side}
+	s.AddQuad(scene.Quad{Bounds: bounds, Background: red})
+	s.AddShadow(scene.Shadow{Bounds: bounds, Color: green})
+	s.AddQuad(scene.Quad{Bounds: half, Background: scene.Color{B: 1, A: 0.5}})
+	at := render(t, &s)
+	expect(t, at, 75, 50, pixel{G: 255})
+	expect(t, at, 25, 50, pixel{G: 128, B: 128})
+}
+
+func TestShadowBlur(t *testing.T) {
+	var s scene.Scene
+	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 5})
+	at := render(t, &s)
+	if c := at(50, 50).R; c < 250 {
+		t.Errorf("center = %d, want nearly opaque", c)
+	}
+	// A Gaussian blur is half strength at a straight edge.
+	if edge := (at(29, 50).R + at(30, 50).R) / 2; edge < 118 || edge > 138 {
+		t.Errorf("edge = %d, want about 128", edge)
+	}
+	for x := 16; x < 50; x++ {
+		if at(x, 50).R < at(x-1, 50).R {
+			t.Errorf("brightness falls towards the center at x=%d", x)
+		}
+		if d := at(x, 50).R - at(side-1-x, 50).R; d < -1 || d > 1 {
+			t.Errorf("shadow is not symmetric at x=%d", x)
+		}
+	}
+	expect(t, at, 14, 50, black)
+}
+
+func TestEmptyScene(t *testing.T) {
+	expect(t, render(t, &scene.Scene{}), 50, 50, black)
+}
+
+func TestContentMaskClips(t *testing.T) {
+	var s scene.Scene
+	mask := scene.Rect{X: 20, Y: 30, Width: 30, Height: 20}
+	s.AddQuad(scene.Quad{Bounds: scene.Rect{X: 10, Y: 10, Width: 80, Height: 80}, Background: red, ContentMask: mask})
+	at := render(t, &s)
+	for _, p := range [][2]int{{20, 30}, {49, 49}} {
+		expect(t, at, p[0], p[1], pixel{R: 255})
+	}
+	for _, p := range [][2]int{{19, 30}, {20, 29}, {50, 49}, {49, 50}} {
+		expect(t, at, p[0], p[1], black)
+	}
+
+	s = scene.Scene{}
+	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 4,
+		ContentMask: scene.Rect{X: 50, Width: 50, Height: 100}})
+	at = render(t, &s)
+	expect(t, at, 49, 50, black)
+	expect(t, at, 50, 50, pixel{255, 255, 255})
+}
+
+func TestBuffersAreReused(t *testing.T) {
+	r := newTestRenderer(t)
+	for _, count := range []int{1, 3, 1000, 2} {
+		var s scene.Scene
+		for range count - 1 {
+			s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: side, Height: side}, Background: red})
+		}
+		s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: 50, Height: side}, Background: green})
+		at := renderWith(t, r, &s)
+		expect(t, at, 25, 50, pixel{G: 255})
+		if count > 1 {
+			expect(t, at, 75, 50, pixel{R: 255})
+		} else {
+			expect(t, at, 75, 50, black)
+		}
+	}
+}

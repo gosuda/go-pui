@@ -39,3 +39,28 @@ jobs:
         run: go test ./...
         env:
           CGO_ENABLED: "0"
+
+  # The other packages do not build on Linux yet.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PACKAGES: ./internal/desktop ./internal/layout ./internal/platform ./internal/scene ./internal/text
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Install a virtual screen and a software GPU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers \
+            libvulkan1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxkbcommon0
+      - run: go vet $PACKAGES
+      - run: xvfb-run -a -s "-screen 0 640x480x24" go test -race $PACKAGES
+      - name: Test without cgo
+        run: xvfb-run -a -s "-screen 0 640x480x24" go test $PACKAGES
+        env:
+          CGO_ENABLED: "0"
