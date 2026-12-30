@@ -77,6 +77,10 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 		app.update(func() { handled = w.handleKey(e) })
 		return handled
 	})
+	native.OnFiles(func(e macos.FileEvent) (accepted bool) {
+		app.update(func() { accepted = w.handleFiles(e) })
+		return accepted
+	})
 	return w, nil
 }
 
