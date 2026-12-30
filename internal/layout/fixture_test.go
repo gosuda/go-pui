@@ -46,7 +46,7 @@ func (e *element) child(name string) *element {
 }
 
 // TestFixtures compares layouts with those of Chrome, which Taffy recorded.
-// testdata/taffy.zip holds the fixtures of Taffy that use only flexbox and block layout.
+// testdata/taffy.zip holds the fixtures of Taffy that use only supported features.
 func TestFixtures(t *testing.T) {
 	archive, err := zip.OpenReader("testdata/taffy.zip")
 	if err != nil {
@@ -266,6 +266,96 @@ func parseLength(t *testing.T, s string) Length {
 	return Px(parseFloat(t, strings.TrimSuffix(s, "px")))
 }
 
+// splitTracks splits a track list at the spaces outside of parentheses.
+func splitTracks(s string) []string {
+	depth := 0
+	return strings.FieldsFunc(s, func(r rune) bool {
+		switch r {
+		case '(':
+			depth++
+		case ')':
+			depth--
+		}
+		return r == ' ' && depth == 0
+	})
+}
+
+func parseTracks(t *testing.T, s string) []TrackSize {
+	t.Helper()
+	var tracks []TrackSize
+	for _, track := range splitTracks(s) {
+		tracks = append(tracks, parseTrack(t, track))
+	}
+	return tracks
+}
+
+func parseTrack(t *testing.T, s string) TrackSize {
+	t.Helper()
+	if args, ok := strings.CutPrefix(s, "minmax("); ok {
+		lo, hi, ok := strings.Cut(strings.TrimSuffix(args, ")"), ",")
+		if !ok {
+			t.Fatalf("invalid track %q", s)
+		}
+		return TrackSize{Min: parseLength(t, strings.TrimSpace(lo)), Max: parseTrackMax(t, strings.TrimSpace(hi))}
+	}
+	limit := parseTrackMax(t, s)
+	if limit.kind == kindFr || limit.fitContent() {
+		return TrackSize{Min: Auto, Max: limit}
+	}
+	return TrackSize{Min: limit, Max: limit}
+}
+
+func parseTrackMax(t *testing.T, s string) Length {
+	t.Helper()
+	if v, ok := strings.CutSuffix(s, "fr"); ok {
+		return Fr(parseFloat(t, v))
+	}
+	return parseLength(t, s)
+}
+
+func parseTemplate(t *testing.T, s string) []TrackRepeat {
+	t.Helper()
+	var template []TrackRepeat
+	for _, part := range splitTracks(s) {
+		args, ok := strings.CutPrefix(part, "repeat(")
+		if !ok {
+			template = append(template, TrackRepeat{Count: 1, Tracks: []TrackSize{parseTrack(t, part)}})
+			continue
+		}
+		count, tracks, ok := strings.Cut(strings.TrimSuffix(args, ")"), ",")
+		if !ok {
+			t.Fatalf("invalid repetition %q", part)
+		}
+		repeat := TrackRepeat{Tracks: parseTracks(t, tracks)}
+		switch count = strings.TrimSpace(count); count {
+		case "auto-fill":
+			repeat.Count = AutoFill
+		case "auto-fit":
+			repeat.Count = AutoFit
+		default:
+			repeat.Count = int(parseFloat(t, count))
+		}
+		template = append(template, repeat)
+	}
+	return template
+}
+
+func parsePlacement(t *testing.T, s string) GridPlacement {
+	t.Helper()
+	if s == "auto" {
+		return GridPlacement{}
+	}
+	number, span := strings.CutPrefix(s, "span ")
+	n, err := strconv.Atoi(number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if span {
+		return GridSpan(n)
+	}
+	return GridLine(n)
+}
+
 var alignKeywords = map[string]AlignKeyword{
 	"normal": Normal, "start": Start, "end": End, "flex-start": FlexStart, "flex-end": FlexEnd,
 	"self-start": SelfStart, "self-end": SelfEnd, "center": Center, "baseline": Baseline, "stretch": Stretch,
@@ -319,7 +409,7 @@ func parseStyle(t *testing.T, e *element) Style {
 		switch a.Name.Local {
 		case "display":
 			style.Display = keyword(t, v, map[string]Display{
-				"flex": DisplayFlex, "block": DisplayBlock, "none": DisplayNone,
+				"flex": DisplayFlex, "block": DisplayBlock, "grid": DisplayGrid, "none": DisplayNone,
 			})
 		case "box-sizing":
 			style.BoxSizing = keyword(t, v, map[string]BoxSizing{"border-box": BorderBox, "content-box": ContentBox})
@@ -343,6 +433,28 @@ func parseStyle(t *testing.T, e *element) Style {
 			style.AspectRatio = Some(parseFloat(t, v))
 		case "align-items":
 			style.AlignItems = parseAlign(t, v)
+		case "justify-items":
+			style.JustifyItems = parseAlign(t, v)
+		case "grid-template-rows":
+			style.EditGrid().Rows = parseTemplate(t, v)
+		case "grid-template-columns":
+			style.EditGrid().Columns = parseTemplate(t, v)
+		case "grid-auto-rows":
+			style.EditGrid().AutoRows = parseTracks(t, v)
+		case "grid-auto-columns":
+			style.EditGrid().AutoColumns = parseTracks(t, v)
+		case "grid-auto-flow":
+			style.EditGrid().AutoFlow = keyword(t, v, map[string]GridAutoFlow{
+				"row": FlowRow, "column": FlowColumn, "row dense": FlowRowDense, "column dense": FlowColumnDense,
+			})
+		case "grid-row-start":
+			style.GridRow.Start = parsePlacement(t, v)
+		case "grid-row-end":
+			style.GridRow.End = parsePlacement(t, v)
+		case "grid-column-start":
+			style.GridColumn.Start = parsePlacement(t, v)
+		case "grid-column-end":
+			style.GridColumn.End = parsePlacement(t, v)
 		case "align-self":
 			if v != "auto" {
 				style.AlignSelf = Some(parseAlign(t, v))

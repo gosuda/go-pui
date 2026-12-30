@@ -242,6 +242,11 @@ func (t *Tree) layoutOOFBox(
 	c oofCandidate, area oofArea, direction Direction, overflow Point[Overflow],
 ) (Layout, []oofCandidate) {
 	style := t.style(c.node)
+	if area.grid != nil {
+		r := area.grid.absoluteArea(style, area)
+		area.size = Size[float32]{r.Right - r.Left, r.Bottom - r.Top}
+		area.offset = Point[float32]{r.Left, r.Top}
+	}
 	basis := someSize(area.size)
 	ratio := style.AspectRatio
 	margin := mapRect(style.Margin, func(l Length) Float { return l.resolve(basis.Width) })

@@ -29,6 +29,21 @@ func BenchmarkFrame(b *testing.B) {
 	}
 }
 
+// BenchmarkGrid is a frame with cells in ten columns.
+func BenchmarkGrid(b *testing.B) {
+	for _, cells := range []int{10, 100, 1000} {
+		b.Run(fmt.Sprintf("cells=%d", cells), func(b *testing.B) {
+			benchmarkFrames(b, func(*mouseTest) Element {
+				grid := Div().Grid().GridCols(10).Gap(Px(4)).SizeFull()
+				for range cells {
+					grid.Child(Div().Bg(RGB(0x3366ff)).Child(Text("cell")))
+				}
+				return grid
+			})
+		})
+	}
+}
+
 // BenchmarkUniformList is BenchmarkFrame with a UniformList, which only builds
 // the rows that fit in the window.
 func BenchmarkUniformList(b *testing.B) {
