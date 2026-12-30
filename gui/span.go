@@ -32,10 +32,10 @@ func (t *TextSpan) Bg(c Color) *TextSpan {
 	return t.set(func(s *textStyle) { s.background = c })
 }
 
-// FontFamily sets the font. The system font is used if it is empty or not
-// installed.
-func (t *TextSpan) FontFamily(name string) *TextSpan {
-	return t.set(func(s *textStyle) { s.font.Family = name })
+// FontFamily sets the fonts, like the function of DivElement.
+func (t *TextSpan) FontFamily(names ...string) *TextSpan {
+	family := strings.Join(names, "\n")
+	return t.set(func(s *textStyle) { s.font.Family = family })
 }
 
 // FontWeight sets the thickness of the text.

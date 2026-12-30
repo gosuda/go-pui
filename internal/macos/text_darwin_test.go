@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/ebitengine/purego/objc"
+
 	"github.com/gosuda/go-pui/internal/text"
 )
 
@@ -70,6 +72,37 @@ func TestShapeFonts(t *testing.T) {
 	}
 	if line := system.Shape("", regular, 16); line.Width != 0 || line.Ascent == 0 || line.Runs != nil {
 		t.Errorf("empty line = %+v", line)
+	}
+}
+
+func TestShapeFallbackFonts(t *testing.T) {
+	system := newTestText(t)
+	for _, test := range []struct {
+		family        string
+		italic        bool
+		latin, hangul string
+	}{
+		{"Menlo\nAppleMyungjo", false, "Menlo-Regular", "AppleMyungjo"},
+		{"No Such Font\nMenlo\nAppleMyungjo", false, "Menlo-Regular", "AppleMyungjo"},
+		{"Menlo\nNo Such Font\nAppleMyungjo", false, "Menlo-Regular", "AppleMyungjo"},
+		{"Menlo\nAppleMyungjo", true, "Menlo-Italic", "AppleMyungjo"},
+		{"\nAppleMyungjo", false, ".SFNS-Regular", "AppleMyungjo"},
+		{"No Such Font\n\nAppleMyungjo", false, ".SFNS-Regular", "AppleMyungjo"},
+		{"AppleMyungjo\nMenlo", false, "AppleMyungjo", "AppleMyungjo"},
+		{"Zapf Dingbats\n\nAppleMyungjo", false, ".SFNS-Regular", "AppleMyungjo"},
+	} {
+		line := system.Shape("a한", text.Font{Family: test.family, Weight: 400, Italic: test.italic}, 16)
+		var names []string
+		for _, run := range line.Runs {
+			names = append(names, objc.Send[string](system.fonts[run.Font].Send(sel("fontName")), sel("UTF8String")))
+		}
+		want := []string{test.latin, test.hangul}
+		if test.latin == test.hangul {
+			want = want[:1]
+		}
+		if !reflect.DeepEqual(names, want) {
+			t.Errorf("%q: fonts = %q, want %q", test.family, names, want)
+		}
 	}
 }
 

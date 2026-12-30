@@ -128,6 +128,42 @@ func TestShapeChangesFonts(t *testing.T) {
 	}
 }
 
+func TestShapeFallbackFonts(t *testing.T) {
+	system := newTestText(t)
+	// The first font does not have the character, unlike the second one.
+	mono, serif, s := "DejaVu Sans Mono", "Noto Serif CJK KR", "한"
+	if runtime.GOOS == "windows" {
+		mono, serif, s = "Consolas", "Times New Roman", "ש"
+	}
+	face := func(s, family string) string {
+		runs := system.Shape(s, text.Font{Family: family, Weight: 400}, 16).Runs
+		name, _ := system.fontMap.FontMetadata(system.fonts[runs[0].Font].face.Font)
+		return name
+	}
+	first, second, standard := face("a", mono), face(s, serif), face("a", "")
+	if first == standard || second == face(s, "") || first == second {
+		t.Fatalf("fonts %q, %q and %q are not installed or not different", first, second, standard)
+	}
+	for _, test := range []struct{ family, latin, other string }{
+		{mono + "\n" + serif, first, second},
+		{"No Such Font\n" + mono + "\nNo Such Font\n" + serif, first, second},
+		{"\n" + mono, standard, face(s, "")},
+		{serif + "\n" + mono, face("a", serif), second},
+	} {
+		if latin, other := face("a", test.family), face(s, test.family); latin != test.latin || other != test.other {
+			t.Errorf("%q: fonts = %q and %q, want %q and %q", test.family, latin, other, test.latin, test.other)
+		}
+	}
+	if runtime.GOOS == "linux" { // the system font of Windows has the character
+		if got := face(s, "\n"+serif); got != second {
+			t.Errorf("font after the system font = %q, want %q", got, second)
+		}
+		if got, want := face(s, "DejaVu Serif"), face(s, ""); got != want {
+			t.Errorf("font after the last name = %q, want the system font %q", got, want)
+		}
+	}
+}
+
 func TestRasterizeScalesAndShifts(t *testing.T) {
 	system := newTestText(t)
 	// measure returns the size of the ink and its center, from the glyph's origin.
