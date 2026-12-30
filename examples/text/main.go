@@ -1,0 +1,42 @@
+// Command text shows text styles. Resize the window to see text cut off.
+package main
+
+import (
+	"log"
+
+	"github.com/gosuda/go-pui/gui"
+)
+
+const long = "This text is too long for a narrow window, so it wraps or ends early. 긴 글은 줄을 바꾸거나 끝을 줄입니다."
+
+type styles struct{}
+
+func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
+	return gui.Div().Flex().FlexCol().Gap(gui.Px(12)).P(gui.Px(16)).SizeFull().
+		Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).
+		Child(gui.Div().Italic().Child(gui.Text("Italic"))).
+		Child(gui.Div().Italic().FontWeight(gui.Bold).Child(gui.Text("Bold italic"))).
+		Child(gui.Div().Underline().Child(gui.Text("Underlined, 밑줄"))).
+		Child(gui.Div().LineThrough().Child(gui.Text("Struck through, 취소선"))).
+		Child(gui.Spans(
+			gui.Span("Several "), gui.Span("styles").FontWeight(gui.Bold).TextColor(gui.RGB(0xfbbf24)),
+			gui.Span(" in "), gui.Span("one text").Bg(gui.RGB(0x4b5563)), gui.Span(", "),
+			gui.Span("한 글에 여러 스타일").Italic().Underline())).
+		Child(gui.Div().Truncate().Child(gui.Text(long))).
+		Child(gui.Div().LineClamp(2).Child(gui.Text(long)))
+}
+
+func main() {
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 320}},
+			func(*gui.Context[styles]) *styles { return &styles{} })
+		if err != nil {
+			return err
+		}
+		w.OnClose(cx.Quit)
+		return nil
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

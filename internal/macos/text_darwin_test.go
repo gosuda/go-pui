@@ -139,3 +139,50 @@ func TestToStraightBGRA(t *testing.T) {
 		t.Errorf("got %v, want %v", p, want)
 	}
 }
+
+func TestItalicFonts(t *testing.T) {
+	system := newTestText(t)
+	const bold = 1 << 1
+	for _, family := range []string{"", "Menlo", "Helvetica Neue"} {
+		for _, weight := range []float32{400, 700} {
+			upright := text.Font{Family: family, Weight: weight}
+			italic := upright
+			italic.Italic = true
+			traits := func(f text.Font) uint32 {
+				return ctFontGetTraits(system.fonts[system.Shape("mill", f, 16).Runs[0].Font])
+			}
+			before, after := traits(upright), traits(italic)
+			if before&fontTraitItalic != 0 || after&fontTraitItalic == 0 || before&bold != after&bold {
+				t.Errorf("%q at %v: traits %b, italic %b", family, weight, before, after)
+			}
+		}
+	}
+	width := func(weight float32) float32 {
+		return system.Shape("mill", text.Font{Weight: weight, Italic: true}, 16).Width
+	}
+	if light, regular, semibold := width(300), width(400), width(600); light == regular || semibold <= regular {
+		t.Errorf("italic widths: light %v, regular %v, semibold %v", light, regular, semibold)
+	}
+}
+
+func TestShapeChangesFonts(t *testing.T) {
+	system := newTestText(t)
+	bold, menlo := text.Font{Weight: 700}, text.Font{Family: "Menlo", Weight: 400}
+	font := func(f text.Font) text.FontID { return system.Shape("m", f, 16).Runs[0].Font }
+	// The emoji takes two UTF-16 units and four bytes.
+	line := system.Shape("m😀mmm", regular, 16, text.FontChange{Start: 5, Font: bold}, text.FontChange{Start: 6, Font: menlo}, text.FontChange{Start: 7, Font: regular})
+	got := map[int]text.FontID{}
+	for _, run := range line.Runs {
+		for _, g := range run.Glyphs {
+			got[g.Index] = run.Font
+		}
+	}
+	delete(got, 1)
+	if want := map[int]text.FontID{0: font(regular), 5: font(bold), 6: font(menlo), 7: font(regular)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("fonts = %v, want %v", got, want)
+	}
+	plain := system.Shape("m", regular, 16)
+	if line.Ascent != plain.Ascent || line.Descent != plain.Descent {
+		t.Errorf("ascent %v and descent %v, want %v and %v", line.Ascent, line.Descent, plain.Ascent, plain.Descent)
+	}
+}

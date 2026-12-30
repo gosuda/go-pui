@@ -12,7 +12,7 @@ import (
 // position shows the raster options.
 type fakeText struct{}
 
-func (fakeText) Shape(s string, font text.Font, size float32) *text.Line {
+func (fakeText) Shape(s string, font text.Font, size float32, _ ...text.FontChange) *text.Line {
 	line := &text.Line{Ascent: size * 0.75, Descent: size * 0.25}
 	for i, r := range s {
 		line.Runs = append(line.Runs, text.Run{Color: r == '*', Glyphs: []text.Glyph{{ID: uint16(r), X: line.Width, Index: i}}})
@@ -120,4 +120,96 @@ func TestTextWrapsInLogicalPixels(t *testing.T) {
 	s := paint(2, Div().W(Px(35)).TextSize(20).LineHeight(Px(24)).Bg(ink).Child(Text("ab cd")))
 	expectQuads(t, s, scene.Rect{Width: 70, Height: 96})
 	expectGlyphs(t, s, [2]float32{0, 34}, [2]float32{20, 34}, [2]float32{0, 82}, [2]float32{20, 82})
+}
+
+func text20(s string) *DivElement {
+	return Div().TextSize(20).LineHeight(Relative(1)).Bg(ink).Child(Text(s))
+}
+
+func TestTruncate(t *testing.T) {
+	s := paint(1, text20("abcdefg\nab").W(Px(45)).Truncate())
+	expectQuads(t, s, scene.Rect{Width: 45, Height: 40})
+	expectGlyphs(t, s, [2]float32{0, 15}, [2]float32{10, 15}, [2]float32{20, 15}, [2]float32{30, 15}, [2]float32{0, 35}, [2]float32{10, 35})
+	s = paint(1, text20("abcd").W(Px(40)).Truncate())
+	expectGlyphs(t, s, [2]float32{0, 15}, [2]float32{10, 15}, [2]float32{20, 15}, [2]float32{30, 15})
+	s = paint(2, text20("abcdefg").W(Px(25)).Truncate())
+	expectGlyphs(t, s, [2]float32{0, 30}, [2]float32{20, 30})
+	s = paint(1, Div().Truncate().Child(text20("abcdefg").W(Px(45)).WhitespaceNormal()))
+	expectQuads(t, s, scene.Rect{Width: 45, Height: 40})
+}
+
+func TestTextThatFitsIsNotTruncated(t *testing.T) {
+	s := paint(1, Div().TextSize(20).W(Px(40)).Truncate().Child(Text("abc*")))
+	want := []scene.Batch{{Kind: scene.Glyphs, Count: 3}, {Kind: scene.ColorGlyphs, Start: 3, Count: 1}}
+	if !reflect.DeepEqual(s.Batches, want) {
+		t.Errorf("batches = %v, want %v", s.Batches, want)
+	}
+}
+
+func TestTruncatedTextShrinksInFlex(t *testing.T) {
+	for _, item := range []*DivElement{text20("abcdefg").Truncate(), text20("abcdefg").LineClamp(1)} {
+		s := paint(1, Div().Flex().W(Px(45)).Child(item))
+		expectQuads(t, s, scene.Rect{Width: 45, Height: 20})
+	}
+}
+
+func TestLineClamp(t *testing.T) {
+	for _, tt := range []struct {
+		name, text string
+		rows       int
+		height     float32
+		want       [][2]float32
+	}{
+		{"cut", "ab cd ef", 2, 40, [][2]float32{{0, 15}, {10, 15}, {0, 35}, {10, 35}, {20, 35}}},
+		{"fits", "ab cd", 2, 40, [][2]float32{{0, 15}, {10, 15}, {0, 35}, {10, 35}}},
+		{"line break", "ab\ncd", 1, 20, [][2]float32{{0, 15}, {10, 15}, {20, 15}}},
+		{"blank rest", "ab\n \n", 1, 20, [][2]float32{{0, 15}, {10, 15}}},
+		{"no limit", "ab cd ef", 0, 60, [][2]float32{{0, 15}, {10, 15}, {0, 35}, {10, 35}, {0, 55}, {10, 55}}},
+		{"negative", "ab cd ef", -1, 60, [][2]float32{{0, 15}, {10, 15}, {0, 35}, {10, 35}, {0, 55}, {10, 55}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := paint(1, text20(tt.text).W(Px(35)).LineClamp(tt.rows))
+			expectQuads(t, s, scene.Rect{Width: 35, Height: tt.height})
+			expectGlyphs(t, s, tt.want...)
+		})
+	}
+}
+
+func TestLineClampDoesNotTruncateWideRows(t *testing.T) {
+	s := paint(1, text20("abcdefg").W(Px(45)).WhitespaceNowrap().LineClamp(2))
+	expectGlyphs(t, s, [2]float32{0, 15}, [2]float32{10, 15}, [2]float32{20, 15}, [2]float32{30, 15}, [2]float32{40, 15})
+}
+
+func TestTextDecoration(t *testing.T) {
+	under, through := scene.Rect{X: 80, Y: 18, Width: 20, Height: 1}, scene.Rect{X: 80, Y: 11, Width: 20, Height: 1}
+	plain := func() *DivElement { return Div().TextSize(20).LineHeight(Relative(1)).TextRight().TextColor(ink) }
+	expectQuads(t, paint(1, plain().Underline().Child(Text("ab"))), under)
+	expectQuads(t, paint(1, plain().LineThrough().Child(Text("ab"))), through)
+	expectQuads(t, paint(1, plain().Underline().LineThrough().Child(Div().NoTextDecoration().Child(Text("ab")))))
+	expectQuads(t, paint(1, plain().Underline().Child(Text(""))))
+	expectQuads(t, paint(1, plain().Underline().TextColor(Color{}).Child(Text("ab"))))
+	s := paint(2, plain().Underline().Opacity(0.5).Child(Text("ab\ncd")))
+	expectQuads(t, s, scene.Rect{X: 160, Y: 36, Width: 40, Height: 2}, scene.Rect{X: 160, Y: 76, Width: 40, Height: 2})
+	if got := s.Quads[0].Background; got.A != ink.A/2 {
+		t.Errorf("color %v", got)
+	}
+}
+
+type fontLog struct {
+	fakeText
+	fonts *[]text.Font
+}
+
+func (l fontLog) Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line {
+	*l.fonts = append(*l.fonts, font)
+	return l.fakeText.Shape(s, font, size, changes...)
+}
+
+func TestItalic(t *testing.T) {
+	var fonts []text.Font
+	c := newCanvas(&scene.Scene{}, Size{100, 100}, 1, fontLog{fonts: &fonts})
+	c.paintElement(nil, Div().Italic().Child(Text("a")).Child(Div().NotItalic().Child(Text("b"))))
+	if want := []text.Font{{Weight: 400, Italic: true}, {Weight: 400}}; !reflect.DeepEqual(fonts, want) {
+		t.Errorf("fonts %v, want %v", fonts, want)
+	}
 }

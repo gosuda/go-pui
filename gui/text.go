@@ -3,11 +3,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Ported from GPUI and modified for Go:
-// Copyright 2022 - 2025 Zed Industries, Inc.
-// Copyright 2026 The go-pui Authors
-// SPDX-License-Identifier: Apache-2.0
-//
-// Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/input.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/text_system/line.rs
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui/src/window.rs
@@ -20,6 +15,7 @@ package gui
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/gosuda/go-pui/internal/layout"
@@ -49,6 +45,12 @@ type textStyle struct {
 	lineHeight DefiniteLength
 	align      float32 // share of the free space to the left of each row
 	nowrap     bool
+	ellipsis   bool // truncate rows that are too wide
+	maxRows    int  // no limit if 0
+
+	underline, lineThrough bool
+
+	background Color // only set for a TextSpan
 }
 
 var defaultTextStyle = textStyle{
@@ -69,51 +71,125 @@ type textElement string
 // takes its style from the Div elements around it.
 func Text(s string) Element { return textElement(s) }
 
-func (e textElement) build(b builder) box {
-	var paragraphs []string
-	var lines []*text.Line
-	for paragraph := range strings.SplitSeq(string(e), "\n") {
-		paragraph = strings.TrimSuffix(paragraph, "\r")
-		paragraphs = append(paragraphs, paragraph)
-		lines = append(lines, b.text.Shape(paragraph, b.style.font, float32(b.style.size)))
-	}
+func (e textElement) build(b builder) box { return buildText(b, string(e), nil) }
+
+// buildText shows s in the given styles, or in the style of b if there are none.
+func buildText(b builder, s string, styles []styleRange) box {
+	// Closures below hold these, so assign them once to save allocations.
+	paragraphs, lines, styled := shapeParagraphs(b, s, styles)
+	background := slices.ContainsFunc(styles, func(r styleRange) bool { return r.style.background.A > 0 })
 	style, height := b.style, b.style.rowHeight()
-	rows := func(i int, width layout.Float) []text.Row {
-		if style.nowrap || !width.Valid {
-			width.Value = float32(math.Inf(1))
+	var mark *text.Line
+	if style.ellipsis || style.maxRows > 0 {
+		mark = b.text.Shape("…", b.style.font, float32(b.style.size))
+	}
+	rows := func(width layout.Float, visit func(int, text.Row)) {
+		limit := float32(math.Inf(1))
+		if width.Valid {
+			limit = width.Value
 		}
-		return lines[i].Wrap(paragraphs[i], width.Value)
+		wrap := limit
+		if style.nowrap {
+			wrap = float32(math.Inf(1))
+		}
+		count := 0
+		for i, line := range lines {
+			wrapped := line.Wrap(paragraphs[i], wrap)
+			for j, row := range wrapped {
+				count++
+				last := count == style.maxRows
+				if last && (j+1 < len(wrapped) || slices.ContainsFunc(paragraphs[i+1:], notBlank)) ||
+					style.ellipsis && row.Width > limit {
+					row = line.Truncate(paragraphs[i], row, limit, mark)
+				}
+				visit(i, row)
+				if last {
+					return
+				}
+			}
+		}
 	}
 	measure := func(known layout.Size[layout.Float], available layout.Size[layout.AvailableSpace]) layout.Measurement {
 		width := known.Width.Or(available.Width.Definite())
 		width.Value /= b.scale
 		var size layout.Size[float32]
-		for i := range lines {
-			for _, row := range rows(i, width) {
-				size.Width = max(size.Width, row.Width)
-				size.Height += height
-			}
-		}
+		rows(width, func(_ int, row text.Row) {
+			size.Width = max(size.Width, row.Width)
+			size.Height += height
+		})
 		return layout.Measurement{
 			Size:     layout.Size[float32]{Width: ceil(size.Width * b.scale), Height: ceil(size.Height * b.scale)},
 			Baseline: layout.Some(lines[0].Baseline(height) * b.scale),
 		}
 	}
 	paint := func(c *Canvas, bounds Bounds, width Pixels, _ func(*Canvas)) {
-		top := bounds.Origin.Y
-		for i, line := range lines {
-			baseline := Pixels(line.Baseline(height))
-			for _, row := range rows(i, layout.Some(float32(width))) {
+		draw := func(paint func(*Canvas, *text.Line, Point, float32, text.Row, textStyle)) {
+			top := bounds.Origin.Y
+			rows(layout.Some(float32(width)), func(i int, row text.Row) {
 				free := bounds.Size.Width - Pixels(row.Width)
-				c.paintRow(Point{X: bounds.Origin.X + free*Pixels(style.align), Y: top + baseline}, row, style.color)
+				origin := Point{X: bounds.Origin.X + free*Pixels(style.align), Y: top}
 				top += Pixels(height)
-			}
+				if styled == nil {
+					paint(c, lines[i], origin, height, row, style)
+					return
+				}
+				splitRow(row, styled[i], func(piece text.Row, style textStyle) {
+					paint(c, lines[i], Point{X: origin.X + Pixels(piece.X-row.X), Y: origin.Y}, height, piece, style)
+				})
+			})
 		}
+		if background {
+			draw((*Canvas).paintTextBackground)
+		}
+		draw((*Canvas).paintText)
 	}
 	leaf := layout.DefaultStyle()
 	leaf.Position = layout.Relative
 	return box{node: b.tree.NewLeaf(leaf, measure), paint: paint}
 }
+
+// shapeParagraphs splits s at line breaks and shapes the parts. It also returns
+// the styles of each part if styles is not empty.
+func shapeParagraphs(b builder, s string, styles []styleRange) (paragraphs []string, lines []*text.Line, styled [][]styleRange) {
+	start := 0
+	for paragraph := range strings.SplitSeq(s, "\n") {
+		next := start + len(paragraph) + 1
+		paragraph = strings.TrimSuffix(paragraph, "\r")
+		var changes []text.FontChange
+		if len(styles) > 0 {
+			// An empty paragraph has the style of its line break.
+			in := stylesIn(styles, start, start+max(1, len(paragraph)))
+			styled = append(styled, in)
+			changes = fontChanges(in, b.style.font)
+		}
+		paragraphs = append(paragraphs, paragraph)
+		lines = append(lines, b.text.Shape(paragraph, b.style.font, float32(b.style.size), changes...))
+		start = next
+	}
+	return paragraphs, lines, styled
+}
+
+// paintTextBackground fills the space behind row, whose top left corner is
+// origin.
+func (c *Canvas) paintTextBackground(_ *text.Line, origin Point, height float32, row text.Row, style textStyle) {
+	size := Size{Width: Pixels(row.Width), Height: Pixels(height)}
+	c.PaintQuad(Quad{Bounds: Bounds{Origin: origin, Size: size}, Background: style.background})
+}
+
+// paintText draws row, a part of line, with its top left corner at origin.
+func (c *Canvas) paintText(line *text.Line, origin Point, height float32, row text.Row, style textStyle) {
+	baseline := line.Baseline(height)
+	at := func(y float32) Point { return Point{X: origin.X, Y: origin.Y + Pixels(y)} }
+	if style.underline {
+		c.paintStroke(at(baseline+0.618*line.Descent), Pixels(row.Width), style.color)
+	}
+	c.paintRow(at(baseline), row, style.color)
+	if style.lineThrough {
+		c.paintStroke(at((0.5*line.Ascent+baseline)/2), Pixels(row.Width), style.color)
+	}
+}
+
+func notBlank(s string) bool { return strings.TrimSpace(s) != "" }
 
 func ceil(v float32) float32 { return float32(math.Ceil(float64(v))) }
 
@@ -247,4 +323,40 @@ func (d *DivElement) WhitespaceNormal() *DivElement {
 // WhitespaceNowrap keeps text on one row, except for line breaks in the text.
 func (d *DivElement) WhitespaceNowrap() *DivElement {
 	return d.setText(func(s *textStyle) { s.nowrap = true })
+}
+
+// Truncate keeps text on one row and ends it with "…" if it is too wide.
+func (d *DivElement) Truncate() *DivElement {
+	return d.OverflowHidden().setText(func(s *textStyle) { s.nowrap, s.ellipsis = true, true })
+}
+
+// LineClamp limits each Text in the element to a number of rows, and ends the
+// last one with "…" if there is more. There is no limit if rows is 0.
+func (d *DivElement) LineClamp(rows int) *DivElement {
+	return d.OverflowHidden().setText(func(s *textStyle) { s.maxRows = rows })
+}
+
+// Italic slants text, if the font has an italic style.
+func (d *DivElement) Italic() *DivElement {
+	return d.setText(func(s *textStyle) { s.font.Italic = true })
+}
+
+// NotItalic turns off an inherited Italic.
+func (d *DivElement) NotItalic() *DivElement {
+	return d.setText(func(s *textStyle) { s.font.Italic = false })
+}
+
+// Underline draws a line below each Text in the element.
+func (d *DivElement) Underline() *DivElement {
+	return d.setText(func(s *textStyle) { s.underline = true })
+}
+
+// LineThrough draws a line through each Text in the element.
+func (d *DivElement) LineThrough() *DivElement {
+	return d.setText(func(s *textStyle) { s.lineThrough = true })
+}
+
+// NoTextDecoration turns off an inherited Underline and LineThrough.
+func (d *DivElement) NoTextDecoration() *DivElement {
+	return d.setText(func(s *textStyle) { s.underline, s.lineThrough = false, false })
 }

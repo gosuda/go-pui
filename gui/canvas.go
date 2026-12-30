@@ -48,7 +48,7 @@ type Canvas struct {
 }
 
 type textSystem interface {
-	Shape(s string, font text.Font, size float32) *text.Line
+	Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line
 	Dilation(r, g, b float32) uint8
 	Glyph(text.Raster) (scene.Tile, error)
 	Icon(v *scene.Vector, width, height int) (scene.Tile, error)
@@ -147,6 +147,17 @@ func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
 		ContentMask: c.mask,
 		BlurRadius:  blur,
 	})
+}
+
+// paintStroke draws a horizontal line, one pixel thick, to the right of origin.
+func (c *Canvas) paintStroke(origin Point, width Pixels, color Color) {
+	bounds := c.scaleBounds(Bounds{Origin: origin, Size: Size{Width: width}}, round)
+	bounds.Height = strokeWidth(1, c.scale)
+	painted := c.color(color)
+	if painted.A <= 0 || empty(intersect(bounds, c.mask)) {
+		return
+	}
+	c.scene.AddQuad(scene.Quad{Bounds: bounds, Background: painted, ContentMask: c.mask})
 }
 
 // paintRow draws glyphs with the start of their baseline at origin.

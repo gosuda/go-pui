@@ -27,6 +27,7 @@ const (
 	imageAlphaPremultipliedLast = 1
 	imageAlphaOnly              = 7
 
+	fontTraitItalic      = 1 << 0
 	fontTraitColorGlyphs = 1 << 13
 
 	paragraphTabStops           = 4
@@ -179,8 +180,9 @@ func NewTextSystem() (*TextSystem, error) {
 }
 
 // Shape turns s, which must not contain line breaks, into glyphs. An unknown
-// font family falls back to the system font.
-func (t *TextSystem) Shape(s string, font text.Font, size float32) *text.Line {
+// font family falls back to the system font. The changes are in text order, and
+// do not affect the ascent and descent of the line.
+func (t *TextSystem) Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line {
 	pool := class("NSAutoreleasePool").Send(sel("new"))
 	defer pool.Send(sel("drain"))
 
@@ -192,7 +194,11 @@ func (t *TextSystem) Shape(s string, font text.Font, size float32) *text.Line {
 	if s == "" {
 		return line
 	}
-	native := newLine(s, loaded)
+	var fonts []nativeChange
+	for _, c := range changes {
+		fonts = append(fonts, nativeChange{c.Start, t.load(sizedFont{c.Font, size}).native})
+	}
+	native := newLine(s, loaded, fonts...)
 	defer cfRelease(native)
 	line.Width = float32(ctLineGetBounds(native, nil, nil, nil))
 
@@ -234,8 +240,13 @@ func (t *TextSystem) Shape(s string, font text.Font, size float32) *text.Line {
 	return line
 }
 
+type nativeChange struct {
+	start int // byte offset
+	font  objc.ID
+}
+
 // newLine returns a CTLine that the caller releases.
-func newLine(s string, font loadedFont) objc.ID {
+func newLine(s string, font loadedFont, changes ...nativeChange) objc.ID {
 	units := utf16.Encode([]rune(s))
 	native := class("NSString").Send(sel("alloc")).
 		Send(sel("initWithCharacters:length:"), unsafe.Pointer(&units[0]), uint(len(units)))
@@ -245,9 +256,18 @@ func newLine(s string, font loadedFont) objc.ID {
 	if font.paragraph != 0 {
 		attributes.Send(sel("setObject:forKey:"), font.paragraph, paragraphs)
 	}
-	attributed := class("NSAttributedString").Send(sel("alloc")).
+	attributed := class("NSMutableAttributedString").Send(sel("alloc")).
 		Send(sel("initWithString:attributes:"), native, attributes)
 	defer attributed.Send(sel("release"))
+	unit := 0
+	for i, r := range s {
+		for len(changes) > 0 && changes[0].start <= i {
+			rest := nsRange{uint(unit), uint(len(units) - unit)}
+			attributed.Send(sel("addAttribute:value:range:"), fontAttribute, changes[0].font, rest)
+			changes = changes[1:]
+		}
+		unit += utf16.RuneLen(r)
+	}
 	return ctLineCreate(attributed)
 }
 
@@ -268,6 +288,13 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 	}
 	if native == 0 {
 		native = class("NSFont").Send(sel("systemFontOfSize:weight:"), size, weight)
+	}
+	if key.Italic {
+		traits := ctFontGetTraits(native) | fontTraitItalic
+		descriptor := native.Send(sel("fontDescriptor")).Send(sel("fontDescriptorWithSymbolicTraits:"), traits)
+		if italic := class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size); italic != 0 {
+			native = italic
+		}
 	}
 	font := loadedFont{native: native.Send(sel("retain"))}
 	font.paragraph = newParagraph(font)

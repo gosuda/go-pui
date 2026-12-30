@@ -21,6 +21,13 @@ import (
 type Font struct {
 	Family string  // empty for the system font
 	Weight float32 // from 100 to 900
+	Italic bool
+}
+
+// FontChange sets the font of a text from a byte offset on.
+type FontChange struct {
+	Start int
+	Font  Font
 }
 
 // FontID identifies a font at one size, as chosen by the platform.
@@ -29,7 +36,7 @@ type FontID int
 type Glyph struct {
 	ID    uint16
 	X, Y  float32 // from the start of the baseline, with Y growing down
-	Index int     // byte offset in the text
+	Index int     // byte offset in the text, or -1 for the mark of a truncated row
 }
 
 // Run is a series of glyphs in one font.
@@ -129,6 +136,7 @@ type Bitmap struct {
 type Row struct {
 	Runs     []Run
 	X, Width float32
+	start    cluster
 }
 
 type position struct{ run, glyph int }
@@ -181,8 +189,34 @@ func (l *Line) Wrap(s string, width float32) []Row {
 	return append(rows, l.row(from, cluster{at: position{run: len(l.Runs)}, x: l.Width}))
 }
 
+// Truncate returns a row that starts like row, one of the rows of l, and ends
+// with mark. It shows as much of the rest of s, the text of l, as fits in width.
+func (l *Line) Truncate(s string, row Row, width float32, mark *Line) Row {
+	end := cluster{at: position{run: len(l.Runs)}, x: l.Width}
+	if l.Width-row.X+mark.Width > width {
+		end = row.start
+		for _, c := range l.clusters(s) {
+			if c.x-row.X+mark.Width > width {
+				break
+			}
+			end = c
+		}
+	}
+	cut := l.row(row.start, end)
+	for _, run := range mark.Runs {
+		run.Glyphs = slices.Clone(run.Glyphs)
+		for i := range run.Glyphs {
+			run.Glyphs[i].X += row.X + cut.Width
+			run.Glyphs[i].Index = -1
+		}
+		cut.Runs = append(cut.Runs, run)
+	}
+	cut.Width += mark.Width
+	return cut
+}
+
 func (l *Line) row(from, to cluster) Row {
-	row := Row{X: from.x, Width: max(0, min(to.x, l.Width)-from.x)}
+	row := Row{X: from.x, Width: max(0, min(to.x, l.Width)-from.x), start: from}
 	for i := from.at.run; i < len(l.Runs) && i <= to.at.run; i++ {
 		run := l.Runs[i]
 		first, last := 0, len(run.Glyphs)
