@@ -50,6 +50,8 @@ type textStyle struct {
 	maxRows    int     // no limit if 0
 
 	underline, lineThrough bool
+	wavy                   bool  // for the underline
+	underlineColor         Color // that of the text if transparent
 
 	background Color // only set for a TextSpan
 }
@@ -189,7 +191,14 @@ func (c *Canvas) paintText(line *text.Line, origin Point, height float32, row te
 	baseline := line.Baseline(height)
 	at := func(y float32) Point { return Point{X: origin.X, Y: origin.Y + Pixels(y)} }
 	if style.underline {
-		c.paintStroke(at(baseline+0.618*line.Descent), Pixels(row.Width), style.color)
+		paint, color := c.paintStroke, style.color
+		if style.wavy {
+			paint = c.paintWave
+		}
+		if style.underlineColor.A > 0 {
+			color = style.underlineColor
+		}
+		paint(at(baseline+0.618*line.Descent), Pixels(row.Width), color)
 	}
 	c.paintRow(at(baseline), row, style.color)
 	if style.lineThrough {
@@ -365,7 +374,19 @@ func (d *DivElement) NotItalic() *DivElement {
 
 // Underline draws a line below each Text in the element.
 func (d *DivElement) Underline() *DivElement {
-	return d.setText(func(s *textStyle) { s.underline = true })
+	return d.setText(func(s *textStyle) { s.underline, s.wavy = true, false })
+}
+
+// WavyUnderline draws a wavy line below each Text in the element, like a spell
+// checker.
+func (d *DivElement) WavyUnderline() *DivElement {
+	return d.setText(func(s *textStyle) { s.underline, s.wavy = true, true })
+}
+
+// UnderlineColor sets the color of underlines in the element. The color of the
+// text is used if c is transparent, which is the default.
+func (d *DivElement) UnderlineColor(c Color) *DivElement {
+	return d.setText(func(s *textStyle) { s.underlineColor = c })
 }
 
 // LineThrough draws a line through each Text in the element.
@@ -373,7 +394,7 @@ func (d *DivElement) LineThrough() *DivElement {
 	return d.setText(func(s *textStyle) { s.lineThrough = true })
 }
 
-// NoTextDecoration turns off an inherited Underline and LineThrough.
+// NoTextDecoration turns off inherited underlines and LineThrough.
 func (d *DivElement) NoTextDecoration() *DivElement {
 	return d.setText(func(s *textStyle) { s.underline, s.lineThrough = false, false })
 }

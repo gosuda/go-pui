@@ -19,6 +19,7 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 		Child(gui.Div().Italic().Child(gui.Text("Italic"))).
 		Child(gui.Div().Italic().FontWeight(gui.Bold).Child(gui.Text("Bold italic"))).
 		Child(gui.Div().Underline().Child(gui.Text("Underlined, 밑줄"))).
+		Child(gui.Spans(gui.Span("A "), gui.Span("mispeled").WavyUnderline().UnderlineColor(gui.RGB(0xf87171)), gui.Span(" word, 맞춤법"))).
 		Child(gui.Div().LineThrough().Child(gui.Text("Struck through, 취소선"))).
 		Child(gui.Spans(
 			gui.Span("Several "), gui.Span("styles").FontWeight(gui.Bold).TextColor(gui.RGB(0xfbbf24)),
@@ -32,7 +33,7 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
-		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 440}},
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 470}},
 			func(*gui.Context[styles]) *styles { return &styles{} })
 		if err != nil {
 			return err

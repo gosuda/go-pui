@@ -163,6 +163,17 @@ func (c *Canvas) paintStroke(origin Point, width Pixels, color Color) {
 	c.scene.AddQuad(scene.Quad{Bounds: bounds, Background: painted, ContentMask: c.mask})
 }
 
+// paintWave draws a wavy line like paintStroke. It is three pixels high.
+func (c *Canvas) paintWave(origin Point, width Pixels, color Color) {
+	bounds := c.scaleBounds(Bounds{Origin: origin, Size: Size{Width: width}}, round)
+	bounds.Height = 3 * c.scale // not rounded, so the wave looks the same at every scale
+	painted := c.color(color)
+	if painted.A <= 0 || empty(intersect(bounds, c.mask)) {
+		return
+	}
+	c.scene.AddWave(scene.Wave{Bounds: bounds, Color: painted, ContentMask: c.mask, Thickness: strokeWidth(1, c.scale)})
+}
+
 // paintRow draws glyphs with the start of their baseline at origin.
 func (c *Canvas) paintRow(origin Point, row text.Row, color Color) {
 	dilation := c.text.Dilation(color.R, color.G, color.B)

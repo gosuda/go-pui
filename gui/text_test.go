@@ -223,6 +223,37 @@ func TestTextDecoration(t *testing.T) {
 	}
 }
 
+func TestWavyUnderline(t *testing.T) {
+	red := RGB(0xff0000)
+	plain := func() *DivElement { return Div().TextSize(20).LineHeight(Relative(1)).TextColor(ink) }
+	expect := func(e Element, want ...scene.Wave) {
+		t.Helper()
+		s := paint(2, e)
+		for i := range s.Waves {
+			s.Waves[i].ContentMask = scene.Rect{}
+		}
+		if len(s.Quads) != 0 || !reflect.DeepEqual(s.Waves, want) {
+			t.Errorf("waves = %+v and quads = %+v, want %+v", s.Waves, s.Quads, want)
+		}
+	}
+	bounds := scene.Rect{Y: 36, Width: 40, Height: 6}
+	expect(plain().WavyUnderline().Child(Text("ab")), scene.Wave{Bounds: bounds, Color: scene.Color(ink), Thickness: 2})
+	expect(plain().Underline().WavyUnderline().UnderlineColor(red).Child(Text("ab")), scene.Wave{Bounds: bounds, Color: scene.Color(red), Thickness: 2})
+	expect(plain().WavyUnderline().NoTextDecoration().Child(Text("ab")))
+	expectQuads(t, paint(1, plain().WavyUnderline().Underline().Child(Text("ab"))), scene.Rect{Y: 18, Width: 20, Height: 1})
+	expect(plain().Child(Spans(Span("ab"), Span("cd").WavyUnderline().UnderlineColor(red))),
+		scene.Wave{Bounds: scene.Rect{X: 40, Y: 36, Width: 40, Height: 6}, Color: scene.Color(red), Thickness: 2})
+
+	s := paint(1, plain().WavyUnderline().UnderlineColor(red).Child(Spans(Span("ab").Underline())))
+	expectQuads(t, s, scene.Rect{Y: 18, Width: 20, Height: 1})
+	if got := s.Quads[0].Background; got != scene.Color(red) || len(s.Waves) != 0 {
+		t.Errorf("color %v and %d waves", got, len(s.Waves))
+	}
+	if s := paint(1, Div().H(Px(10)).OverflowHidden().Child(plain().WavyUnderline().Child(Text("ab")))); len(s.Waves) != 0 {
+		t.Error("a clipped wave was drawn")
+	}
+}
+
 type fontLog struct {
 	fakeText
 	fonts *[]text.Font

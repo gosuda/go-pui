@@ -55,7 +55,18 @@ func (t *TextSpan) NotItalic() *TextSpan {
 
 // Underline draws a line below the text.
 func (t *TextSpan) Underline() *TextSpan {
-	return t.set(func(s *textStyle) { s.underline = true })
+	return t.set(func(s *textStyle) { s.underline, s.wavy = true, false })
+}
+
+// WavyUnderline draws a wavy line below the text, like a spell checker.
+func (t *TextSpan) WavyUnderline() *TextSpan {
+	return t.set(func(s *textStyle) { s.underline, s.wavy = true, true })
+}
+
+// UnderlineColor sets the color of underlines. The color of the text is used if
+// c is transparent, which is the default.
+func (t *TextSpan) UnderlineColor(c Color) *TextSpan {
+	return t.set(func(s *textStyle) { s.underlineColor = c })
 }
 
 // LineThrough draws a line through the text.
@@ -63,7 +74,7 @@ func (t *TextSpan) LineThrough() *TextSpan {
 	return t.set(func(s *textStyle) { s.lineThrough = true })
 }
 
-// NoTextDecoration turns off an inherited Underline and LineThrough.
+// NoTextDecoration turns off inherited underlines and LineThrough.
 func (t *TextSpan) NoTextDecoration() *TextSpan {
 	return t.set(func(s *textStyle) { s.underline, s.lineThrough = false, false })
 }

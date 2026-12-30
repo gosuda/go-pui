@@ -153,6 +153,30 @@ func TestPaintOrderAndBlending(t *testing.T) {
 	expect(t, at, 25, 50, pixel{G: 128, B: 128})
 }
 
+func TestWave(t *testing.T) {
+	var s scene.Scene
+	all := scene.Rect{Width: side, Height: side}
+	// A period is 90 pixels, and the middle of the line moves by 8.
+	s.AddWave(scene.Wave{Bounds: scene.Rect{X: 5, Y: 35, Width: 90, Height: 30}, Color: red, Thickness: 4, ContentMask: all})
+	s.AddWave(scene.Wave{Bounds: scene.Rect{X: 5, Width: 90, Height: 30}, Color: green, Thickness: 4,
+		ContentMask: scene.Rect{X: 50, Width: 50, Height: side}})
+	at := render(t, &s)
+	r, g := pixel{R: 255}, pixel{G: 255}
+	for _, c := range []struct {
+		x, y int
+		want pixel
+	}{
+		{4, 50, black}, {5, 50, r}, {94, 50, r}, {95, 50, black}, // ends
+		{27, 55, black}, {27, 56, r}, {27, 59, r}, {27, 60, black}, // lowest point
+		{72, 39, black}, {72, 40, r}, {72, 43, r}, {72, 44, black}, // highest point
+		{49, 44, black}, {49, 49, r}, {50, 50, r}, {50, 55, black}, // middle
+		{72, 7, g}, {27, 23, black}, // clipped
+		{50, 47, pixel{R: 143}}, // as thick on the slope as elsewhere
+	} {
+		expect(t, at, c.x, c.y, c.want)
+	}
+}
+
 func TestShadowBlur(t *testing.T) {
 	var s scene.Scene
 	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 5})

@@ -30,7 +30,7 @@ const shaderFormats = sdl.GPU_SHADERFORMAT_SPIRV | sdl.GPU_SHADERFORMAT_DXIL
 
 type renderer struct {
 	device    *sdl.GPUDevice
-	pipelines [5]*sdl.GPUGraphicsPipeline // by scene.Kind
+	pipelines [6]*sdl.GPUGraphicsPipeline // by scene.Kind
 	sampler   *sdl.GPUSampler             // for glyphs, whose shaders read single texels
 	smooth    *sdl.GPUSampler             // for images
 	atlas     *atlas
@@ -38,6 +38,7 @@ type renderer struct {
 	shadows   instances
 	glyphs    instances
 	images    instances
+	waves     instances
 	textures  textures
 }
 
@@ -52,6 +53,7 @@ func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer,
 		scene.Glyphs:      {"glyph", "glyph", 1},
 		scene.ColorGlyphs: {"glyph", "color_glyph", 1},
 		scene.Images:      {"image", "image", 1},
+		scene.Waves:       {"wave", "wave", 0},
 	} {
 		pipeline, err := r.newPipeline(p.vertex, p.fragment, p.samplers, format)
 		if err != nil {
@@ -147,6 +149,7 @@ func (r *renderer) release() {
 	r.shadows.release(r.device)
 	r.glyphs.release(r.device)
 	r.images.release(r.device)
+	r.waves.release(r.device)
 }
 
 // encode records s into commands. The texture has the given size in pixels.
@@ -162,6 +165,9 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 		return err
 	}
 	if err := upload(r.device, commands, &r.images, s.Images); err != nil {
+		return err
+	}
+	if err := upload(r.device, commands, &r.waves, s.Waves); err != nil {
 		return err
 	}
 	r.textures.add(r.device, commands, s.Textures)
@@ -183,6 +189,8 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 			buffer = r.quads.buffer
 		case scene.Shadows:
 			buffer = r.shadows.buffer
+		case scene.Waves:
+			buffer = r.waves.buffer
 		case scene.Glyphs, scene.ColorGlyphs:
 			buffer = r.glyphs.buffer
 			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]
