@@ -27,6 +27,8 @@ type App struct {
 	actions []actionListener
 	// after calls fn on the main thread after d, unless cancel is called first.
 	after func(d time.Duration, fn func()) (cancel func())
+	// reduceMotion reports whether the user wants less motion. Nil means no.
+	reduceMotion func() bool
 }
 
 // Run starts the application, calls start once it has launched, and blocks
@@ -35,7 +37,7 @@ type App struct {
 func Run(start func(cx *App) error) error {
 	return macos.Run(func(native *macos.App) error {
 		cx := &App{native: native}
-		cx.after = cx.startTimer
+		cx.after, cx.reduceMotion = cx.startTimer, native.ReduceMotion
 		var err error
 		cx.update(func() { err = start(cx) })
 		return err
