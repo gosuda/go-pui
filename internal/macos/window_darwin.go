@@ -42,17 +42,18 @@ type rect struct {
 
 // Window is a native window.
 type Window struct {
-	native  objc.ID // zero once closed
-	view    objc.ID
-	layer   objc.ID
-	cursor  platform.Cursor
-	onClose func()
-	onDraw  platform.DrawFunc
-	onMouse func(platform.MouseEvent)
-	event   objc.ID // that onMouse is handling, or zero
-	onKey   func(platform.KeyEvent) bool
-	onFiles func(platform.FileEvent) bool
-	input   platform.InputHandler // nil if no text field has the focus
+	native   objc.ID // zero once closed
+	view     objc.ID
+	layer    objc.ID
+	cursor   platform.Cursor
+	canClose func() bool // nil means yes
+	onClose  func()
+	onDraw   platform.DrawFunc
+	onMouse  func(platform.MouseEvent)
+	event    objc.ID // that onMouse is handling, or zero
+	onKey    func(platform.KeyEvent) bool
+	onFiles  func(platform.FileEvent) bool
+	input    platform.InputHandler // nil if no text field has the focus
 
 	full fullscreen
 
@@ -177,6 +178,15 @@ func displayLayer(view objc.ID, _ objc.SEL, _ objc.ID) {
 	}
 }
 
+// OnCloseRequest sets the function that decides whether the user may close the
+// window. Close does not call it.
+func (w *Window) OnCloseRequest(fn func() bool) { w.canClose = fn }
+
+// RequestClose does what the close button of the window does.
+func (w *Window) RequestClose() {
+	w.later(func() { w.native.Send(sel("performClose:"), objc.ID(0)) })
+}
+
 // OnClose sets the function called when the window closes.
 func (w *Window) OnClose(fn func()) { w.onClose = fn }
 
@@ -185,6 +195,11 @@ func (w *Window) Close() {
 	if w.native != 0 {
 		w.native.Send(sel("close"))
 	}
+}
+
+func windowShouldClose(_ objc.ID, _ objc.SEL, native objc.ID) bool {
+	w := current.windows[native]
+	return w == nil || w.canClose == nil || w.canClose()
 }
 
 func windowWillClose(_ objc.ID, _ objc.SEL, notification objc.ID) {

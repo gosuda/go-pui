@@ -33,6 +33,7 @@ type Window struct {
 	native    *system.Window
 	dragFiles func(paths []string) bool // native.DragFiles, except in tests
 	onClose   func()
+	canClose  func() bool
 	accessed  map[*entityState]struct{} // used by the last frame
 	closed    bool
 	minSize   Size
@@ -74,6 +75,10 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 			root.Release(app)
 		})
 	})
+	native.OnCloseRequest(func() (ok bool) {
+		app.update(func() { ok = w.canClose == nil || w.canClose() })
+		return ok
+	})
 	content := View[T, V](root)
 	native.OnDraw(func(s *scene.Scene, width, height, scale float64) {
 		app.update(func() {
@@ -97,6 +102,11 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 
 // OnClose sets the function called when the user or Close closes the window.
 func (w *Window) OnClose(fn func()) { w.onClose = fn }
+
+// OnCloseRequest sets the function called when the user asks to close the
+// window. The window stays open if fn returns false, for example to ask about
+// unsaved changes first. Close does not call fn.
+func (w *Window) OnCloseRequest(fn func() bool) { w.canClose = fn }
 
 // Close closes the window. Closing a closed window does nothing.
 func (w *Window) Close() { w.native.Close() }

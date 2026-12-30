@@ -69,6 +69,7 @@ func Run(start func(*App) error) error {
 
 	delegateMethods := []objc.MethodDef{
 		{Cmd: sel("applicationDidFinishLaunching:"), Fn: didFinishLaunching},
+		{Cmd: sel("windowShouldClose:"), Fn: windowShouldClose},
 		{Cmd: sel("windowWillClose:"), Fn: windowWillClose},
 	}
 	delegateMethods = append(delegateMethods, dragSourceMethods()...)
