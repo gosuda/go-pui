@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -107,6 +108,38 @@ var scenarios = map[string]func() error{
 		})
 		if err = errors.Join(err, failed); err == nil && fmt.Sprint(pages) != "[0 0]" {
 			return fmt.Errorf("pages at the start of the frames: %v", pages)
+		}
+		return err
+	},
+	"images that are gone are released between frames": func() error {
+		used, left := 0, -1
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("images", 300, 200)
+			if err != nil {
+				return err
+			}
+			picture := &scene.Texture{Width: 1, Height: 1, Pixels: []byte{255, 0, 0, 255}}
+			w.OnDraw(func(s *scene.Scene, _, _, _ float64) {
+				if picture == nil {
+					left = len(a.renderer.textures)
+					a.Quit()
+					return
+				}
+				all := scene.Rect{Width: 300, Height: 200}
+				s.AddImage(picture, scene.Image{Bounds: all, ContentMask: all, Source: scene.Rect{Width: 1, Height: 1}, Opacity: 1})
+			})
+			time.AfterFunc(500*time.Millisecond, func() {
+				a.Dispatch(func() {
+					used = len(a.renderer.textures)
+					picture = nil
+					runtime.GC()
+					w.Refresh()
+				})
+			})
+			return nil
+		})
+		if err == nil && (used != 1 || left != 0) {
+			return fmt.Errorf("%d textures with the image and %d without it", used, left)
 		}
 		return err
 	},

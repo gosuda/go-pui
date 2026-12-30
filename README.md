@@ -42,7 +42,7 @@ Each stage must run end to end before the next one starts.
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events, globals and updates from goroutines |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, dragging files from and to other apps, scrolling, pinch gestures, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method |
 | Elements | Images, SVG, animations, scrolling and virtualized lists | In progress: images, animated GIFs, SVG icons, animations with easing, scroll containers with scrollbars, and `List` and `UniformList`, which only build the visible rows of a list, and `Deferred` and `Anchored` for menus and popovers, and tooltips. |
-| Platforms | Linux and Windows | In progress: a Linux window that draws rectangles, borders, shadows and text. `gui` does not use it yet, so apps only build on macOS |
+| Platforms | Linux and Windows | In progress: a Linux window that draws rectangles, borders, shadows, text, images and SVG icons. `gui` does not use it yet, so apps only build on macOS |
 
 To try the current stage on macOS, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
 

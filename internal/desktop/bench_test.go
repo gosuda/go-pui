@@ -45,3 +45,14 @@ func BenchmarkRasterize(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkRasterizeSVG(b *testing.B) {
+	icon := newSVG(`viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"`,
+		`<circle cx="12" cy="12" r="3"/><path d="M4 12a8 8 0 0 1 16 0 8 8 0 0 1-16 0z M12 1v3 M12 20v3 M1 12h3 M20 12h3"/>`)
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := RasterizeSVG(icon, 48, 48); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

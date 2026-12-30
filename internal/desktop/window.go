@@ -172,6 +172,7 @@ func (w *Window) draw() {
 	}
 	scale := float64(w.scale())
 	w.app.renderer.atlas.trim()
+	w.app.renderer.textures.trim(w.app.device)
 	var s scene.Scene
 	if w.onDraw != nil {
 		w.onDraw(&s, float64(width)/scale, float64(height)/scale, scale)
