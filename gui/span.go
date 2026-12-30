@@ -38,6 +38,11 @@ func (t *TextSpan) FontFamily(names ...string) *TextSpan {
 	return t.set(func(s *textStyle) { s.font.Family = family })
 }
 
+// FontFeature sets an OpenType feature, like the function of DivElement.
+func (t *TextSpan) FontFeature(tag string, value int) *TextSpan {
+	return t.set(func(s *textStyle) { s.font.SetFeature(tag, value) })
+}
+
 // FontWeight sets the thickness of the text.
 func (t *TextSpan) FontWeight(weight FontWeight) *TextSpan {
 	return t.set(func(s *textStyle) { s.font.Weight = float32(weight) })

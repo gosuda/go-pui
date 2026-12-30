@@ -37,23 +37,24 @@ const (
 	Black      FontWeight = 900
 )
 
-// textStyle holds the styles that children inherit.
+// textStyle holds the styles that children inherit. Closures copy it without an
+// allocation as long as it has at most 128 bytes.
 type textStyle struct {
 	color      Color
 	font       text.Font
-	size       Pixels
 	lineHeight DefiniteLength
+	size       Pixels
 	align      float32 // share of the free space to the left of each row
-	nowrap     bool
-	ellipsis   bool    // truncate rows that are too wide
-	tail       float32 // share of the space for text after the "…"
-	maxRows    int     // no limit if 0
+	tail       float32 // share of the space for the text after "…"
+	maxRows    int32   // no limit if 0
 
+	underlineColor Color // that of the text if transparent
+	background     Color // only set for a TextSpan
+
+	nowrap                 bool
+	ellipsis               bool // truncate rows that are too wide
 	underline, lineThrough bool
-	wavy                   bool  // for the underline
-	underlineColor         Color // that of the text if transparent
-
-	background Color // only set for a TextSpan
+	wavy                   bool // for the underline
 }
 
 var defaultTextStyle = textStyle{
@@ -100,7 +101,7 @@ func buildText(b builder, s string, styles []styleRange) box {
 			wrapped := line.Wrap(paragraphs[i], wrap)
 			for j, row := range wrapped {
 				count++
-				last := count == style.maxRows
+				last := count == int(style.maxRows)
 				more := last && (j+1 < len(wrapped) || slices.ContainsFunc(paragraphs[i+1:], notBlank))
 				wide := style.ellipsis && row.Width > limit
 				if wide && !more && style.nowrap && style.tail > 0 {
@@ -308,6 +309,14 @@ func (d *DivElement) FontFamily(names ...string) *DivElement {
 	return d.setText(func(s *textStyle) { s.font.Family = family })
 }
 
+// FontFeature sets an OpenType feature of the fonts, such as "tnum" for digits
+// of equal width. 0 turns it off and 1 turns it on, and some features have more
+// values. Features that a font does not have do nothing. Other features stay as
+// they are.
+func (d *DivElement) FontFeature(tag string, value int) *DivElement {
+	return d.setText(func(s *textStyle) { s.font.SetFeature(tag, value) })
+}
+
 // FontWeight sets the thickness of text in the element.
 func (d *DivElement) FontWeight(weight FontWeight) *DivElement {
 	return d.setText(func(s *textStyle) { s.font.Weight = float32(weight) })
@@ -361,7 +370,7 @@ func (d *DivElement) truncate(tail float32) *DivElement {
 // LineClamp limits each Text in the element to a number of rows, and ends the
 // last one with "…" if there is more. There is no limit if rows is 0.
 func (d *DivElement) LineClamp(rows int) *DivElement {
-	return d.OverflowHidden().setText(func(s *textStyle) { s.maxRows = rows })
+	return d.OverflowHidden().setText(func(s *textStyle) { s.maxRows = int32(min(rows, math.MaxInt32)) })
 }
 
 // Italic slants text, if the font has an italic style.

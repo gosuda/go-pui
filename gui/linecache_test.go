@@ -52,12 +52,18 @@ func TestLinesAreShapedAgainOnlyWhenNeeded(t *testing.T) {
 		func(s *TextSpan) { s.FontWeight(Bold) },
 		func(s *TextSpan) { s.Italic() },
 		func(s *TextSpan) { s.FontFamily("Menlo") },
+		func(s *TextSpan) { s.FontFeature("tnum", 1) },
 	} {
 		log = nil
 		mixed("c", style)
 		mixed("c", style)
 		expectLog(t, log, "cd")
 	}
+	log = nil
+	draw(Div().FontFeature("tnum", 1).Child(Text("f")))
+	draw(Div().FontFeature("tnum", 1).Child(Div().FontFeature("liga", 0).Child(Text("f"))))
+	draw(Div().FontFeature("liga", 0).FontFeature("tnum", 1).Child(Text("f"))) // the same font
+	expectLog(t, log, "f", "f")
 	log = nil
 	draw(Div().FontFamily("Menlo", "Arial").Child(Text("e")))
 	draw(Div().FontFamily("Menlo", "Times").Child(Text("e")))
@@ -79,6 +85,7 @@ func TestLinesWithOtherFontChangesAreShapedAgain(t *testing.T) {
 		{{Font: text.Font{Family: "Menlo", Weight: 400}}},
 		{{Font: text.Font{Weight: 700}}},
 		{{Font: text.Font{Weight: 400, Italic: true}}},
+		{{Font: text.Font{Weight: 400, Features: "tnum=1"}}},
 	}
 	for range 2 {
 		for _, changes := range want {

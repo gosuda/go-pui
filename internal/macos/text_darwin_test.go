@@ -106,6 +106,40 @@ func TestShapeFallbackFonts(t *testing.T) {
 	}
 }
 
+func TestShapeFontFeatures(t *testing.T) {
+	system := newTestText(t)
+	tabular := regular
+	tabular.SetFeature("tnum", 1)
+	width := func(s string, f text.Font) float32 { return system.Shape(s, f, 16).Width }
+	if one, zero := width("1", regular), width("0", regular); one >= zero {
+		t.Fatalf("1 is %v wide and 0 is %v, want a narrow 1", one, zero)
+	}
+	if one, zero := width("1", tabular), width("0", tabular); one != zero {
+		t.Errorf("tabular widths = %v and %v", one, zero)
+	}
+	want := width("1", regular) + width("1", tabular)
+	if got := system.Shape("11", regular, 16, text.FontChange{Start: 1, Font: tabular}).Width; math.Abs(float64(got-want)) > 0.01 {
+		t.Errorf("mixed width = %v, want %v", got, want)
+	}
+	joined := text.Font{Family: "Helvetica Neue", Weight: 400}
+	apart := joined
+	apart.SetFeature("liga", 0)
+	apart.SetFeature("tnum", 1)
+	count := func(f text.Font) int { return len(system.Shape("fi", f, 16).Runs[0].Glyphs) }
+	if a, b := count(joined), count(apart); a != 1 || b != 2 {
+		t.Errorf("fi has %d glyphs, and %d without ligatures, want 1 and 2", a, b)
+	}
+	fallback := text.Font{Family: "No Such Font\nMenlo\nAppleMyungjo", Weight: 400, Italic: true}
+	fallback.SetFeature("liga", 0)
+	var names []string
+	for _, run := range system.Shape("a한", fallback, 16).Runs {
+		names = append(names, objc.Send[string](system.fonts[run.Font].Send(sel("fontName")), sel("UTF8String")))
+	}
+	if want := []string{"Menlo-Italic", "AppleMyungjo"}; !reflect.DeepEqual(names, want) {
+		t.Errorf("fonts with a feature = %q, want %q", names, want)
+	}
+}
+
 func rasterize(t *testing.T, system *TextSystem, s string, edit func(*text.Raster)) text.Bitmap {
 	t.Helper()
 	run := system.Shape(s, regular, 32).Runs[0]

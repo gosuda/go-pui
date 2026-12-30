@@ -40,6 +40,7 @@ func (c *lineCache) Shape(s string, font text.Font, size float32, changes ...tex
 			b = strconv.AppendQuote(b, change.Font.Family)
 			b = strconv.AppendFloat(b, float64(change.Font.Weight), 'g', -1, 32)
 			b = strconv.AppendBool(b, change.Font.Italic)
+			b = append(b, change.Font.Features...)
 		}
 		key.changes = string(b)
 	}
