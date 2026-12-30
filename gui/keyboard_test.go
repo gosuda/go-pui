@@ -4,17 +4,17 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
-func (m *mouseTest) key(e macos.KeyEvent) (handled bool) {
+func (m *mouseTest) key(e platform.KeyEvent) (handled bool) {
 	m.w.app.update(func() { handled = m.w.handleKey(e) })
 	return handled
 }
 
 func (m *mouseTest) press(key string) {
-	m.key(macos.KeyEvent{Key: key})
-	m.key(macos.KeyEvent{Kind: macos.KeyUp, Key: key})
+	m.key(platform.KeyEvent{Key: key})
+	m.key(platform.KeyEvent{Kind: platform.KeyUp, Key: key})
 }
 
 func (m *mouseTest) onKey(name string) func(KeyDownEvent, *Window, *App) {
@@ -41,27 +41,27 @@ func TestKeysBubbleFromTheFocusToTheRoot(t *testing.T) {
 				})),
 			Div().TrackFocus(h[1]).OnKeyDown(m.onKey("other")))
 	})
-	if m.key(macos.KeyEvent{Key: "a"}) {
+	if m.key(platform.KeyEvent{Key: "a"}) {
 		t.Error("an unstopped key counts as handled")
 	}
 	expectLog(t, m.log, "root a")
 	m.log = nil
 	m.w.Focus(h[0])
-	m.key(macos.KeyEvent{Key: "b"})
+	m.key(platform.KeyEvent{Key: "b"})
 	expectLog(t, m.log, "child b", "parent b", "root b")
 	m.log = nil
 	m.w.Focus(h[1])
-	m.key(macos.KeyEvent{Key: "b"})
+	m.key(platform.KeyEvent{Key: "b"})
 	expectLog(t, m.log, "other b", "root b")
 	m.w.Focus(h[0])
 	m.log, stop = nil, true
-	if !m.key(macos.KeyEvent{Key: "c"}) {
+	if !m.key(platform.KeyEvent{Key: "c"}) {
 		t.Error("a stopped key does not count as handled")
 	}
 	expectLog(t, m.log, "child c")
 	m.log = nil
 	m.w.Blur()
-	m.key(macos.KeyEvent{Key: "d"})
+	m.key(platform.KeyEvent{Key: "d"})
 	expectLog(t, m.log, "root d")
 }
 
@@ -74,10 +74,10 @@ func TestKeyListenersGetTheirEvents(t *testing.T) {
 				m.log = append(m.log, fmt.Sprint("modifiers ", e.Modifiers.Shift, e.CapsLock))
 			})
 	})
-	shift := macos.Modifiers{Shift: true}
-	m.key(macos.KeyEvent{Kind: macos.ModifiersChanged, Modifiers: shift, CapsLock: true})
-	m.key(macos.KeyEvent{Key: "a", Char: "A", Modifiers: shift, Held: true})
-	m.key(macos.KeyEvent{Kind: macos.KeyUp, Key: "a"})
+	shift := platform.Modifiers{Shift: true}
+	m.key(platform.KeyEvent{Kind: platform.ModifiersChanged, Modifiers: shift, CapsLock: true})
+	m.key(platform.KeyEvent{Key: "a", Char: "A", Modifiers: shift, Held: true})
+	m.key(platform.KeyEvent{Kind: platform.KeyUp, Key: "a"})
 	want := KeyDownEvent{Key: "a", Char: "A", Modifiers: Modifiers{Shift: true}, Held: true}
 	expectLog(t, m.log, "modifiers true true", fmt.Sprintf("%+v", want), "up a")
 }
@@ -131,14 +131,14 @@ func TestFocusStyles(t *testing.T) {
 	check("start", base)
 	m.down(10, 10)
 	check("click", focus)
-	m.key(macos.KeyEvent{Key: "a"})
+	m.key(platform.KeyEvent{Key: "a"})
 	check("key", visible)
-	m.send(macos.MouseExit, 10, 10, -1)
+	m.send(platform.MouseExit, 10, 10, -1)
 	check("leave the window", visible)
 	hovers = true
 	m.move(10, 10)
 	check("move", hover)
-	m.key(macos.KeyEvent{Key: "a"})
+	m.key(platform.KeyEvent{Key: "a"})
 	check("key over a hovered element", visible)
 	m.w.Blur()
 	check("blur", base)
@@ -165,7 +165,7 @@ func TestEnterAndSpaceClickTheFocusedElement(t *testing.T) {
 		expectLog(t, m.log, want...)
 		m.log = nil
 	}
-	up := func(key string) { m.key(macos.KeyEvent{Kind: macos.KeyUp, Key: key}) }
+	up := func(key string) { m.key(platform.KeyEvent{Kind: platform.KeyUp, Key: key}) }
 
 	m.press("enter")
 	expect("no focus")
@@ -175,27 +175,27 @@ func TestEnterAndSpaceClickTheFocusedElement(t *testing.T) {
 	m.press("x")
 	expect("focus", "atrue", "atrue")
 
-	m.key(macos.KeyEvent{Key: "enter", Modifiers: macos.Modifiers{Shift: true}})
+	m.key(platform.KeyEvent{Key: "enter", Modifiers: platform.Modifiers{Shift: true}})
 	up("enter")
 	expect("modifier")
 
-	m.key(macos.KeyEvent{Key: "enter"})
-	m.key(macos.KeyEvent{Key: "enter", Held: true})
+	m.key(platform.KeyEvent{Key: "enter"})
+	m.key(platform.KeyEvent{Key: "enter", Held: true})
 	up("enter")
 	expect("repeat", "atrue")
 
-	m.key(macos.KeyEvent{Key: "enter"})
+	m.key(platform.KeyEvent{Key: "enter"})
 	up("x")
 	up("enter")
 	expect("another key in between")
 
-	m.key(macos.KeyEvent{Key: "enter"})
+	m.key(platform.KeyEvent{Key: "enter"})
 	m.w.Focus(h[1])
-	m.key(macos.KeyEvent{Key: "enter", Held: true})
+	m.key(platform.KeyEvent{Key: "enter", Held: true})
 	up("enter")
 	expect("focus moved")
 
-	m.key(macos.KeyEvent{Key: "enter"})
+	m.key(platform.KeyEvent{Key: "enter"})
 	m.w.Focus(h[0])
 	m.w.Focus(h[1])
 	up("enter")
@@ -268,22 +268,22 @@ func TestInputGoesToTheFocusedEntity(t *testing.T) {
 		t.Fatal("there is no input")
 	}
 	input.Replace(nil, "a")
-	input.Replace(&macos.Range{Start: 1, End: 2}, "b")
-	input.Mark(nil, "한", &macos.Range{Start: 0, End: 1})
+	input.Replace(&platform.Range{Start: 1, End: 2}, "b")
+	input.Mark(nil, "한", &platform.Range{Start: 0, End: 1})
 	input.Unmark()
 	expectLog(t, entities[1].Read(m.w.app).log, "replace <nil>a", "replace &{1 2}b", "mark <nil>한&{0 1}", "unmark")
 	expectLog(t, entities[0].Read(m.w.app).log)
 
-	if r, ok := input.SelectedRange(); r != (macos.Range{Start: 1, End: 2}) || !ok {
+	if r, ok := input.SelectedRange(); r != (platform.Range{Start: 1, End: 2}) || !ok {
 		t.Errorf("selected %v %v", r, ok)
 	}
-	if r, ok := input.MarkedRange(); r != (macos.Range{Start: 3, End: 4}) || !ok {
+	if r, ok := input.MarkedRange(); r != (platform.Range{Start: 3, End: 4}) || !ok {
 		t.Errorf("marked %v %v", r, ok)
 	}
-	if s, r, ok := input.Text(macos.Range{Start: 5, End: 6}); s != "text" || r != (macos.Range{Start: 5, End: 9}) || !ok {
+	if s, r, ok := input.Text(platform.Range{Start: 5, End: 6}); s != "text" || r != (platform.Range{Start: 5, End: 9}) || !ok {
 		t.Errorf("text %q %v %v", s, r, ok)
 	}
-	if x, y, width, height, ok := input.Bounds(macos.Range{Start: 7}); x != 7 || y != 30 || width != 20 || height != 20 || !ok {
+	if x, y, width, height, ok := input.Bounds(platform.Range{Start: 7}); x != 7 || y != 30 || width != 20 || height != 20 || !ok {
 		t.Errorf("bounds %v %v %v %v %v", x, y, width, height, ok)
 	}
 	if i, ok := input.IndexAt(3, 4); i != 7 || !ok {

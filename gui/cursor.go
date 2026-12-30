@@ -8,31 +8,31 @@
 
 package gui
 
-import "github.com/gosuda/go-pui/internal/macos"
+import "github.com/gosuda/go-pui/internal/platform"
 
 // CursorStyle is the shape of the mouse pointer.
 type CursorStyle int
 
 const (
-	CursorArrow                 = CursorStyle(macos.CursorArrow)
-	CursorText                  = CursorStyle(macos.CursorText)
-	CursorVerticalText          = CursorStyle(macos.CursorVerticalText)
-	CursorCrosshair             = CursorStyle(macos.CursorCrosshair)
-	CursorPointingHand          = CursorStyle(macos.CursorPointingHand) // for links and buttons
-	CursorOpenHand              = CursorStyle(macos.CursorOpenHand)     // for something that can be dragged
-	CursorClosedHand            = CursorStyle(macos.CursorClosedHand)   // while dragging it
-	CursorResizeLeft            = CursorStyle(macos.CursorResizeLeft)
-	CursorResizeRight           = CursorStyle(macos.CursorResizeRight)
-	CursorResizeLeftRight       = CursorStyle(macos.CursorResizeLeftRight)
-	CursorResizeUp              = CursorStyle(macos.CursorResizeUp)
-	CursorResizeDown            = CursorStyle(macos.CursorResizeDown)
-	CursorResizeUpDown          = CursorStyle(macos.CursorResizeUpDown)
-	CursorResizeUpLeftDownRight = CursorStyle(macos.CursorResizeUpLeftDownRight) // an arrow before macOS 15
-	CursorResizeUpRightDownLeft = CursorStyle(macos.CursorResizeUpRightDownLeft) // an arrow before macOS 15
-	CursorNotAllowed            = CursorStyle(macos.CursorNotAllowed)
-	CursorDragLink              = CursorStyle(macos.CursorDragLink)
-	CursorDragCopy              = CursorStyle(macos.CursorDragCopy)
-	CursorContextMenu           = CursorStyle(macos.CursorContextMenu)
+	CursorArrow                 = CursorStyle(platform.CursorArrow)
+	CursorText                  = CursorStyle(platform.CursorText)
+	CursorVerticalText          = CursorStyle(platform.CursorVerticalText)
+	CursorCrosshair             = CursorStyle(platform.CursorCrosshair)
+	CursorPointingHand          = CursorStyle(platform.CursorPointingHand) // for links and buttons
+	CursorOpenHand              = CursorStyle(platform.CursorOpenHand)     // for something that can be dragged
+	CursorClosedHand            = CursorStyle(platform.CursorClosedHand)   // while dragging it
+	CursorResizeLeft            = CursorStyle(platform.CursorResizeLeft)
+	CursorResizeRight           = CursorStyle(platform.CursorResizeRight)
+	CursorResizeLeftRight       = CursorStyle(platform.CursorResizeLeftRight)
+	CursorResizeUp              = CursorStyle(platform.CursorResizeUp)
+	CursorResizeDown            = CursorStyle(platform.CursorResizeDown)
+	CursorResizeUpDown          = CursorStyle(platform.CursorResizeUpDown)
+	CursorResizeUpLeftDownRight = CursorStyle(platform.CursorResizeUpLeftDownRight) // an arrow before macOS 15
+	CursorResizeUpRightDownLeft = CursorStyle(platform.CursorResizeUpRightDownLeft) // an arrow before macOS 15
+	CursorNotAllowed            = CursorStyle(platform.CursorNotAllowed)
+	CursorDragLink              = CursorStyle(platform.CursorDragLink)
+	CursorDragCopy              = CursorStyle(platform.CursorDragCopy)
+	CursorContextMenu           = CursorStyle(platform.CursorContextMenu)
 )
 
 // Cursor sets the shape of the pointer while it is over the element. A child

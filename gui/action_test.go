@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 type (
@@ -46,7 +46,7 @@ func (m *mouseTest) bind(t *testing.T, bindings ...KeyBinding) {
 // typeKeys presses keys that type a character.
 func (m *mouseTest) typeKeys(keys ...string) (handled bool) {
 	for _, key := range keys {
-		handled = m.key(macos.KeyEvent{Key: key, Char: key})
+		handled = m.key(platform.KeyEvent{Key: key, Char: key})
 	}
 	return handled
 }
@@ -196,8 +196,8 @@ func TestLongerBindings(t *testing.T) {
 	m.typeKeys("a", "b")
 	expect("text field", 1, "key a", "key b")
 	m.typeKeys("a", "x")
-	m.key(macos.KeyEvent{Key: "a", Char: "a"})
-	m.key(macos.KeyEvent{Key: "enter", Char: "\n"})
+	m.key(platform.KeyEvent{Key: "a", Char: "a"})
+	m.key(platform.KeyEvent{Key: "enter", Char: "\n"})
 	expect("text field before another key", 0, "key a", "key x", "key a", "key enter")
 	m.w.app.update(func() {
 		expectLog(t, field.Read(m.w.app).log, "replace <nil>a", "replace <nil>b", "replace <nil>a", "replace <nil>a")
@@ -216,7 +216,7 @@ func TestBoundKeysGoBeforeTheInputMethod(t *testing.T) {
 	m.w.Focus(h)
 	m.draw()
 	accepts := func(key string) bool {
-		return m.w.native.Input().AcceptsText(macos.KeyEvent{Key: key, Char: key})
+		return m.w.native.Input().AcceptsText(platform.KeyEvent{Key: key, Char: key})
 	}
 	if accepts("a") || !accepts("b") || !accepts("c") {
 		t.Errorf("a %v, b %v, c %v", accepts("a"), accepts("b"), accepts("c"))
@@ -237,9 +237,9 @@ func TestBoundKeyDoesNotClick(t *testing.T) {
 	m.press("enter")
 	m.press("space")
 	expectLog(t, m.log, "quit", "click")
-	m.key(macos.KeyEvent{Key: "space"})
-	m.key(macos.KeyEvent{Key: "enter"})
-	m.key(macos.KeyEvent{Kind: macos.KeyUp, Key: "space"})
+	m.key(platform.KeyEvent{Key: "space"})
+	m.key(platform.KeyEvent{Key: "enter"})
+	m.key(platform.KeyEvent{Kind: platform.KeyUp, Key: "space"})
 	expectLog(t, m.log, "quit", "click", "quit")
 }
 

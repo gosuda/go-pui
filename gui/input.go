@@ -8,7 +8,7 @@
 
 package gui
 
-import "github.com/gosuda/go-pui/internal/macos"
+import "github.com/gosuda/go-pui/internal/platform"
 
 // UTF16Range is a range of text in UTF-16 code units, which input methods
 // count in.
@@ -64,7 +64,7 @@ func (h *inputHandler[T, V]) update(fn func(v V, cx *Context[T])) {
 
 // AcceptsText is false for keys that are bound or can complete a longer binding,
 // so that they reach the binding before the input method.
-func (h *inputHandler[T, V]) AcceptsText(e macos.KeyEvent) bool {
+func (h *inputHandler[T, V]) AcceptsText(e platform.KeyEvent) bool {
 	if h.w.keys.pending.keys != nil {
 		return false
 	}
@@ -72,38 +72,38 @@ func (h *inputHandler[T, V]) AcceptsText(e macos.KeyEvent) bool {
 	return len(actions) == 0
 }
 
-func (h *inputHandler[T, V]) SelectedRange() (r macos.Range, ok bool) {
+func (h *inputHandler[T, V]) SelectedRange() (r platform.Range, ok bool) {
 	h.update(func(v V, cx *Context[T]) {
 		var selected UTF16Range
 		selected, ok = v.SelectedTextRange(h.w, cx)
-		r = macos.Range(selected)
+		r = platform.Range(selected)
 	})
 	return r, ok
 }
 
-func (h *inputHandler[T, V]) MarkedRange() (r macos.Range, ok bool) {
+func (h *inputHandler[T, V]) MarkedRange() (r platform.Range, ok bool) {
 	h.update(func(v V, cx *Context[T]) {
 		var marked UTF16Range
 		marked, ok = v.MarkedTextRange(h.w, cx)
-		r = macos.Range(marked)
+		r = platform.Range(marked)
 	})
 	return r, ok
 }
 
-func (h *inputHandler[T, V]) Text(r macos.Range) (s string, adjusted macos.Range, ok bool) {
+func (h *inputHandler[T, V]) Text(r platform.Range) (s string, adjusted platform.Range, ok bool) {
 	h.update(func(v V, cx *Context[T]) {
 		var actual UTF16Range
 		s, actual, ok = v.TextForRange(UTF16Range(r), h.w, cx)
-		adjusted = macos.Range(actual)
+		adjusted = platform.Range(actual)
 	})
 	return s, adjusted, ok
 }
 
-func (h *inputHandler[T, V]) Replace(r *macos.Range, s string) {
+func (h *inputHandler[T, V]) Replace(r *platform.Range, s string) {
 	h.update(func(v V, cx *Context[T]) { v.ReplaceTextInRange((*UTF16Range)(r), s, h.w, cx) })
 }
 
-func (h *inputHandler[T, V]) Mark(r *macos.Range, s string, selected *macos.Range) {
+func (h *inputHandler[T, V]) Mark(r *platform.Range, s string, selected *platform.Range) {
 	h.update(func(v V, cx *Context[T]) {
 		v.ReplaceAndMarkTextInRange((*UTF16Range)(r), s, (*UTF16Range)(selected), h.w, cx)
 	})
@@ -113,7 +113,7 @@ func (h *inputHandler[T, V]) Unmark() {
 	h.update(func(v V, cx *Context[T]) { v.UnmarkText(h.w, cx) })
 }
 
-func (h *inputHandler[T, V]) Bounds(r macos.Range) (x, y, width, height float64, ok bool) {
+func (h *inputHandler[T, V]) Bounds(r platform.Range) (x, y, width, height float64, ok bool) {
 	h.update(func(v V, cx *Context[T]) {
 		var b Bounds
 		b, ok = v.BoundsForRange(UTF16Range(r), h.bounds, h.w, cx)

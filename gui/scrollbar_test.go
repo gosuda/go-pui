@@ -3,7 +3,7 @@ package gui
 import (
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -117,7 +117,7 @@ func TestPressBesideTheThumb(t *testing.T) {
 func TestScrollbarUsesTheLeftButton(t *testing.T) {
 	var h ScrollHandle
 	m := newScrollbarTest(&h, 100, 400, (*DivElement).OverflowYScroll)
-	m.send(macos.MouseDown, 95, 62, 1)
+	m.send(platform.MouseDown, 95, 62, 1)
 	if m.w.mouse.scrollbar != nil {
 		t.Error("another button drags the thumb")
 	}

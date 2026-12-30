@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 // scroll sends a wheel event at (10, 10) and draws the next frame.
 func (m *mouseTest) scroll(x, y float64, lines bool) {
 	m.w.app.update(func() {
-		m.w.handleMouse(macos.MouseEvent{Kind: macos.MouseScroll, X: 10, Y: 10, Button: -1, ScrollX: x, ScrollY: y, Lines: lines})
+		m.w.handleMouse(platform.MouseEvent{Kind: platform.MouseScroll, X: 10, Y: 10, Button: -1, ScrollX: x, ScrollY: y, Lines: lines})
 	})
 	m.draw()
 }

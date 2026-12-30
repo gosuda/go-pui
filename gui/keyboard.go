@@ -12,7 +12,7 @@ package gui
 import (
 	"slices"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 // KeyDownEvent is a press of a key.
@@ -110,14 +110,14 @@ func (k *keyState) path() []*interactivity {
 
 // handleKey runs what a key is bound to, or else sends the event to the focused
 // element and those around it. It reports whether that used up the event.
-func (w *Window) handleKey(e macos.KeyEvent) bool {
+func (w *Window) handleKey(e platform.KeyEvent) bool {
 	k := &w.keys
 	w.app.stopped, w.prevented = false, false
 	modifiers := Modifiers(e.Modifiers)
 	activates := (e.Key == "enter" || e.Key == "space") && modifiers == Modifiers{}
 
 	switch e.Kind {
-	case macos.KeyDown:
+	case platform.KeyDown:
 		if !k.last {
 			k.last = true
 			w.Refresh()
@@ -135,7 +135,7 @@ func (w *Window) handleKey(e macos.KeyEvent) bool {
 		if !activates || !e.Held {
 			k.pressed, k.pressedAt = activates && !w.prevented, generation
 		}
-	case macos.KeyUp:
+	case platform.KeyUp:
 		path, pressed := k.path(), k.pressed && activates
 		k.pressed = false
 		sendKey(w, path, func(i *interactivity) []func(KeyUpEvent, *Window, *App) { return i.keyUp }, KeyUpEvent{Key: e.Key, Modifiers: modifiers})
@@ -147,7 +147,7 @@ func (w *Window) handleKey(e macos.KeyEvent) bool {
 				fn(ClickEvent{Keyboard: true}, w, w.app)
 			}
 		}
-	case macos.ModifiersChanged:
+	case platform.ModifiersChanged:
 		event := ModifiersChangedEvent{Modifiers: modifiers, CapsLock: e.CapsLock}
 		sendKey(w, k.path(), func(i *interactivity) []func(ModifiersChangedEvent, *Window, *App) { return i.modifiersChanged }, event)
 	}

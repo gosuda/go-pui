@@ -13,7 +13,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 // MouseButton is a button of the mouse.
@@ -176,16 +176,16 @@ func (m *mouseState) updateHover() bool {
 }
 
 // handleMouse sends an event to the elements of the last frame.
-func (w *Window) handleMouse(e macos.MouseEvent) {
+func (w *Window) handleMouse(e platform.MouseEvent) {
 	m := &w.mouse
-	m.inside = e.Kind != macos.MouseExit
+	m.inside = e.Kind != platform.MouseExit
 	m.position = Point{Pixels(e.X), Pixels(e.Y)}
 	modifiers := Modifiers(e.Modifiers)
 	button := MouseButton(e.Button + 1)
 	if button > ForwardButton {
 		return
 	}
-	if w.keys.last && e.Kind != macos.MouseExit {
+	if w.keys.last && e.Kind != platform.MouseExit {
 		w.keys.last = false
 		w.Refresh()
 	}
@@ -194,7 +194,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	w.updateTooltip(hit, e.Kind, button)
 
 	switch e.Kind {
-	case macos.MouseDown:
+	case platform.MouseDown:
 		event := MouseDownEvent{Button: button, Position: m.position, Modifiers: modifiers, ClickCount: e.Clicks}
 		if button == LeftButton { // the release of an earlier press can be lost
 			m.dragPress, m.scrollbar = nil, nil
@@ -228,7 +228,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 				w.prevented = true // for the elements around this one
 			}
 		})
-	case macos.MouseUp:
+	case platform.MouseUp:
 		event := MouseUpEvent{Button: button, Position: m.position, Modifiers: modifiers, ClickCount: e.Clicks}
 		// End the press even if a listener stops the event.
 		pressed := m.pressed
@@ -257,7 +257,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			}
 			send(w, h.mouseUp, event)
 		})
-	case macos.MouseMove:
+	case platform.MouseMove:
 		event := MouseMoveEvent{Pressed: button, Position: m.position, Modifiers: modifiers}
 		if button == LeftButton {
 			if m.scrollbar != nil {
@@ -269,7 +269,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			w.leaveWindow()
 		}
 		w.bubble(hit, func(h hitbox) { send(w, h.mouseMove, event) })
-	case macos.MouseScroll:
+	case platform.MouseScroll:
 		event := ScrollWheelEvent{
 			Position:  m.position,
 			Delta:     Point{Pixels(e.ScrollX), Pixels(e.ScrollY)},
@@ -284,14 +284,14 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 				w.Refresh()
 			}
 		})
-	case macos.MousePinch:
+	case platform.MousePinch:
 		event := PinchEvent{Position: m.position, Delta: float32(e.Zoom), Phase: GesturePhase(e.Phase), Modifiers: modifiers}
 		w.bubble(hit, func(h hitbox) { send(w, h.pinch, event) })
 	}
 	if m.updateHover() {
 		w.Refresh()
 	}
-	w.native.SetCursor(macos.Cursor(m.cursor))
+	w.native.SetCursor(platform.Cursor(m.cursor))
 }
 
 // bubble calls fn for each hitbox until a listener stops the event or closes

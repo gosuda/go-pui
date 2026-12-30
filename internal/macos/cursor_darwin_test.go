@@ -6,6 +6,8 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
+
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 func init() {
@@ -39,13 +41,13 @@ func init() {
 			original := setClass(w.native, windowClass)
 
 			hasDiagonal := objc.Send[bool](class("NSCursor"), sel("respondsToSelector:"), sel("frameResizeCursorFromPosition:inDirections:"))
-			seen := map[objc.ID]Cursor{}
-			for c := CursorArrow; c <= CursorContextMenu; c++ {
-				native := c.native()
+			seen := map[objc.ID]platform.Cursor{}
+			for c := platform.CursorArrow; c <= platform.CursorContextMenu; c++ {
+				native := nativeCursor(c)
 				if native == 0 {
 					return fmt.Errorf("cursor %d does not exist", c)
 				}
-				diagonal := c == CursorResizeUpLeftDownRight || c == CursorResizeUpRightDownLeft
+				diagonal := c == platform.CursorResizeUpLeftDownRight || c == platform.CursorResizeUpRightDownLeft
 				if other, ok := seen[native]; ok && (hasDiagonal || !diagonal) {
 					return fmt.Errorf("cursors %d and %d are the same", other, c)
 				}
@@ -54,7 +56,7 @@ func init() {
 				w.SetCursor(c)
 				w.SetCursor(c)
 				want := 1
-				if c == CursorArrow { // the shape a window starts with
+				if c == platform.CursorArrow { // the shape a window starts with
 					want = 0
 				}
 				if invalidated != want {
@@ -70,7 +72,7 @@ func init() {
 			}
 			setClass(w.native, original) // AppKit observes the window through its own class
 			w.Close()
-			w.SetCursor(CursorArrow)
+			w.SetCursor(platform.CursorArrow)
 			app.Quit()
 			return nil
 		})

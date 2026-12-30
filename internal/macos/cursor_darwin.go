@@ -7,76 +7,55 @@
 
 package macos
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ebitengine/purego/objc"
 
-// Cursor is a shape of the mouse pointer.
-type Cursor int
-
-const (
-	CursorArrow Cursor = iota
-	CursorText
-	CursorVerticalText
-	CursorCrosshair
-	CursorPointingHand
-	CursorOpenHand
-	CursorClosedHand
-	CursorResizeLeft
-	CursorResizeRight
-	CursorResizeLeftRight
-	CursorResizeUp
-	CursorResizeDown
-	CursorResizeUpDown
-	CursorResizeUpLeftDownRight
-	CursorResizeUpRightDownLeft
-	CursorNotAllowed
-	CursorDragLink
-	CursorDragCopy
-	CursorContextMenu
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 // cursorSelectors are the NSCursor class methods for the cursors that have one.
 var cursorSelectors = [...]string{
-	CursorArrow:           "arrowCursor",
-	CursorText:            "IBeamCursor",
-	CursorVerticalText:    "IBeamCursorForVerticalLayout",
-	CursorCrosshair:       "crosshairCursor",
-	CursorPointingHand:    "pointingHandCursor",
-	CursorOpenHand:        "openHandCursor",
-	CursorClosedHand:      "closedHandCursor",
-	CursorResizeLeft:      "resizeLeftCursor",
-	CursorResizeRight:     "resizeRightCursor",
-	CursorResizeLeftRight: "resizeLeftRightCursor",
-	CursorResizeUp:        "resizeUpCursor",
-	CursorResizeDown:      "resizeDownCursor",
-	CursorResizeUpDown:    "resizeUpDownCursor",
-	CursorNotAllowed:      "operationNotAllowedCursor",
-	CursorDragLink:        "dragLinkCursor",
-	CursorDragCopy:        "dragCopyCursor",
-	CursorContextMenu:     "contextualMenuCursor",
+	platform.CursorArrow:           "arrowCursor",
+	platform.CursorText:            "IBeamCursor",
+	platform.CursorVerticalText:    "IBeamCursorForVerticalLayout",
+	platform.CursorCrosshair:       "crosshairCursor",
+	platform.CursorPointingHand:    "pointingHandCursor",
+	platform.CursorOpenHand:        "openHandCursor",
+	platform.CursorClosedHand:      "closedHandCursor",
+	platform.CursorResizeLeft:      "resizeLeftCursor",
+	platform.CursorResizeRight:     "resizeRightCursor",
+	platform.CursorResizeLeftRight: "resizeLeftRightCursor",
+	platform.CursorResizeUp:        "resizeUpCursor",
+	platform.CursorResizeDown:      "resizeDownCursor",
+	platform.CursorResizeUpDown:    "resizeUpDownCursor",
+	platform.CursorNotAllowed:      "operationNotAllowedCursor",
+	platform.CursorDragLink:        "dragLinkCursor",
+	platform.CursorDragCopy:        "dragCopyCursor",
+	platform.CursorContextMenu:     "contextualMenuCursor",
 }
 
-func (c Cursor) native() objc.ID {
+func nativeCursor(c platform.Cursor) objc.ID {
 	cursors := class("NSCursor")
 	if name := cursorSelectors[c]; name != "" {
 		return cursors.Send(sel(name))
 	}
 	const topLeft, topRight, allDirections = 1 | 2, 1 | 8, 3
 	corner := uint(topLeft)
-	if c == CursorResizeUpRightDownLeft {
+	if c == platform.CursorResizeUpRightDownLeft {
 		corner = topRight
 	}
 	resize := sel("frameResizeCursorFromPosition:inDirections:") // since macOS 15
 	if !objc.Send[bool](cursors, sel("respondsToSelector:"), resize) {
-		return CursorArrow.native()
+		return nativeCursor(platform.CursorArrow)
 	}
 	return cursors.Send(resize, corner, uint(allDirections))
 }
 
 // Cursor returns the shape set by SetCursor.
-func (w *Window) Cursor() Cursor { return w.cursor }
+func (w *Window) Cursor() platform.Cursor { return w.cursor }
 
 // SetCursor sets the shape of the pointer while it is over the content area.
-func (w *Window) SetCursor(c Cursor) {
+func (w *Window) SetCursor(c platform.Cursor) {
 	if w.cursor == c {
 		return
 	}
@@ -86,6 +65,6 @@ func (w *Window) SetCursor(c Cursor) {
 
 func resetCursorRects(view objc.ID, _ objc.SEL) {
 	if w := current.views[view]; w != nil {
-		view.Send(sel("addCursorRect:cursor:"), objc.Send[rect](view, sel("bounds")), w.cursor.native())
+		view.Send(sel("addCursorRect:cursor:"), objc.Send[rect](view, sel("bounds")), nativeCursor(w.cursor))
 	}
 }

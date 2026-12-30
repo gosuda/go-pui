@@ -3,7 +3,7 @@ package gui
 import (
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 )
 
 func TestCursor(t *testing.T) {
@@ -44,6 +44,6 @@ func TestCursor(t *testing.T) {
 	covered = false
 	m.draw()
 	expect("uncovered", CursorPointingHand)
-	m.send(macos.MouseExit, 45, 45, -1)
+	m.send(platform.MouseExit, 45, 45, -1)
 	expect("outside the window", CursorArrow)
 }

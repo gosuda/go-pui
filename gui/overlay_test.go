@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -64,9 +64,9 @@ func TestDeferredGetsInputAsAChild(t *testing.T) {
 			Div().Absolute().Left(Px(0)).Top(Px(0)).Size(Px(20)).OnClick(m.onClick("sibling")),
 		)
 	})
-	m.send(macos.MouseDown, 5, 5, 0)
-	m.send(macos.MouseUp, 5, 5, 0)
-	m.w.app.update(func() { m.w.handleKey(macos.KeyEvent{Kind: macos.KeyDown, Key: "x"}) })
+	m.send(platform.MouseDown, 5, 5, 0)
+	m.send(platform.MouseUp, 5, 5, 0)
+	m.w.app.update(func() { m.w.handleKey(platform.KeyEvent{Kind: platform.KeyDown, Key: "x"}) })
 	if want := []string{"menu", "parent key"}; !slices.Equal(m.log, want) {
 		t.Errorf("got %q, want %q", m.log, want)
 	}
@@ -165,7 +165,7 @@ func TestOverlayInADragPreview(t *testing.T) {
 	m := newMouseTest(func(*mouseTest) Element {
 		return at(0, 0).OnDrag(7, func(int) Element { return Div().Child(Deferred(Div().Size(Px(4)).Bg(color))) })
 	})
-	m.send(macos.MouseDown, 5, 5, 0)
+	m.send(platform.MouseDown, 5, 5, 0)
 	m.drag(50, 50)
 	m.draw()
 	if _, ok := m.hasQuad(color); !ok {
@@ -177,8 +177,8 @@ func TestMouseDownOutNeedsNoOtherListener(t *testing.T) {
 	m := newMouseTest(func(m *mouseTest) Element {
 		return at(0, 0).OnMouseDownOut(func(MouseDownEvent, *Window, *App) { m.log = append(m.log, "out") })
 	})
-	m.send(macos.MouseDown, 5, 5, 0)
-	m.send(macos.MouseDown, 50, 50, 0)
+	m.send(platform.MouseDown, 5, 5, 0)
+	m.send(platform.MouseDown, 50, 50, 0)
 	if !slices.Equal(m.log, []string{"out"}) {
 		t.Errorf("got %q", m.log)
 	}
@@ -249,8 +249,8 @@ func TestMouseDownOut(t *testing.T) {
 		{"stopped", 80, 80, 0, true, []string{"out 1"}},
 	} {
 		m.log, stop = nil, tt.stop
-		m.send(macos.MouseDown, tt.x, tt.y, tt.button)
-		m.send(macos.MouseUp, tt.x, tt.y, tt.button)
+		m.send(platform.MouseDown, tt.x, tt.y, tt.button)
+		m.send(platform.MouseUp, tt.x, tt.y, tt.button)
 		if !slices.Equal(m.log, tt.want) {
 			t.Errorf("%s: %q, want %q", tt.name, m.log, tt.want)
 		}

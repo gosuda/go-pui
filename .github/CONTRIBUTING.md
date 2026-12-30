@@ -33,6 +33,8 @@ You may use AI tools, but you are responsible for the result. Review and underst
 | `internal/layout` | Flexbox and block layout |
 | `internal/text` | Shaped text and line wrapping |
 | `internal/scene` | Primitives passed to the renderer |
+| `internal/platform` | Types that every operating system's package shares with `gui` |
+| `internal/system` | Chooses the package for the operating system |
 | `internal/macos` | AppKit, Core Text and Metal |
 | `examples/` | One runnable program per directory |
 | `docs/` | Rules and design documents |

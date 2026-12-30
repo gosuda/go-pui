@@ -15,6 +15,7 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 
+	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
 )
 
@@ -113,7 +114,7 @@ var scenarios = map[string]func() error{
 		defer os.RemoveAll(dir)
 		// macOS gives paths with decomposed letters, whatever the file is called.
 		paths := []string{dir + "/\u1112\u1161\u11ab a%20b.txt", dir + "/b.txt"}
-		var got []FileEvent
+		var got []platform.FileEvent
 		var results []uint
 		err = Run(func(app *App) error {
 			w, err := app.OpenWindow("files", 300, 200)
@@ -121,7 +122,7 @@ var scenarios = map[string]func() error{
 				return err
 			}
 			accept := true
-			w.OnFiles(func(e FileEvent) bool {
+			w.OnFiles(func(e platform.FileEvent) bool {
 				got = append(got, e)
 				return accept
 			})
@@ -204,14 +205,14 @@ var scenarios = map[string]func() error{
 		if err != nil {
 			return err
 		}
-		want := []FileEvent{
-			{Kind: FilesEntered, X: 30, Y: 50, Paths: paths},
-			{Kind: FilesMoved, X: 30, Y: 50},
-			{Kind: FilesDropped, X: 30, Y: 50},
-			{Kind: FilesMoved, X: 30, Y: 50},
-			{Kind: FilesDropped, X: 30, Y: 50},
-			{Kind: FilesLeft},
-			{Kind: FilesLeft},
+		want := []platform.FileEvent{
+			{Kind: platform.FilesEntered, X: 30, Y: 50, Paths: paths},
+			{Kind: platform.FilesMoved, X: 30, Y: 50},
+			{Kind: platform.FilesDropped, X: 30, Y: 50},
+			{Kind: platform.FilesMoved, X: 30, Y: 50},
+			{Kind: platform.FilesDropped, X: 30, Y: 50},
+			{Kind: platform.FilesLeft},
+			{Kind: platform.FilesLeft},
 		}
 		if !reflect.DeepEqual(got, want) {
 			return fmt.Errorf("got %+v", got)
@@ -228,14 +229,14 @@ var scenarios = map[string]func() error{
 		}
 		defer os.RemoveAll(dir)
 		paths := []string{dir, dir + "/a b%20.txt", dir + "/c.\xff", dir + "/d"}
-		var got []FileEvent
+		var got []platform.FileEvent
 		return Run(func(app *App) error {
 			defer app.Quit()
 			w, err := app.OpenWindow("drag", 300, 200)
 			if err != nil {
 				return err
 			}
-			w.OnFiles(func(e FileEvent) bool { got = append(got, e); return false })
+			w.OnFiles(func(e platform.FileEvent) bool { got = append(got, e); return false })
 			if w.DragFiles(paths) {
 				return errors.New("a drag started without a mouse event")
 			}
@@ -257,7 +258,7 @@ var scenarios = map[string]func() error{
 			setClass(w.view, viewClass)
 
 			drag := func(paths ...string) (started bool) {
-				w.OnMouse(func(MouseEvent) { started = w.DragFiles(paths) })
+				w.OnMouse(func(platform.MouseEvent) { started = w.DragFiles(paths) })
 				w.view.Send(sel("mouseDragged:"), class("NSEvent").Send(
 					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
 					uint(eventLeftMouseDragged), point{-30, 150}, uint(0), float64(0), objc.Send[int](w.native, sel("windowNumber")),
@@ -315,7 +316,7 @@ var scenarios = map[string]func() error{
 			for range 2 {
 				source.Send(sel("draggingSession:endedAtPoint:operation:"), session, point{1, 2}, uint(dragOperationCopy))
 			}
-			if want := []FileEvent{{Kind: FilesEnded}}; !reflect.DeepEqual(got, want) {
+			if want := []platform.FileEvent{{Kind: platform.FilesEnded}}; !reflect.DeepEqual(got, want) {
 				return fmt.Errorf("got %+v", got)
 			}
 			session = 0
@@ -324,7 +325,7 @@ var scenarios = map[string]func() error{
 			}
 			session = app.delegate
 			started := false
-			w.OnMouse(func(MouseEvent) { w.Close(); started = w.DragFiles(paths) })
+			w.OnMouse(func(platform.MouseEvent) { w.Close(); started = w.DragFiles(paths) })
 			w.view.Send(sel("mouseDragged:"), event)
 			if started || app.dragSource != nil {
 				return errors.New("a closed window started a drag")
@@ -333,13 +334,13 @@ var scenarios = map[string]func() error{
 		})
 	},
 	"mouse events reach the window": func() error {
-		var got []MouseEvent
+		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
 			w, err := app.OpenWindow("mouse", 300, 200)
 			if err != nil {
 				return err
 			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			w.OnMouse(func(e platform.MouseEvent) { got = append(got, e) })
 			if !objc.Send[bool](w.view, sel("acceptsFirstMouse:"), objc.ID(0)) {
 				return errors.New("the first click is ignored")
 			}
@@ -360,12 +361,12 @@ var scenarios = map[string]func() error{
 			app.Quit()
 			return nil
 		})
-		want := []MouseEvent{
-			{Kind: MouseMove, X: 30, Y: 50, Button: -1},
-			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Shift: true, Platform: true}},
-			{Kind: MouseMove, X: 30, Y: 50, Modifiers: Modifiers{Alt: true}},
-			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Function: true}},
-			{Kind: MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
+		want := []platform.MouseEvent{
+			{Kind: platform.MouseMove, X: 30, Y: 50, Button: -1},
+			{Kind: platform.MouseDown, X: 30, Y: 50, Clicks: 2, Modifiers: platform.Modifiers{Shift: true, Platform: true}},
+			{Kind: platform.MouseMove, X: 30, Y: 50, Modifiers: platform.Modifiers{Alt: true}},
+			{Kind: platform.MouseUp, X: 30, Y: 50, Clicks: 2, Modifiers: platform.Modifiers{Function: true}},
+			{Kind: platform.MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
 		}
 		if err == nil && !slices.Equal(got, want) {
 			return fmt.Errorf("got %+v", got)
@@ -373,13 +374,13 @@ var scenarios = map[string]func() error{
 		return err
 	},
 	"trackpad gestures reach the window": func() error {
-		var got []MouseEvent
+		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
 			w, err := app.OpenWindow("gestures", 300, 200)
 			if err != nil {
 				return err
 			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			w.OnMouse(func(e platform.MouseEvent) { got = append(got, e) })
 			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
 			if err != nil {
 				return err
@@ -447,22 +448,22 @@ var scenarios = map[string]func() error{
 		if err != nil {
 			return err
 		}
-		if len(got) < 2 || got[0].Kind != MouseScroll || got[0].Phase != PhaseStarted || got[1].Kind != MouseScroll || got[1].Phase != PhaseEnded {
+		if len(got) < 2 || got[0].Kind != platform.MouseScroll || got[0].Phase != platform.PhaseStarted || got[1].Kind != platform.MouseScroll || got[1].Phase != platform.PhaseEnded {
 			return fmt.Errorf("got %+v", got)
 		}
-		at := func(e MouseEvent) MouseEvent {
-			e.X, e.Y, e.Modifiers = 30, 50, Modifiers{Shift: true}
+		at := func(e platform.MouseEvent) platform.MouseEvent {
+			e.X, e.Y, e.Modifiers = 30, 50, platform.Modifiers{Shift: true}
 			return e
 		}
-		want := []MouseEvent{
-			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseStarted}),
-			at(MouseEvent{Kind: MousePinch, Button: -1, Zoom: 0.25}),
-			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseEnded}),
-			at(MouseEvent{Kind: MousePinch, Button: -1, Phase: PhaseEnded}),
-			at(MouseEvent{Kind: MouseDown, Button: 3, Clicks: 1}),
-			at(MouseEvent{Kind: MouseUp, Button: 3, Clicks: 1}),
-			at(MouseEvent{Kind: MouseDown, Button: 4, Clicks: 1}),
-			at(MouseEvent{Kind: MouseUp, Button: 4, Clicks: 1}),
+		want := []platform.MouseEvent{
+			at(platform.MouseEvent{Kind: platform.MousePinch, Button: -1, Phase: platform.PhaseStarted}),
+			at(platform.MouseEvent{Kind: platform.MousePinch, Button: -1, Zoom: 0.25}),
+			at(platform.MouseEvent{Kind: platform.MousePinch, Button: -1, Phase: platform.PhaseEnded}),
+			at(platform.MouseEvent{Kind: platform.MousePinch, Button: -1, Phase: platform.PhaseEnded}),
+			at(platform.MouseEvent{Kind: platform.MouseDown, Button: 3, Clicks: 1}),
+			at(platform.MouseEvent{Kind: platform.MouseUp, Button: 3, Clicks: 1}),
+			at(platform.MouseEvent{Kind: platform.MouseDown, Button: 4, Clicks: 1}),
+			at(platform.MouseEvent{Kind: platform.MouseUp, Button: 4, Clicks: 1}),
 		}
 		if !slices.Equal(got[2:], want) {
 			return fmt.Errorf("got %+v", got[2:])
@@ -470,13 +471,13 @@ var scenarios = map[string]func() error{
 		return nil
 	},
 	"scroll events reach the window": func() error {
-		var got []MouseEvent
+		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
 			w, err := app.OpenWindow("scroll", 300, 200)
 			if err != nil {
 				return err
 			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			w.OnMouse(func(e platform.MouseEvent) { got = append(got, e) })
 			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
 			if err != nil {
 				return err
@@ -496,7 +497,7 @@ var scenarios = map[string]func() error{
 		if err != nil {
 			return err
 		}
-		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
+		if len(got) != 2 || got[0].Kind != platform.MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
 			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
 			return fmt.Errorf("got %+v", got)
 		}

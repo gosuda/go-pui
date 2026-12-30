@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/go-pui/internal/macos"
+	"github.com/gosuda/go-pui/internal/system"
 )
 
 type (
@@ -71,7 +71,7 @@ func TestObserveGlobal(t *testing.T) {
 
 func TestWindowTracksTheGlobalsItReads(t *testing.T) {
 	cx := &App{}
-	w := &Window{app: cx, native: &macos.Window{}}
+	w := &Window{app: cx, native: &system.Window{}}
 	shows := func() bool { _, ok := cx.global[theme]().windows[w]; return ok }
 	cx.update(func() { w.track(func() { cx.Global[theme]() }) }) // before it is set
 	if !shows() {
