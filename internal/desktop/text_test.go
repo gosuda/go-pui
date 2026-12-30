@@ -164,6 +164,40 @@ func TestShapeFallbackFonts(t *testing.T) {
 	}
 }
 
+func TestShapeFontFeatures(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("needs DejaVu Sans, which has ligatures")
+	}
+	system := newTestText(t)
+	joined := text.Font{Family: "DejaVu Sans", Weight: 400}
+	apart := joined
+	apart.SetFeature("liga", 0)
+	for _, test := range []struct {
+		s       string
+		font    text.Font
+		changes []text.FontChange
+		want    []int // the first byte of each glyph
+		runs    int
+	}{
+		{"fi", joined, nil, []int{0}, 1},
+		{"fi", apart, nil, []int{0, 1}, 1},
+		{"fifi", joined, []text.FontChange{{Start: 2, Font: apart}}, []int{0, 2, 3}, 2},
+		{"fifi", apart, []text.FontChange{{Start: 2, Font: joined}}, []int{0, 1, 2}, 2},
+		{"שfi", apart, nil, []int{0, 2, 3}, 2},
+	} {
+		var got []int
+		runs := system.Shape(test.s, test.font, 16, test.changes...).Runs
+		for _, run := range runs {
+			for _, g := range run.Glyphs {
+				got = append(got, g.Index)
+			}
+		}
+		if !reflect.DeepEqual(got, test.want) || len(runs) != test.runs {
+			t.Errorf("%q with %q and %v: %d runs with glyphs at %v, want %d and %v", test.s, test.font.Features, test.changes, len(runs), got, test.runs, test.want)
+		}
+	}
+}
+
 func TestRasterizeScalesAndShifts(t *testing.T) {
 	system := newTestText(t)
 	// measure returns the size of the ink and its center, from the glyph's origin.

@@ -3,6 +3,7 @@ package gui
 import (
 	"reflect"
 	"testing"
+	"unsafe"
 
 	"github.com/gosuda/go-pui/internal/scene"
 	"github.com/gosuda/go-pui/internal/text"
@@ -270,5 +271,11 @@ func TestItalic(t *testing.T) {
 	c.paintElement(nil, Div().Italic().Child(Text("a")).Child(Div().NotItalic().Child(Text("b"))))
 	if want := []text.Font{{Weight: 400, Italic: true}, {Weight: 400}}; !reflect.DeepEqual(fonts, want) {
 		t.Errorf("fonts %v, want %v", fonts, want)
+	}
+}
+
+func TestTextStyleFitsInClosures(t *testing.T) {
+	if size := unsafe.Sizeof(textStyle{}); size > 128 {
+		t.Errorf("textStyle has %d bytes, so each text allocates a copy", size)
 	}
 }

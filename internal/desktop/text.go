@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/fontscan"
 	"github.com/go-text/typesetting/language"
 	"github.com/go-text/typesetting/shaping"
@@ -154,6 +155,7 @@ func (t *TextSystem) chooseFaces(s string, runs []shaping.Input, offsets []int, 
 	at, state := 0, -1 // the next rune, and the state of the search for clusters
 	rest := s
 	clusterEnd, emoji := 0, false
+	var features []shaping.FontFeature
 	for _, run := range runs {
 		t.fontMap.SetScript(run.Script)
 		var current *font.Face
@@ -169,6 +171,10 @@ func (t *TextSystem) chooseFaces(s string, runs []shaping.Input, offsets []int, 
 			changed := false
 			for len(fonts) > 0 && fonts[0].Start <= offsets[at] {
 				t.selectFont(fonts[0].Font)
+				features = nil
+				fonts[0].Font.EachFeature(func(tag string, value int) {
+					features = append(features, shaping.FontFeature{Tag: opentype.MustNewTag(tag), Value: uint32(value)})
+				})
 				fonts, changed = fonts[1:], true
 			}
 			r := run.Text[at]
@@ -182,11 +188,11 @@ func (t *TextSystem) chooseFaces(s string, runs []shaping.Input, offsets []int, 
 			if face == nil {
 				face = t.fontMap.ResolveFace(r)
 			}
-			if current != nil && face != current {
+			if current != nil && (face != current || !slices.Equal(features, run.FontFeatures)) {
 				split = append(split, part(run, start, at, current))
 				start = at
 			}
-			current = face
+			current, run.FontFeatures = face, features
 		}
 		split = append(split, part(run, start, run.RunEnd, current))
 	}

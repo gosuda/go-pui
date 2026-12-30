@@ -302,8 +302,13 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 			native = italic
 		}
 	}
-	if objc.Send[uint](fallbacks, sel("count")) > 0 {
-		attributes := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"), fallbacks, nsString("NSCTFontCascadeListAttribute"))
+	features := featureSettings(key.Font)
+	if objc.Send[uint](fallbacks, sel("count")) > 0 || features != 0 {
+		attributes := class("NSMutableDictionary").Send(sel("dictionary"))
+		attributes.Send(sel("setObject:forKey:"), fallbacks, nsString("NSCTFontCascadeListAttribute"))
+		if features != 0 {
+			attributes.Send(sel("setObject:forKey:"), features, nsString("NSCTFontFeatureSettingsAttribute"))
+		}
 		descriptor := native.Send(sel("fontDescriptor")).Send(sel("fontDescriptorByAddingAttributes:"), attributes)
 		if font := class("NSFont").Send(sel("fontWithDescriptor:size:"), descriptor, size); font != 0 {
 			native = font
@@ -313,6 +318,22 @@ func (t *TextSystem) load(key sizedFont) loadedFont {
 	font.paragraph = newParagraph(font)
 	t.requested[key] = font
 	return font
+}
+
+// featureSettings returns an array for a font descriptor, or 0 if there are no
+// features.
+func featureSettings(font text.Font) objc.ID {
+	if font.Features == "" {
+		return 0
+	}
+	settings := class("NSMutableArray").Send(sel("array"))
+	font.EachFeature(func(tag string, value int) {
+		setting := class("NSMutableDictionary").Send(sel("dictionary"))
+		setting.Send(sel("setObject:forKey:"), nsString(tag), nsString("CTFeatureOpenTypeTag"))
+		setting.Send(sel("setObject:forKey:"), class("NSNumber").Send(sel("numberWithInt:"), int32(value)), nsString("CTFeatureOpenTypeValue"))
+		settings.Send(sel("addObject:"), setting)
+	})
+	return settings
 }
 
 func familyDescriptor(name string, weight float64) objc.ID {

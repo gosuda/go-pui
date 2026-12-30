@@ -141,3 +141,18 @@ func TestSpansWithBlankParagraphs(t *testing.T) {
 	expectGlyphs(t, s, [2]float32{0, 15}, [2]float32{0, 35})
 	expectColors(t, s, RGB(0), red)
 }
+
+func TestFontFeatures(t *testing.T) {
+	var got [][]text.FontChange
+	c := newCanvas(&scene.Scene{}, Size{100, 100}, 1, changeLog{changes: &got})
+	c.paintElement(nil, Div().FontFeature("ss01", 2).FontFeature("liga", 0).Child(Spans(
+		Span("a").FontFeature("tnum", 1), Span("b").FontFeature("ss01", 3), Span("c"))))
+	want := []text.FontChange{
+		{Start: 0, Font: text.Font{Weight: 400, Features: "liga=0,ss01=2,tnum=1"}},
+		{Start: 1, Font: text.Font{Weight: 400, Features: "liga=0,ss01=3"}},
+		{Start: 2, Font: text.Font{Weight: 400, Features: "liga=0,ss01=2"}},
+	}
+	if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Errorf("font changes = %v, want %v", got, want)
+	}
+}

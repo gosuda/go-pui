@@ -193,3 +193,31 @@ func TestTruncate(t *testing.T) {
 		}
 	}
 }
+
+func TestSetFeature(t *testing.T) {
+	var f Font
+	for _, step := range []struct {
+		tag   string
+		value int
+		want  string
+	}{
+		{"tnum", 1, "tnum=1"},
+		{"liga", 0, "liga=0,tnum=1"},
+		{"ss01", 12, "liga=0,ss01=12,tnum=1"},
+		{"tnum", 0, "liga=0,ss01=12,tnum=0"},
+		{"abc", 1, "liga=0,ss01=12,tnum=0"},
+		{"abcde", 1, "liga=0,ss01=12,tnum=0"},
+		{"ab,d", 1, "liga=0,ss01=12,tnum=0"},
+		{"zero", -1, "liga=0,ss01=12,tnum=0"},
+	} {
+		if f.SetFeature(step.tag, step.value); f.Features != step.want {
+			t.Errorf("after %q = %d: features = %q, want %q", step.tag, step.value, f.Features, step.want)
+		}
+	}
+	got := map[string]int{}
+	f.EachFeature(func(tag string, value int) { got[tag] = value })
+	if len(got) != 3 || got["ss01"] != 12 || got["liga"] != 0 || got["tnum"] != 0 {
+		t.Errorf("features = %v", got)
+	}
+	Font{}.EachFeature(func(tag string, _ int) { t.Errorf("font without features has %q", tag) })
+}

@@ -11,8 +11,11 @@
 package text
 
 import (
+	"math"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/rivo/uniseg"
 )
@@ -24,6 +27,42 @@ type Font struct {
 	Family string
 	Weight float32 // from 100 to 900
 	Italic bool
+	// Features has OpenType features sorted by tag, such as "liga=0,tnum=1". It
+	// is a string so that fonts can be map keys. Use SetFeature to change it.
+	Features string
+}
+
+// SetFeature sets an OpenType feature. It ignores tags that are not four ASCII
+// letters or digits, and values that do not fit in 31 bits.
+func (f *Font) SetFeature(tag string, value int) {
+	if len(tag) != 4 || value < 0 || value > math.MaxInt32 {
+		return
+	}
+	for _, c := range []byte(tag) {
+		if (c < '0' || c > '9') && (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') {
+			return
+		}
+	}
+	feature := tag + "=" + strconv.Itoa(value)
+	if f.Features == "" {
+		f.Features = feature
+		return
+	}
+	features := slices.DeleteFunc(strings.Split(f.Features, ","), func(s string) bool { return s[:4] == tag })
+	features = append(features, feature)
+	slices.Sort(features)
+	f.Features = strings.Join(features, ",")
+}
+
+// EachFeature visits the tags and values of the OpenType features.
+func (f Font) EachFeature(visit func(tag string, value int)) {
+	if f.Features == "" {
+		return
+	}
+	for feature := range strings.SplitSeq(f.Features, ",") {
+		value, _ := strconv.Atoi(feature[5:])
+		visit(feature[:4], value)
+	}
 }
 
 // FontChange sets the font of a text from a byte offset on.
