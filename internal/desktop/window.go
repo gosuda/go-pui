@@ -37,6 +37,8 @@ type Window struct {
 	pinched  pinchScale
 	dropped  []string // files of the current drop
 
+	accessibility windowAccessibility
+
 	minWidth, minHeight float64            // in points, or zero
 	normal, last        platform.Placement // before it was maximized or in full screen, and when it closed
 
@@ -186,6 +188,7 @@ func (w *Window) Close() {
 func (w *Window) destroy() {
 	w.last = w.Placement()
 	delete(w.app.windows, w.id)
+	w.closeAccessible()
 	w.app.device.ReleaseWindow(w.native)
 	w.native.Destroy()
 	w.native = nil

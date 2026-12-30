@@ -29,6 +29,8 @@ type App struct {
 
 	onDarkMode func()
 
+	accessibility appAccessibility
+
 	openDialogs int
 	freeDialogs []*dialogCallback
 
@@ -69,6 +71,7 @@ func Run(start func(*App) error) error {
 	defer device.Destroy()
 	a := &App{device: device, windows: make(map[sdl.WindowID]*Window), cursors: make(map[sdl.SystemCursor]*sdl.Cursor)}
 	a.hitTests = sdl.NewHitTest(a.hitTest)
+	defer a.startAccessible()()
 	defer a.stop()
 	if err := start(a); err != nil {
 		return err
@@ -188,6 +191,8 @@ func (a *App) handle(e *sdl.Event) {
 	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_MAXIMIZED, sdl.EVENT_WINDOW_RESTORED,
 		sdl.EVENT_WINDOW_ENTER_FULLSCREEN, sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
 		w.Refresh()
+	case sdl.EVENT_WINDOW_FOCUS_GAINED, sdl.EVENT_WINDOW_FOCUS_LOST:
+		w.focusAccessible()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 		w.RequestClose()
 	case sdl.EVENT_WINDOW_HIT_TEST:
