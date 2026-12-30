@@ -12,7 +12,7 @@ import (
 // position shows the raster options.
 type fakeText struct{}
 
-func (fakeText) Shape(s string, font text.Font, size float32) *text.Line {
+func (fakeText) Shape(s string, font text.Font, size float32, _ ...text.FontChange) *text.Line {
 	line := &text.Line{Ascent: size * 0.75, Descent: size * 0.25}
 	for i, r := range s {
 		line.Runs = append(line.Runs, text.Run{Color: r == '*', Glyphs: []text.Glyph{{ID: uint16(r), X: line.Width, Index: i}}})
@@ -193,9 +193,9 @@ type fontLog struct {
 	fonts *[]text.Font
 }
 
-func (l fontLog) Shape(s string, font text.Font, size float32) *text.Line {
+func (l fontLog) Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line {
 	*l.fonts = append(*l.fonts, font)
-	return l.fakeText.Shape(s, font, size)
+	return l.fakeText.Shape(s, font, size, changes...)
 }
 
 func TestItalic(t *testing.T) {

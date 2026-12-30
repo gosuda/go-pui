@@ -109,7 +109,7 @@ func TestWrapAcrossRuns(t *testing.T) {
 }
 
 func TestTruncate(t *testing.T) {
-	const mark = 99 // the index of the mark's glyph
+	const mark = -1
 	for _, tt := range []struct {
 		text       string
 		wrap       float32 // the width used by Wrap
@@ -130,7 +130,7 @@ func TestTruncate(t *testing.T) {
 		{"e\u0301e\u0301e\u0301", 1000, 0, 45, []int{0, 1, mark}, 0, 30},
 	} {
 		l := shape(tt.text)
-		m := &Line{Runs: []Run{{Font: 7, Glyphs: []Glyph{{Index: mark}}}}, Width: 10}
+		m := &Line{Runs: []Run{{Font: 7, Glyphs: []Glyph{{}}}}, Width: 10}
 		row := l.Truncate(tt.text, l.Wrap(tt.text, tt.wrap)[tt.row], tt.width, m)
 		var got []int
 		x := row.X

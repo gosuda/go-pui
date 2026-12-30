@@ -38,7 +38,7 @@ Each stage must run end to end before the next one starts.
 | Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
 | Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
-| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping, alignment, italics, underlines and truncation. Mixed styles are not supported yet |
+| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: wrapping, alignment, italics, underlines, truncation and several styles in one text, all in one font size |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, scrolling, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Dragging to and from other apps is not supported yet |
 | Elements | Images, SVG, scrolling and virtualized lists | In progress: images, scroll containers and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, scrollbars, animated images and SVG are not supported yet |

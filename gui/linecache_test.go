@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/gosuda/go-pui/internal/macos"
@@ -14,9 +15,9 @@ type countingText struct {
 	log *[]string
 }
 
-func (c countingText) Shape(s string, font text.Font, size float32) *text.Line {
+func (c countingText) Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line {
 	*c.log = append(*c.log, s)
-	return c.fakeText.Shape(s, font, size)
+	return c.fakeText.Shape(s, font, size, changes...)
 }
 
 func TestLinesAreShapedAgainOnlyWhenNeeded(t *testing.T) {
@@ -37,4 +38,49 @@ func TestLinesAreShapedAgainOnlyWhenNeeded(t *testing.T) {
 	draw(Div().TextSize(20).Child(Text("b")))
 	draw(Div().TextSize(20).FontWeight(Bold).Child(Text("b")))
 	expectLog(t, log, "a", "b", "b", "b", "b")
+
+	log = nil
+	mixed := func(first string, style func(*TextSpan)) {
+		span := Span("d")
+		style(span)
+		draw(Div().Child(Spans(Span(first), span)))
+	}
+	mixed("c", func(*TextSpan) {})
+	mixed("c", func(s *TextSpan) { s.TextColor(ink).Underline() }) // the same shape
+	expectLog(t, log, "cd")
+	for _, style := range []func(*TextSpan){
+		func(s *TextSpan) { s.FontWeight(Bold) },
+		func(s *TextSpan) { s.Italic() },
+		func(s *TextSpan) { s.FontFamily("Menlo") },
+	} {
+		log = nil
+		mixed("c", style)
+		mixed("c", style)
+		expectLog(t, log, "cd")
+	}
+	log = nil
+	draw(Div().Child(Spans(Span("cd").FontFamily("Menlo")))) // changes earlier
+	expectLog(t, log, "cd")
+}
+
+func TestLinesWithOtherFontChangesAreShapedAgain(t *testing.T) {
+	var got [][]text.FontChange
+	var cache lineCache
+	cache.nextFrame(changeLog{changes: &got})
+	font := text.Font{Weight: 400}
+	want := [][]text.FontChange{
+		{{Font: font}},
+		{{Start: 1, Font: font}},
+		{{Font: text.Font{Family: "Menlo", Weight: 400}}},
+		{{Font: text.Font{Weight: 700}}},
+		{{Font: text.Font{Weight: 400, Italic: true}}},
+	}
+	for range 2 {
+		for _, changes := range want {
+			cache.Shape("ab", font, 16, changes...)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("shaped with %v, want %v", got, want)
+	}
 }

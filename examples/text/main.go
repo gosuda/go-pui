@@ -18,6 +18,10 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 		Child(gui.Div().Italic().FontWeight(gui.Bold).Child(gui.Text("Bold italic"))).
 		Child(gui.Div().Underline().Child(gui.Text("Underlined, 밑줄"))).
 		Child(gui.Div().LineThrough().Child(gui.Text("Struck through, 취소선"))).
+		Child(gui.Spans(
+			gui.Span("Several "), gui.Span("styles").FontWeight(gui.Bold).TextColor(gui.RGB(0xfbbf24)),
+			gui.Span(" in "), gui.Span("one text").Bg(gui.RGB(0x4b5563)), gui.Span(", "),
+			gui.Span("한 글에 여러 스타일").Italic().Underline())).
 		Child(gui.Div().Truncate().Child(gui.Text(long))).
 		Child(gui.Div().LineClamp(2).Child(gui.Text(long)))
 }

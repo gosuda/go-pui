@@ -24,13 +24,19 @@ type Font struct {
 	Italic bool
 }
 
+// FontChange sets the font of a text from a byte offset on.
+type FontChange struct {
+	Start int
+	Font  Font
+}
+
 // FontID identifies a font at one size, as chosen by the platform.
 type FontID int
 
 type Glyph struct {
 	ID    uint16
 	X, Y  float32 // from the start of the baseline, with Y growing down
-	Index int     // byte offset in the text
+	Index int     // byte offset in the text, or -1 for the mark of a truncated row
 }
 
 // Run is a series of glyphs in one font.
@@ -201,6 +207,7 @@ func (l *Line) Truncate(s string, row Row, width float32, mark *Line) Row {
 		run.Glyphs = slices.Clone(run.Glyphs)
 		for i := range run.Glyphs {
 			run.Glyphs[i].X += row.X + cut.Width
+			run.Glyphs[i].Index = -1
 		}
 		cut.Runs = append(cut.Runs, run)
 	}
