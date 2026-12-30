@@ -63,6 +63,7 @@ func (w *Window) openAccessible() {
 	if accessibleCallback == 0 {
 		accessibleCallback = windows.NewCallback(accessibleProc)
 		createFaceMethods()
+		createRangeMethods()
 	}
 	x := &w.accessibility
 	x.hwnd, x.elements = hwnd, map[uint64]*uiaElement{}
@@ -192,7 +193,8 @@ func accessibleChildren(nodes []platform.AccessibleNode) map[uint64][]uint64 {
 	return children
 }
 
-// reportChanges reports the properties of an element that have changed.
+// reportChanges reports the properties and the text of an element that have
+// changed.
 func (w *Window) reportChanges(old, n *platform.AccessibleNode) {
 	for _, property := range reportedProperties {
 		value := nodeProperty(n, property)
@@ -204,6 +206,15 @@ func (w *Window) reportChanges(old, n *platform.AccessibleNode) {
 		if property == propertyIsSelected && value == true {
 			e.raise(eventSelected)
 		}
+	}
+	if n.Input == nil || old.Input == nil {
+		return
+	}
+	if n.Value != old.Value {
+		w.element(n.ID).raise(eventTextChanged)
+	}
+	if n.Selection != old.Selection {
+		w.element(n.ID).raise(eventTextSelected)
 	}
 }
 
@@ -301,13 +312,22 @@ func (w *Window) screenRect(b platform.Rect) (r uiaRect) {
 	return uiaRect{float64(left + x), float64(top + y), float64(width), float64(height)}
 }
 
+// fromScreen converts a position on the screen to points in the window.
+func (w *Window) fromScreen(x, y float64) (left, top float64, ok bool) {
+	windowX, windowY, err := w.native.Position()
+	if err != nil {
+		return 0, 0, false
+	}
+	left, top = w.toPoints(float32(x-float64(windowX)), float32(y-float64(windowY)))
+	return left, top, true
+}
+
 // nodeAt returns the element in front at a position on the screen, or the window.
 func (w *Window) nodeAt(x, y float64) uint64 {
-	left, top, err := w.native.Position()
-	if err != nil {
+	x, y, ok := w.fromScreen(x, y)
+	if !ok {
 		return windowID
 	}
-	x, y = w.toPoints(float32(x-float64(left)), float32(y-float64(top)))
 	for _, n := range slices.Backward(w.accessibility.nodes) {
 		if v := n.Visible; x >= v.X && x < v.X+v.Width && y >= v.Y && y < v.Y+v.Height {
 			return n.ID

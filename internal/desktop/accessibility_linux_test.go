@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"slices"
 	"syscall"
-	"testing"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -305,25 +304,4 @@ func (c *accessibleClient) checkEvents(nodes []platform.AccessibleNode, set func
 		return errors.New("an element of a closed window still answers")
 	}
 	return nil
-}
-
-func TestTextUnits(t *testing.T) {
-	text := []rune("한글 ab  c\nnext")
-	for _, tt := range []struct {
-		offset, unit int
-		want         string
-	}{
-		{0, unitCharacter, "한"}, {14, unitCharacter, ""}, {-1, unitCharacter, "한"},
-		{0, unitWord, "한글 "}, {1, unitWord, "한글 "}, {2, unitWord, "한글 "}, {3, unitWord, "ab  "}, {6, unitWord, "ab  "},
-		{7, unitWord, "c\n"}, {8, unitWord, "c\n"}, {9, unitWord, "next"}, {99, unitWord, "next"},
-		{0, unitLine, "한글 ab  c\n"}, {8, unitLine, "한글 ab  c\n"}, {9, unitLine, "next"}, {13, unitLine, "next"},
-	} {
-		start, end := textUnit(text, tt.offset, tt.unit)
-		if got := string(text[start:end]); got != tt.want {
-			t.Errorf("unit %d at %d = %q, want %q", tt.unit, tt.offset, got, tt.want)
-		}
-	}
-	if start, end := textUnit(nil, 0, unitWord); start != 0 || end != 0 {
-		t.Errorf("unit of no text = %d, %d", start, end)
-	}
 }

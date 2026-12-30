@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"unicode/utf16"
 
 	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/godbus/dbus/v5"
@@ -297,8 +296,8 @@ func (a *App) emitText(o, n *accessibleItem) {
 			a.emitObject(n.path, "TextChanged", "insert", start, len(added), string(added))
 		}
 	}
-	oldStart, oldEnd := o.selection()
-	start, end := n.selection()
+	oldStart, oldEnd := selectedCharacters(&o.node)
+	start, end := selectedCharacters(&n.node)
 	if oldEnd != end {
 		a.emitObject(n.path, "TextCaretMoved", "", end, 0, int32(0))
 	}
@@ -426,21 +425,6 @@ func (a *App) findAccessible(path dbus.ObjectPath) *accessibleItem {
 		}
 	}
 	return nil
-}
-
-// selection returns the selected characters of a text field. The caret is at
-// the end.
-func (i *accessibleItem) selection() (start, end int) {
-	units := utf16.Encode([]rune(i.node.Value))
-	characters := func(n int) int { return len(utf16.Decode(units[:min(max(n, 0), len(units))])) }
-	return characters(i.node.Selection.Start), characters(i.node.Selection.End)
-}
-
-// unitRange converts a range of characters to UTF-16 code units.
-func (i *accessibleItem) unitRange(start, end int) platform.Range {
-	text := []rune(i.node.Value)
-	units := func(n int) int { return len(utf16.Encode(text[:min(max(n, 0), len(text))])) }
-	return platform.Range{Start: units(start), End: units(end)}
 }
 
 // screenRect converts an area of the window to the coordinates that AT-SPI asks

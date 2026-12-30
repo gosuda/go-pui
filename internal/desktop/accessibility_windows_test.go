@@ -202,14 +202,15 @@ func (c *accessibleClient) check() error {
 	if err != nil {
 		return err
 	}
-	input := &field{}
+	input := &textField{}
 	button := platform.Rect{X: 10, Y: 20, Width: 30, Height: 40}
 	all := platform.Rect{Width: 300, Height: 200}
 	nodes := []platform.AccessibleNode{
 		{ID: 1, Parent: -1, Role: platform.RoleGroup, Label: "group", Bounds: all, Visible: all},
 		{ID: 1<<40 + 2, Parent: 0, Role: platform.RoleSwitch, Label: "버튼", Description: "help", Checked: 2, Bounds: button, Visible: button, Press: true, Focusable: true},
 		{ID: 3, Parent: -1, Role: platform.RoleSlider, Label: "slider", Adjust: true, Range: &platform.AccessibleRange{Value: 3, Min: 1, Max: 5}},
-		{ID: 4, Parent: -1, Role: platform.RoleTextField, Label: "text", Value: "a😀 b", Input: input},
+		{ID: 4, Parent: -1, Role: platform.RoleTextField, Label: "text", Value: "a😀 b", Input: input, Selection: platform.Range{Start: 1, End: 3},
+			Bounds: textArea, Visible: textArea},
 	}
 	set := func(n []platform.AccessibleNode) { c.main(func() { c.window.SetAccessible(slices.Clone(n)) }) }
 	set(nodes)
@@ -263,7 +264,10 @@ func (c *accessibleClient) check() error {
 	if err := c.checkPosition(toggle, button); err != nil {
 		return err
 	}
-	if err := c.checkActions(toggle, slider, text, input); err != nil {
+	if err := c.checkText(slider, text); err != nil {
+		return fmt.Errorf("text: %w", err)
+	}
+	if err := c.checkActions(toggle, slider, text, &input.field); err != nil {
 		return err
 	}
 	return c.checkEvents(window, toggle, nodes, set)
@@ -452,7 +456,15 @@ func listenTo(automation, window *comObject, report func(event string) uintptr) 
 			name, _ := sender.property(propertyName)
 			return report(fmt.Sprint("focus ", name))
 		})
+	text := newEventHandler(
+		windows.GUID{Data1: 0x146c3c17, Data2: 0xf12e, Data3: 0x4e22, Data4: [8]byte{0x8c, 0x27, 0xf8, 0x94, 0xb9, 0xb7, 0x9c, 0x69}},
+		func(_ *eventHandler, sender *comObject, event int32) uintptr {
+			name, _ := sender.property(propertyName)
+			return report(fmt.Sprint("event ", name, " ", event))
+		})
 	return errors.Join(
+		automation.call(29, eventTextChanged, window.pointer(), subtree, 0, text.pointer()),
+		automation.call(29, eventTextSelected, window.pointer(), subtree, 0, text.pointer()),
 		automation.call(31, window.pointer(), subtree, 0, changed.pointer(), uintptr(unsafe.Pointer(&properties[0])), uintptr(len(properties))),
 		automation.call(34, window.pointer(), subtree, 0, structure.pointer()),
 		automation.call(36, 0, focus.pointer()),
@@ -495,7 +507,12 @@ func (c *accessibleClient) checkEvents(window, toggle *comObject, nodes []platfo
 	nodes[2].Range = &platform.AccessibleRange{Value: 4, Min: 1, Max: 5}
 	nodes[3].Value = "a한 b"
 	set(nodes)
-	if err := c.expectEvents("30005 off", "30086 0", "30047 4", "30045 a한 b"); err != nil {
+	if err := c.expectEvents("30005 off", "30086 0", "30047 4", "30045 a한 b", "event text 20015"); err != nil {
+		return err
+	}
+	nodes[3].Selection = platform.Range{Start: 2, End: 2}
+	set(nodes)
+	if err := c.expectEvents("event text 20014"); err != nil {
 		return err
 	}
 	c.main(c.window.Activate)
@@ -536,10 +553,223 @@ func (c *accessibleClient) checkEvents(window, toggle *comObject, nodes []platfo
 			left = append(left, fmt.Sprint(e.(*uiaElement).id, " has ", e.(*uiaElement).refs.Load()))
 			return true
 		})
+		uiaRanges.Range(func(r, _ any) bool {
+			left = append(left, fmt.Sprint("range ", r.(*uiaRange).span, " has ", r.(*uiaRange).refs.Load()))
+			return true
+		})
 		return len(left) == 0
 	})
 	if err != nil {
 		return fmt.Errorf("elements of a closed window are left, with references: %q", left)
 	}
 	return nil
+}
+
+// textArea is where a textField is in the window.
+var textArea = platform.Rect{X: 60, Y: 20, Width: 45, Height: 40}
+
+// textField is a field with a text whose UTF-16 code units are 10 points wide.
+type textField struct{ field }
+
+func (*textField) Bounds(r platform.Range) (x, y, width, height float64, ok bool) {
+	return textArea.X + 10*float64(r.Start), textArea.Y, 10 * float64(r.End-r.Start), 16, true
+}
+
+func (*textField) IndexAt(x, y float64) (int, bool) {
+	return int((x - textArea.X) / 10), x >= textArea.X && y >= textArea.Y
+}
+
+// textRange is an IUIAutomationTextRange.
+type textRange struct{ *comObject }
+
+func (r textRange) text(limit int32) (string, error) {
+	out := new(*uint16)
+	if err := r.call(9, uintptr(limit), uintptr(unsafe.Pointer(out))); err != nil {
+		return "", err
+	}
+	defer sysFreeString.Call(uintptr(unsafe.Pointer(*out)))
+	return windows.UTF16PtrToString(*out), nil
+}
+
+// number calls a method that returns an int or a BOOL.
+func (r textRange) number(method int, args ...uintptr) (int32, error) {
+	out := new(int32)
+	err := r.call(method, append(args, uintptr(unsafe.Pointer(out)))...)
+	runtime.KeepAlive(out)
+	return *out, err
+}
+
+// expect checks the text of the range after an action.
+func (r textRange) expect(what, want string, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if got, err := r.text(-1); err != nil || got != want {
+		return fmt.Errorf("%s: got %q (%v), want %q", what, got, err, want)
+	}
+	return nil
+}
+
+// only returns the range in an array with one.
+func (c *accessibleClient) only(pattern *comObject, method int) (textRange, error) {
+	array, err := pattern.object(method)
+	if err != nil {
+		return textRange{}, err
+	}
+	if n, err := (textRange{array}).number(0); err != nil || n != 1 {
+		return textRange{}, fmt.Errorf("%d ranges (%v), want 1", n, err)
+	}
+	r, err := array.object(1, 0)
+	return textRange{r}, err
+}
+
+// checkText reads the text "a😀 b", in which the emoji is selected.
+func (c *accessibleClient) checkText(slider, text *comObject) error {
+	const character, word, line, document = 0, 2, 3, 6
+	if p, err := slider.object(13, 10014); err == nil {
+		return fmt.Errorf("a slider has a text: %v", p)
+	}
+	pattern, err := text.object(13, 10014)
+	if err != nil {
+		return err
+	}
+	if kind, err := (textRange{pattern}).number(5); err != nil || kind != 1 {
+		return fmt.Errorf("supported selection %d (%v), want 1", kind, err)
+	}
+	selection, err := c.only(pattern, 2)
+	if err := selection.expectIf("selection", "😀", err); err != nil {
+		return err
+	}
+	visible, err := c.only(pattern, 3)
+	if err := visible.expectIf("visible text", "a😀 b", err); err != nil {
+		return err
+	}
+	o, err := pattern.object(4)
+	all := textRange{o}
+	if err := all.expectIf("whole text", "a😀 b", err); err != nil {
+		return err
+	}
+	for limit, want := range []string{"", "a", "a", "a😀"} { // never half an emoji
+		if got, err := all.text(int32(limit)); err != nil || got != want {
+			return fmt.Errorf("%d units: %q (%v), want %q", limit, got, err, want)
+		}
+	}
+	if element, err := all.object(8); err != nil {
+		return fmt.Errorf("element: %w", err)
+	} else if name, _ := element.property(propertyName); name != "text" {
+		return fmt.Errorf("the range belongs to %v", name)
+	}
+
+	o, err = all.object(0)
+	part := textRange{o}
+	if err := part.expectIf("copy", "a😀 b", err); err != nil {
+		return err
+	}
+	if same, err := part.number(1, all.pointer()); err != nil || same != 1 {
+		return fmt.Errorf("the copy is not the same (%v)", err)
+	}
+	if err := part.expect("first character", "a", part.call(3, character)); err != nil {
+		return err
+	}
+	if same, err := part.number(1, all.pointer()); err != nil || same != 0 {
+		return fmt.Errorf("the first character is the same as the text (%v)", err)
+	}
+	if n, err := part.number(2, 1, all.pointer(), 1); err != nil || n >= 0 {
+		return fmt.Errorf("the first character ends %d after the text (%v)", n, err)
+	}
+	for _, step := range []struct {
+		what   string
+		method int
+		args   []uintptr
+		moved  int32
+		want   string
+	}{
+		{"next character", 10, []uintptr{character, 1}, 1, "😀"},
+		{"last word", 10, []uintptr{word, 5}, 1, "b"},
+		{"word before", 10, []uintptr{word, ^uintptr(0)}, -1, "a😀 "},
+		{"end a character earlier", 11, []uintptr{1, character, ^uintptr(0)}, -1, "a😀"},
+		{"start a character later", 11, []uintptr{0, character, 1}, 1, "😀"},
+	} {
+		moved, err := part.number(step.method, step.args...)
+		if err := part.expect(step.what, step.want, err); err != nil {
+			return err
+		}
+		if moved != step.moved {
+			return fmt.Errorf("%s: moved by %d, want %d", step.what, moved, step.moved)
+		}
+	}
+	if err := c.checkTextBounds(pattern, part); err != nil {
+		return err
+	}
+	if err := part.expect("end at that of the text", "😀 b", part.call(12, 1, all.pointer(), 1)); err != nil {
+		return err
+	}
+	if err := part.expect("line", "a😀 b", part.call(3, line)); err != nil {
+		return err
+	}
+	if err := part.expect("document", "a😀 b", part.call(3, document)); err != nil {
+		return err
+	}
+
+	what := newBSTR("B")
+	defer sysFreeString.Call(what)
+	if _, err := all.object(5, what, 0, 0); err == nil {
+		return errors.New("found B, which is not in the text")
+	}
+	o, err = all.object(5, what, 0, 1)
+	if err := (textRange{o}).expectIf("find in any case", "b", err); err != nil {
+		return err
+	}
+	readOnly := new(variant)
+	if err := all.call(6, attributeReadOnly, uintptr(unsafe.Pointer(readOnly))); err != nil || readOnly.read() != false {
+		return fmt.Errorf("read only: %v (%v), want false", readOnly.read(), err)
+	}
+	font := new(variant)
+	if err := all.call(6, 40005, uintptr(unsafe.Pointer(font))); err != nil || font.kind != variantUnknown {
+		return fmt.Errorf("font: kind %d (%v), want an object for no support", font.kind, err)
+	}
+	clientObjects = append(clientObjects, *(**comObject)(unsafe.Pointer(&font.value)))
+	if all.call(13) == nil {
+		return errors.New("selected a text although that is not supported")
+	}
+	return nil
+}
+
+// expectIf is expect for a range that may be missing because of an error.
+func (r textRange) expectIf(what, want string, err error) error {
+	if err != nil {
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	return r.expect(what, want, nil)
+}
+
+// checkTextBounds checks the position of the emoji, and what is there.
+func (c *accessibleClient) checkTextBounds(pattern *comObject, emoji textRange) error {
+	var want uiaRect
+	c.main(func() {
+		want = c.window.screenRect(platform.Rect{X: textArea.X + 10, Y: textArea.Y, Width: 20, Height: 16})
+	})
+	array := new(uintptr)
+	if err := emoji.call(7, uintptr(unsafe.Pointer(array))); err != nil {
+		return fmt.Errorf("bounds: %w", err)
+	}
+	defer oleAut32.NewProc("SafeArrayDestroy").Call(*array)
+	var got uiaRect
+	for i, number := range []*float64{&got.left, &got.top, &got.width, &got.height} {
+		index := int32(i)
+		result, _, _ := oleAut32.NewProc("SafeArrayGetElement").Call(*array, uintptr(unsafe.Pointer(&index)), uintptr(unsafe.Pointer(number)))
+		if int32(result) < 0 {
+			return fmt.Errorf("bounds: number %d: %#x", i, uint32(result))
+		}
+	}
+	if got != want {
+		return fmt.Errorf("bounds %v, want %v", got, want)
+	}
+	x, y := int32(want.left+want.width+want.width/4), int32(want.top+want.height/2)
+	o, err := pattern.object(0, uintptr(uint32(x))|uintptr(uint32(y))<<32) // a POINT
+	if err != nil {
+		return fmt.Errorf("range at a point: %w", err)
+	}
+	at := textRange{o}
+	return at.expect("character at a point", " ", at.call(3, 0))
 }
