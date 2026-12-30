@@ -35,6 +35,7 @@ type interactivity struct {
 	click        []func(ClickEvent, *Window, *App)
 	occlude      bool
 	cursor       *CursorStyle // nil if not set
+	tooltip      *tooltip     // nil if there is none
 
 	drag     *dragSource // nil if the element cannot be dragged
 	dragMove []func(DragMoveEvent[any], *Window, *App)
@@ -60,7 +61,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseDownOut)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
+	return i.occlude || i.cursor != nil || i.tooltip != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseDownOut)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
