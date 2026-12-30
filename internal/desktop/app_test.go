@@ -212,10 +212,26 @@ var scenarios = map[string]func() error{
 			drop(sdl.EVENT_DROP_FILE, "/a b")
 			drop(sdl.EVENT_DROP_FILE, "/한")
 			drop(sdl.EVENT_DROP_COMPLETE, "")
+			drop(sdl.EVENT_DROP_BEGIN, "")
+			drop(sdl.EVENT_DROP_POSITION, "") // the files are not known yet
+			drop(sdl.EVENT_DROP_COMPLETE, "")
+
+			a.drag = &fileDrag{window: w, paths: []string{"/own"}}
+			for range 2 {
+				drop(sdl.EVENT_DROP_BEGIN, "")
+				drop(sdl.EVENT_DROP_POSITION, "")
+				drop(sdl.EVENT_DROP_POSITION, "")
+				drop(sdl.EVENT_DROP_COMPLETE, "")
+			}
+			drop(sdl.EVENT_DROP_BEGIN, "")
+			drop(sdl.EVENT_DROP_POSITION, "")
+			drop(sdl.EVENT_DROP_FILE, "/own")
+			drop(sdl.EVENT_DROP_COMPLETE, "")
 			a.Quit()
 			return nil
 		})
-		if err == nil && fmt.Sprint(got) != "[0 30 40 [/a b /한] 3 30 40 []]" {
+		own := " 0 30 40 [/own] 1 30 40 [] 2 0 0 []"
+		if err == nil && fmt.Sprint(got) != "[0 30 40 [/a b /한] 3 30 40 []"+own+own+" 0 30 40 [/own] 3 30 40 []]" {
 			return fmt.Errorf("events %q", got)
 		}
 		return err

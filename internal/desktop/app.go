@@ -32,6 +32,9 @@ type App struct {
 
 	accessibility appAccessibility
 
+	drag  *fileDrag // in progress, or nil
+	modal func()    // runs once after the current events and may take long, or nil
+
 	openDialogs int
 	freeDialogs []*dialogCallback
 
@@ -83,6 +86,10 @@ func Run(start func(*App) error) error {
 		a.drawWindows()
 		if !a.quit {
 			a.handleEvents()
+		}
+		if run := a.modal; run != nil && !a.quit {
+			a.modal = nil
+			run()
 		}
 	}
 	return nil
@@ -215,7 +222,7 @@ func (a *App) handle(e *sdl.Event) {
 	case sdl.EVENT_TEXT_EDITING:
 		edit := e.TextEditingEvent()
 		w.composing(edit.Text, int(edit.Start), int(edit.Length))
-	case sdl.EVENT_DROP_BEGIN, sdl.EVENT_DROP_FILE, sdl.EVENT_DROP_COMPLETE:
+	case sdl.EVENT_DROP_BEGIN, sdl.EVENT_DROP_POSITION, sdl.EVENT_DROP_FILE, sdl.EVENT_DROP_COMPLETE:
 		w.fileDrop(e.DropEvent())
 	}
 }

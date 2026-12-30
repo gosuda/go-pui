@@ -37,6 +37,8 @@ type Window struct {
 	pinched  pinchScale
 	dropped  []string // files of the current drop
 
+	filesInside bool // a drag of this app is over the window
+
 	accessibility windowAccessibility
 
 	minWidth, minHeight float64            // in points, or zero
