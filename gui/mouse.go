@@ -114,6 +114,8 @@ type mouseState struct {
 	dragPress  *dragPress  // nil unless a press can become a drag
 	drag       *activeDrag // nil if nothing is dragged
 	dropTarget elementKey  // the element that would get the dragged value, or 0
+
+	scrollbar *scrollbarDrag // nil unless the user drags a scrollbar
 }
 
 // hit returns the hitboxes under the pointer, from front to back.
@@ -144,7 +146,11 @@ func (m *mouseState) updateHover() bool {
 	if m.drag != nil {
 		cursor = m.drag.cursor
 	}
-	for _, h := range m.hit() {
+	hit := m.hit()
+	if m.scrollbar != nil {
+		hit = nil
+	}
+	for _, h := range hit {
 		if cursor == nil {
 			cursor = h.cursor
 		}
@@ -186,7 +192,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	case macos.MouseDown:
 		event := MouseDownEvent{Button: button, Position: m.position, Modifiers: modifiers, ClickCount: e.Clicks}
 		if button == LeftButton { // the release of an earlier press can be lost
-			m.dragPress = nil
+			m.dragPress, m.scrollbar = nil, nil
 			w.StopDrag()
 		}
 		w.bubble(hit, func(h hitbox) {
@@ -226,6 +232,10 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			drag = m.drag
 			m.dragPress = nil
 			w.StopDrag()
+			if m.scrollbar != nil {
+				m.scrollbar = nil
+				break
+			}
 		}
 		w.bubble(hit, func(h hitbox) {
 			if drag != nil && h.acceptsDrop(drag.value) {
@@ -245,6 +255,11 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 	case macos.MouseMove:
 		event := MouseMoveEvent{Pressed: button, Position: m.position, Modifiers: modifiers}
 		if button == LeftButton {
+			if m.scrollbar != nil {
+				m.scrollbar.moveTo(m.position)
+				w.Refresh()
+				break
+			}
 			w.moveDrag(event)
 		}
 		w.bubble(hit, func(h hitbox) { send(w, h.mouseMove, event) })
