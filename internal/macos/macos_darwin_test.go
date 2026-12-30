@@ -105,79 +105,6 @@ var scenarios = map[string]func() error{
 		}
 		return err
 	},
-	"mouse events reach the window": func() error {
-		var got []MouseEvent
-		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("mouse", 300, 200)
-			if err != nil {
-				return err
-			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
-			if !objc.Send[bool](w.view, sel("acceptsFirstMouse:"), objc.ID(0)) {
-				return errors.New("the first click is ignored")
-			}
-			if n := objc.Send[uint](w.view.Send(sel("trackingAreas")), sel("count")); n != 1 {
-				return fmt.Errorf("%d tracking areas", n)
-			}
-			number := objc.Send[int](w.native, sel("windowNumber"))
-			send := func(method string, kind, flags uint, clicks int) {
-				w.view.Send(sel(method), class("NSEvent").Send(
-					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
-					kind, point{30, 150}, flags, float64(0), number, objc.ID(0), 0, clicks, float32(1)))
-			}
-			send("mouseMoved:", eventMouseMoved, 0, 0)
-			send("mouseDown:", eventLeftMouseDown, modifierShift|modifierCommand, 2)
-			send("mouseDragged:", eventLeftMouseDragged, modifierOption, 0)
-			send("mouseUp:", eventLeftMouseUp, modifierFunction, 2)
-			send("mouseDown:", eventLeftMouseDown, modifierControl, 2)
-			app.Quit()
-			return nil
-		})
-		want := []MouseEvent{
-			{Kind: MouseMove, X: 30, Y: 50, Button: -1},
-			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Shift: true, Platform: true}},
-			{Kind: MouseMove, X: 30, Y: 50, Modifiers: Modifiers{Alt: true}},
-			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Function: true}},
-			{Kind: MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
-		}
-		if err == nil && !slices.Equal(got, want) {
-			return fmt.Errorf("got %+v", got)
-		}
-		return err
-	},
-	"scroll events reach the window": func() error {
-		var got []MouseEvent
-		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("scroll", 300, 200)
-			if err != nil {
-				return err
-			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
-			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
-			if err != nil {
-				return err
-			}
-			var newScroll func(source uintptr, unit, wheels uint32, y, x, z int32) uintptr
-			purego.RegisterLibFunc(&newScroll, lib, "CGEventCreateScrollWheelEvent2")
-			const pixels, lines = 0, 1
-			send := func(unit uint32, x, y int32) {
-				w.view.Send(sel("scrollWheel:"), class("NSEvent").Send(sel("eventWithCGEvent:"), newScroll(0, unit, 2, y, x, 0)))
-			}
-			send(pixels, 3, -20)
-			send(lines, 0, -1)
-			send(pixels, 0, 0)
-			app.Quit()
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
-			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
-			return fmt.Errorf("got %+v", got)
-		}
-		return nil
-	},
 	"dragged files reach the window": func() error {
 		dir, err := os.MkdirTemp("", "go-pui")
 		if err != nil {
@@ -291,6 +218,79 @@ var scenarios = map[string]func() error{
 		}
 		if fmt.Sprint(results) != "[0 1 1 1 0 0]" {
 			return fmt.Errorf("answers %v", results)
+		}
+		return nil
+	},
+	"mouse events reach the window": func() error {
+		var got []MouseEvent
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("mouse", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			if !objc.Send[bool](w.view, sel("acceptsFirstMouse:"), objc.ID(0)) {
+				return errors.New("the first click is ignored")
+			}
+			if n := objc.Send[uint](w.view.Send(sel("trackingAreas")), sel("count")); n != 1 {
+				return fmt.Errorf("%d tracking areas", n)
+			}
+			number := objc.Send[int](w.native, sel("windowNumber"))
+			send := func(method string, kind, flags uint, clicks int) {
+				w.view.Send(sel(method), class("NSEvent").Send(
+					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+					kind, point{30, 150}, flags, float64(0), number, objc.ID(0), 0, clicks, float32(1)))
+			}
+			send("mouseMoved:", eventMouseMoved, 0, 0)
+			send("mouseDown:", eventLeftMouseDown, modifierShift|modifierCommand, 2)
+			send("mouseDragged:", eventLeftMouseDragged, modifierOption, 0)
+			send("mouseUp:", eventLeftMouseUp, modifierFunction, 2)
+			send("mouseDown:", eventLeftMouseDown, modifierControl, 2)
+			app.Quit()
+			return nil
+		})
+		want := []MouseEvent{
+			{Kind: MouseMove, X: 30, Y: 50, Button: -1},
+			{Kind: MouseDown, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Shift: true, Platform: true}},
+			{Kind: MouseMove, X: 30, Y: 50, Modifiers: Modifiers{Alt: true}},
+			{Kind: MouseUp, X: 30, Y: 50, Clicks: 2, Modifiers: Modifiers{Function: true}},
+			{Kind: MouseDown, X: 30, Y: 50, Button: 1, Clicks: 1},
+		}
+		if err == nil && !slices.Equal(got, want) {
+			return fmt.Errorf("got %+v", got)
+		}
+		return err
+	},
+	"scroll events reach the window": func() error {
+		var got []MouseEvent
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("scroll", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
+			if err != nil {
+				return err
+			}
+			var newScroll func(source uintptr, unit, wheels uint32, y, x, z int32) uintptr
+			purego.RegisterLibFunc(&newScroll, lib, "CGEventCreateScrollWheelEvent2")
+			const pixels, lines = 0, 1
+			send := func(unit uint32, x, y int32) {
+				w.view.Send(sel("scrollWheel:"), class("NSEvent").Send(sel("eventWithCGEvent:"), newScroll(0, unit, 2, y, x, 0)))
+			}
+			send(pixels, 3, -20)
+			send(lines, 0, -1)
+			send(pixels, 0, 0)
+			app.Quit()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
+			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
+			return fmt.Errorf("got %+v", got)
 		}
 		return nil
 	},
