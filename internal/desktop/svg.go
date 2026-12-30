@@ -70,7 +70,7 @@ func SVGSize(data []byte) (width, height float64, err error) {
 }
 
 // RasterizeSVG draws an SVG stretched to the given size. The pixels are RGBA
-// with premultiplied alpha. Text in the SVG is left out.
+// with premultiplied alpha.
 func RasterizeSVG(data []byte, width, height int) ([]byte, error) {
 	if min(width, height) <= 0 || max(width, height) > maxTextureSize {
 		return nil, fmt.Errorf("cannot draw an SVG with %dx%d pixels", width, height)
@@ -93,6 +93,7 @@ func parseSVG(data []byte) (*svg.Tree, error) {
 	return svg.FromData(data,
 		// Without a size of its own, an SVG is an error instead of 100x100.
 		svg.WithDefaultSize(svg.Size{}),
+		svg.WithFontResolver(systemSVGFonts),
 		// An SVG must not read other files.
 		svg.WithImageHrefResolver(svg.ImageHrefResolver{
 			ResolveString: func(string) (svg.ImageKind, bool) { return nil, false },
