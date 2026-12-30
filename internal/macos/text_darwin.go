@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math"
 	"runtime"
+	"sync"
 	"unicode/utf16"
 	"unsafe"
 
@@ -80,7 +81,7 @@ var (
 	fontAttribute, paragraphs objc.ID // attribute names
 )
 
-func loadCoreText() error {
+var loadCoreText = sync.OnceValue(func() error {
 	const frameworks = "/System/Library/Frameworks/"
 	for _, f := range []struct {
 		path      string
@@ -136,7 +137,7 @@ func loadCoreText() error {
 	fontAttribute = nsString("NSFont").Send(sel("retain"))
 	paragraphs = nsString("NSParagraphStyle").Send(sel("retain"))
 	return nil
-}
+})
 
 type sizedFont struct {
 	text.Font

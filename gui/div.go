@@ -38,6 +38,9 @@ type DivElement struct {
 
 	image *Image // nil unless the element is an Img
 	fit   ObjectFit
+	icon  *SVG // nil unless the element is an Icon
+	// natural is the size of the image or icon, and zero for other elements.
+	natural Size
 
 	scrollbar Color // of the thumb; none if transparent
 
@@ -74,19 +77,20 @@ func (d *DivElement) build(parent builder) box {
 		set(&parent.style)
 	}
 	scroll := d.scrollHandle(w, key, &parent.style)
+	color := parent.style.color
 	b := box{scroll: scroll, paint: func(c *Canvas, bounds Bounds, _ Pixels, children func(*Canvas)) {
 		if d.invisible || d.layout.Display == layout.DisplayNone {
 			return
 		}
 		if w == nil {
-			d.paint(c, bounds, children)
+			d.paint(c, bounds, color, children)
 			return
 		}
 		if scroll != nil || d.interactivity.needsHitbox() {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
 			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, bounds, area, scroll})
 		}
-		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, children) })
+		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, color, children) })
 		if scroll != nil && d.scrollbar.A > 0 {
 			w.paintScrollbars(c.faded(d.opacity), scroll, key, d.overflowBounds(bounds), d.scrollbar)
 		}
@@ -136,13 +140,13 @@ func (d *DivElement) layoutStyle(scale float32) layout.Style {
 	style.MaxSize = size(d.maxSize, layout.Auto)
 	style.Gap = size(d.gap, zero)
 	style.FlexBasis = length(d.basis, layout.Auto)
-	if d.image != nil {
+	if d.natural != (Size{}) {
 		d.sizeToImage(&style, scale)
 	}
 	return style
 }
 
-func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
+func (d *DivElement) paint(c *Canvas, bounds Bounds, textColor Color, children func(*Canvas)) {
 	c = c.faded(d.opacity)
 	limit := max(0, min(bounds.Size.Width, bounds.Size.Height)/2)
 	radii := Corners{
@@ -157,6 +161,9 @@ func (d *DivElement) paint(c *Canvas, bounds Bounds, children func(*Canvas)) {
 	c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
 	if d.image != nil {
 		c.PaintImage(d.image, bounds, d.fit, radii)
+	}
+	if d.icon != nil {
+		c.PaintIcon(d.icon, bounds, textColor)
 	}
 	if d.layout.Overflow.X == layout.Visible {
 		children(c)
