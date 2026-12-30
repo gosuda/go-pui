@@ -40,6 +40,23 @@ func (d *DivElement) OnDrag[T any](value T, preview func(value T) Element) *DivE
 	return d
 }
 
+// DragFiles lets the user drop a T dragged from the element on other apps, as
+// copies of the files that paths returns. Paths that are not absolute are left out.
+//
+// When the pointer leaves the window, paths is called once and macOS takes over
+// the drag, unless there are no paths. Icons of the files then replace the
+// preview. Over this window the drag still has its value, and over other windows
+// of the app it has FilePaths.
+func (d *DivElement) DragFiles[T any](paths func(value T) FilePaths) *DivElement {
+	d.interactivity.dragFiles = func(value any) FilePaths {
+		if value, ok := value.(T); ok {
+			return paths(value)
+		}
+		return nil
+	}
+	return d
+}
+
 // OnDragMove calls fn when the pointer moves while a T is dragged, even outside
 // the element.
 func (d *DivElement) OnDragMove[T any](fn func(e DragMoveEvent[T], w *Window, cx *App)) *DivElement {
@@ -96,6 +113,7 @@ func (w *Window) Dragged() any {
 
 // StopDrag ends a drag without dropping the value.
 func (w *Window) StopDrag() {
+	w.mouse.systemDrag = nil
 	if w.mouse.drag != nil {
 		w.mouse.drag = nil
 		w.Refresh()
@@ -121,8 +139,9 @@ type dragPress struct {
 // activeDrag is a drag in progress.
 type activeDrag struct {
 	*dragSource
-	offset Point        // from the preview to the pointer
-	cursor *CursorStyle // nil if not set
+	offset Point                     // from the preview to the pointer
+	cursor *CursorStyle              // nil if not set
+	files  func(value any) FilePaths // nil unless other apps can still get the value
 }
 
 func (i *interactivity) acceptsDrop(value any) bool {
@@ -139,7 +158,7 @@ func (w *Window) moveDrag(e MouseMoveEvent) {
 		for _, h := range m.hitboxes {
 			if h.key == p.key && h.drag != nil {
 				offset := Point{p.position.X - h.bounds.Origin.X, p.position.Y - h.bounds.Origin.Y}
-				m.drag = &activeDrag{h.drag, offset, h.cursor}
+				m.drag = &activeDrag{h.drag, offset, h.cursor, h.dragFiles}
 				m.pressed, m.active = nil, nil
 			}
 		}
@@ -156,6 +175,23 @@ func (w *Window) moveDrag(e MouseMoveEvent) {
 	}
 }
 
+// leaveWindow hands the drag to macOS if the pointer is outside the window.
+func (w *Window) leaveWindow() {
+	m := &w.mouse
+	p := m.position
+	if m.drag == nil || m.drag.files == nil || w.closed ||
+		p.X >= 0 && p.Y >= 0 && p.X < m.size.Width && p.Y < m.size.Height {
+		return
+	}
+	drag := m.drag
+	files := drag.files(drag.value)
+	drag.files = nil
+	if len(files) > 0 && m.drag == drag && w.dragFiles(files) {
+		m.drag, m.systemDrag = nil, drag
+		w.Refresh()
+	}
+}
+
 // drop gives the value to the listeners of h, and to no other element.
 func (w *Window) drop(h hitbox, value any) {
 	for _, l := range slices.Backward(h.drop) {
@@ -169,7 +205,7 @@ func (w *Window) drop(h hitbox, value any) {
 // paintDrag draws the preview of the dragged value over the content.
 func (w *Window) paintDrag(c *Canvas) {
 	drag := w.mouse.drag
-	if drag == nil || drag.preview == nil {
+	if drag == nil || drag.preview == nil || drag == w.mouse.systemDrag {
 		return
 	}
 	// The preview must not take input from the elements below it.

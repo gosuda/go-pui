@@ -1,8 +1,10 @@
-// Command files lists the files that are dropped on its window.
+// Command files lists the files that are dropped on its window. Drag a row to
+// another app, such as Finder, to copy the file there.
 package main
 
 import (
 	"log"
+	"path/filepath"
 
 	"github.com/gosuda/go-pui/gui"
 )
@@ -10,6 +12,10 @@ import (
 type fileList struct {
 	files gui.FilePaths
 }
+
+// row is the path of a file dragged from the list. It is not a FilePaths, so the
+// list does not take it back.
+type row string
 
 func (l *fileList) Render(_ *gui.Window, cx *gui.Context[fileList]) gui.Element {
 	box := gui.Div().ID("files").Flex().FlexCol().Gap(gui.Px(4)).SizeFull().P(gui.Px(16)).OverflowYScroll().
@@ -23,7 +29,11 @@ func (l *fileList) Render(_ *gui.Window, cx *gui.Context[fileList]) gui.Element 
 		box.Child(gui.Text("Drop files here"))
 	}
 	for _, file := range l.files {
-		box.Child(gui.Div().FlexNone().Child(gui.Text(file)))
+		box.Child(gui.Div().ID(file).FlexNone().Child(gui.Text(file)).
+			OnDrag(row(file), func(r row) gui.Element {
+				return gui.Div().P(gui.Px(6)).Rounded(6).Bg(gui.RGB(0xdbeafe)).Child(gui.Text(filepath.Base(string(r))))
+			}).
+			DragFiles(func(r row) gui.FilePaths { return gui.FilePaths{string(r)} }))
 	}
 	return gui.Div().SizeFull().P(gui.Px(16)).Bg(gui.RGB(0xf3f4f6)).Child(box)
 }

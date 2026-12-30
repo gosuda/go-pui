@@ -37,11 +37,12 @@ type interactivity struct {
 	cursor       *CursorStyle // nil if not set
 	tooltip      *tooltip     // nil if there is none
 
-	drag     *dragSource // nil if the element cannot be dragged
-	dragMove []func(DragMoveEvent[any], *Window, *App)
-	drop     []dropListener
-	canDrop  []func(value any) bool
-	dragOver []func(d *DivElement, value any)
+	drag      *dragSource               // nil if the element cannot be dragged
+	dragFiles func(value any) FilePaths // nil if the value stays in the window
+	dragMove  []func(DragMoveEvent[any], *Window, *App)
+	drop      []dropListener
+	canDrop   []func(value any) bool
+	dragOver  []func(d *DivElement, value any)
 
 	scroll      *ScrollHandle // set by TrackScroll
 	scrollWheel []func(ScrollWheelEvent, *Window, *App)

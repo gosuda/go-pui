@@ -103,6 +103,7 @@ func (d *DivElement) OnClick(fn func(e ClickEvent, w *Window, cx *App)) *DivElem
 type mouseState struct {
 	position Point
 	inside   bool
+	size     Size // of the window
 	scale    float32
 	hitboxes []hitbox // from back to front
 	hovered  map[elementKey]bool
@@ -113,6 +114,7 @@ type mouseState struct {
 
 	dragPress  *dragPress  // nil unless a press can become a drag
 	drag       *activeDrag // nil if nothing is dragged
+	systemDrag *activeDrag // the drag that other apps can take, or nil
 	dropTarget elementKey  // the element that would get the dragged value, or 0
 
 	scrollbar *scrollbarDrag // nil unless the user drags a scrollbar
@@ -264,6 +266,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 				break
 			}
 			w.moveDrag(event)
+			w.leaveWindow()
 		}
 		w.bubble(hit, func(h hitbox) { send(w, h.mouseMove, event) })
 	case macos.MouseScroll:

@@ -18,18 +18,23 @@ import "github.com/gosuda/go-pui/internal/macos"
 // opens the file, but normalize it before comparing it with other text.
 type FilePaths []string
 
-// handleFiles handles files dragged from another app, and reports whether an
-// element takes them.
+// handleFiles handles files dragged from another app or with DragFiles, and
+// reports whether an element takes them.
 func (w *Window) handleFiles(e macos.FileEvent) bool {
 	m := &w.mouse
 	w.app.stopped, w.prevented = false, false
 	if e.Kind == macos.FilesEntered {
 		m.dragPress, m.pressed, m.active = nil, nil, nil
-		m.drag = &activeDrag{dragSource: &dragSource{value: FilePaths(e.Paths)}}
+		m.drag = m.systemDrag // back from outside the window
+		if m.drag == nil {
+			m.drag = &activeDrag{dragSource: &dragSource{value: FilePaths(e.Paths)}}
+		}
 		w.Refresh()
 	}
-	files, ok := w.Dragged().(FilePaths)
-	if !ok { // dropped already, or a listener stopped the drag
+	if e.Kind == macos.FilesEnded {
+		w.StopDrag()
+	}
+	if m.drag == nil { // dropped already, or a listener stopped the drag
 		return false
 	}
 	position := Point{Pixels(e.X), Pixels(e.Y)}
@@ -42,14 +47,16 @@ func (w *Window) handleFiles(e macos.FileEvent) bool {
 	accepted := false
 	switch {
 	case e.Kind == macos.FilesLeft:
-		w.StopDrag()
+		m.drag = nil
+		w.Refresh()
 	case e.Kind == macos.FilesDropped:
+		value := m.drag.value
 		hit := m.hit()
 		w.StopDrag()
 		w.bubble(hit, func(h hitbox) {
-			if h.acceptsDrop(files) {
+			if h.acceptsDrop(value) {
 				accepted = true
-				w.drop(h, files)
+				w.drop(h, value)
 			}
 		})
 	case moved:

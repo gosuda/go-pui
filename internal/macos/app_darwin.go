@@ -39,6 +39,8 @@ type App struct {
 	startErr   error
 	windows    map[objc.ID]*Window // by NSWindow
 	views      map[objc.ID]*Window // by content view
+
+	dragSource *Window // that started the current drag with DragFiles, or nil
 }
 
 // AppKit has one application per process, so its delegate callbacks find it here.
@@ -65,10 +67,12 @@ func Run(start func(*App) error) error {
 		return errors.New("Run can only be called once per process")
 	}
 
-	delegateClass, err := objc.RegisterClass("GoPUIDelegate", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
+	delegateMethods := []objc.MethodDef{
 		{Cmd: sel("applicationDidFinishLaunching:"), Fn: didFinishLaunching},
 		{Cmd: sel("windowWillClose:"), Fn: windowWillClose},
-	})
+	}
+	delegateMethods = append(delegateMethods, dragSourceMethods()...)
+	delegateClass, err := objc.RegisterClass("GoPUIDelegate", objc.GetClass("NSObject"), nil, nil, delegateMethods)
 	if err != nil {
 		return fmt.Errorf("register delegate: %w", err)
 	}
