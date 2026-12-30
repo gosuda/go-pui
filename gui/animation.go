@@ -81,10 +81,13 @@ type animations struct {
 	now     time.Time           // the same for the whole frame
 	reduced bool                // the user wants less motion
 	running bool                // the current frame needs another one
+
+	next     time.Duration // until a visible GIF changes, or 0
+	stopNext func()        // nil unless a frame is scheduled for that
 }
 
 func (a *animations) beginFrame(reduced bool) {
-	a.now, a.reduced, a.running = time.Now(), reduced, false
+	a.now, a.reduced, a.running, a.next = time.Now(), reduced, false, 0
 	clear(a.shown)
 }
 
