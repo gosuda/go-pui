@@ -8,8 +8,9 @@ The design of go-pui is based on GPUI, and go-pui includes code ported from it
 Copyright 2022 - 2025 Zed Industries, Inc.
 Licensed under the Apache License, Version 2.0.
 
-The shadow shader in internal/macos/shaders.metal includes the blurred rounded
-rectangle approximation by Raph Levien, obtained through GPUI
+The shadow shaders in internal/macos/shaders.metal and
+internal/desktop/shaders/shadow.glsl include the blurred rounded rectangle
+approximation by Raph Levien, obtained through GPUI
 (https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html).
 Licensed under the Apache License, Version 2.0.
 See third_party/licenses/raphlinus.github.io/LICENSE.
