@@ -20,3 +20,9 @@ Copyright (c) 2018 Visly Inc.
 Copyright (c) 2026 Taffy Authors
 Licensed under the MIT License.
 See third_party/licenses/taffy/LICENSE.
+
+The gesture phases in gui/gesture.go and internal/macos/events_darwin.go are
+based on the TouchPhase enum of winit, obtained through GPUI
+(https://github.com/rust-windowing/winit).
+Licensed under the Apache License, Version 2.0.
+See third_party/licenses/winit/LICENSE.

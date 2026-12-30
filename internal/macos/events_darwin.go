@@ -23,6 +23,9 @@ const (
 )
 
 // Phase says where in a trackpad gesture an event belongs.
+//
+// It follows GPUI's TouchPhase, which is based on the winit enum of the same
+// name (https://github.com/rust-windowing/winit), licensed under Apache-2.0.
 type Phase int
 
 const (
