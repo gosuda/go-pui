@@ -85,6 +85,7 @@ func (v *animatedView) Render(w *Window, cx *Context[animatedView]) Element {
 func animationScenario() error {
 	v := &animatedView{}
 	err := Run(func(cx *App) error {
+		cx.reduceMotion = nil // whatever this machine is set to
 		w, err := OpenWindow(cx, WindowOptions{Size: Size{200, 100}}, func(*Context[animatedView]) *animatedView { return v })
 		if err != nil {
 			return err
