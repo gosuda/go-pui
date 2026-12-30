@@ -7,6 +7,7 @@ import (
 	"math"
 	"os/exec"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -103,7 +104,11 @@ func restoreScenario() error {
 				if got := plain.State(); !near(got, want) {
 					fail("restored %+v, want %+v", got, want)
 				}
-				if got := centered.State(); got.Position.X > 10000 || got.Size != want.Size {
+				got := centered.State()
+				if got.Size != want.Size || !slices.ContainsFunc(displays, func(d Display) bool {
+					middle := d.WorkArea.Origin.X + d.WorkArea.Size.Width/2
+					return math.Abs(float64(got.Position.X+got.Size.Width/2-middle)) <= 20
+				}) {
 					fail("a window of a lost screen is at %+v", got)
 				}
 				if got := small.State().Size; got != (Size{300, 160}) {
@@ -116,12 +121,17 @@ func restoreScenario() error {
 					fail("maximized %+v, want %+v", got, large)
 				}
 				maximized.SetMaximized(false)
+				plain.SetSize(Size{260, 170})
 			})
 		})
-		time.AfterFunc(3*time.Second, func() {
+		time.AfterFunc(2500*time.Millisecond, func() { cx.Dispatch(func() { plain.SetMaximized(true) }) })
+		time.AfterFunc(4*time.Second, func() {
 			cx.Dispatch(func() {
 				if got := maximized.State(); !near(got, want) {
 					fail("no longer maximized %+v, want %+v", got, want)
+				}
+				if got := plain.State(); !got.Maximized || got.Size != (Size{260, 170}) {
+					fail("maximized after a new size: %+v", got)
 				}
 				before := maximized.State()
 				maximized.Close()

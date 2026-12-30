@@ -72,7 +72,6 @@ func (w *Window) Minimize() {
 
 // SetMaximized maximizes the window or restores its size.
 func (w *Window) SetMaximized(maximized bool) {
-	w.keepNormal()
 	w.change("maximize the window", func() error {
 		if maximized {
 			return w.native.Maximize()
@@ -89,7 +88,6 @@ func (w *Window) IsMaximized() bool { return w.has(sdl.WINDOW_MAXIMIZED) }
 
 // SetFullscreen starts or ends full screen.
 func (w *Window) SetFullscreen(fullscreen bool) {
-	w.keepNormal()
 	w.change("change full screen", func() error { return w.native.SetFullscreen(fullscreen) })
 }
 
