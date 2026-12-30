@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 
@@ -218,6 +219,7 @@ func (a *App) runDrag(hwnd uintptr, object *dataObject) {
 	// Windows handles no messages, not even those of the timer, until the first
 	// input of the drag. This move does not change the position.
 	mouseEvent.Call(mouseMoves, 0, 0, 0, 0)
+	diagThread.Store(windows.GetCurrentThreadId())
 	var effect uint32
 	result, _, _ := doDragDrop.Call(hwnd, uintptr(unsafe.Pointer(object)), uintptr(unsafe.Pointer(s)), dropEffectCopy, uintptr(unsafe.Pointer(&effect)))
 	if timer != 0 {
@@ -235,6 +237,8 @@ func (a *App) runDrag(hwnd uintptr, object *dataObject) {
 	}
 }
 
+var diagStep, diagContinue, diagThread atomic.Uint32
+
 func queryDropSource(this uintptr, id *windows.GUID, out *uintptr) uintptr {
 	if *id != unknownID && *id != dropSourceID {
 		*out = 0
@@ -246,6 +250,7 @@ func queryDropSource(this uintptr, id *windows.GUID, out *uintptr) uintptr {
 
 // continueDrag decides what happens after a change of the mouse or keyboard.
 func continueDrag(_ uintptr, escape int32, keys uint32) uintptr {
+	diagContinue.Add(1)
 	switch {
 	case escape != 0 || dropSource.app == nil || dropSource.app.quit:
 		return dragCancel
@@ -257,6 +262,7 @@ func continueDrag(_ uintptr, escape int32, keys uint32) uintptr {
 
 // dragStep does what the event loop does between two waits.
 func dragStep(_ uintptr, _ uint32, _ uintptr, _ uint32) uintptr {
+	diagStep.Add(1)
 	s := &dropSource
 	a := s.app
 	if a == nil || s.inStep { // a function called below can handle messages too
