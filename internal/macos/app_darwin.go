@@ -42,6 +42,8 @@ type App struct {
 
 	menus menuBar
 
+	onDarkMode func()
+
 	dragSource *Window // that started the current drag with DragFiles, or nil
 }
 
@@ -73,6 +75,7 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("applicationDidFinishLaunching:"), Fn: didFinishLaunching},
 		{Cmd: sel("windowShouldClose:"), Fn: windowShouldClose},
 		{Cmd: sel("windowWillClose:"), Fn: windowWillClose},
+		{Cmd: sel("observeValueForKeyPath:ofObject:change:context:"), Fn: observeValue},
 	}
 	delegateMethods = append(delegateMethods, dragSourceMethods()...)
 	delegateMethods = append(delegateMethods, windowStateMethods()...)
