@@ -93,6 +93,43 @@ func init() {
 		}
 		return nil
 	}
+	scenarios["a short click under Openbox is one click"] = func() error {
+		manager := exec.Command("openbox")
+		if err := manager.Start(); err != nil {
+			return err
+		}
+		defer func() { _ = manager.Process.Kill(); _ = manager.Wait() }()
+		var got []string
+		var failed error
+		err := Run(func(a *App) error {
+			w, err := a.OpenWindow("click", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e platform.MouseEvent) {
+				if e.Kind == platform.MouseDown || e.Kind == platform.MouseUp {
+					got = append(got, fmt.Sprint(e.Kind, e.Button, e.Clicks))
+				}
+			})
+			time.AfterFunc(time.Second, func() {
+				out, err := exec.Command("sh", "-c", `id=$(xdotool search --name '^click$' | tail -n 1) && xdotool mousemove --window $id 40 30 \
+					sleep 0.2 click 1 sleep 1 click 1 sleep 0.1 click 1 sleep 0.5`).CombinedOutput()
+				if err != nil {
+					failed = fmt.Errorf("xdotool: %w: %s", err, out)
+				}
+				a.Dispatch(a.Quit)
+			})
+			return nil
+		})
+		if err = errors.Join(err, failed); err != nil {
+			return err
+		}
+		// One click, then a double click.
+		if want := []string{"0 0 1", "1 0 1", "0 0 1", "1 0 1", "0 0 2", "1 0 2"}; fmt.Sprint(got) != fmt.Sprint(want) {
+			return fmt.Errorf("events %q, want %q", got, want)
+		}
+		return nil
+	}
 	scenarios["interrupt"] = func() error {
 		return Run(func(a *App) error {
 			time.AfterFunc(200*time.Millisecond, func() { _ = syscall.Kill(os.Getpid(), syscall.SIGINT) })
