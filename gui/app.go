@@ -31,6 +31,9 @@ type App struct {
 	after func(d time.Duration, fn func()) (cancel func())
 	// reduceMotion reports whether the user wants less motion. Nil means no.
 	reduceMotion func() bool
+
+	dark   bool // the system is set to dark mode
+	onDark []func(dark bool, cx *App)
 }
 
 // Run starts the application, calls start once it has launched, and blocks
@@ -40,6 +43,8 @@ func Run(start func(cx *App) error) error {
 	return system.Run(func(native *system.App) error {
 		cx := &App{native: native, windows: make(map[*system.Window]*Window)}
 		cx.after, cx.reduceMotion = cx.startTimer, native.ReduceMotion
+		cx.dark = native.DarkMode()
+		native.OnDarkModeChange(func() { cx.update(func() { cx.setDarkMode(native.DarkMode()) }) })
 		var err error
 		cx.update(func() { err = start(cx) })
 		return err

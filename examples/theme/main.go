@@ -1,5 +1,5 @@
-// Command theme shows two windows that share a theme. A click in either of them
-// switches both.
+// Command theme shows two windows that share a theme. It follows the dark mode of
+// the system, and a click in either of them switches both.
 package main
 
 import (
@@ -17,6 +17,13 @@ var (
 	light = theme{"Light", gui.RGB(0xf9fafb), gui.RGB(0x111827)}
 	dark  = theme{"Dark", gui.RGB(0x111827), gui.RGB(0xf9fafb)}
 )
+
+func systemTheme(cx *gui.App) theme {
+	if cx.DarkMode() {
+		return dark
+	}
+	return light
+}
 
 type page struct{}
 
@@ -38,7 +45,8 @@ func (*page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
-		cx.SetGlobal(light)
+		cx.SetGlobal(systemTheme(cx))
+		cx.OnDarkModeChange(func(_ bool, cx *gui.App) { cx.SetGlobal(systemTheme(cx)) })
 		open := 0
 		for _, title := range []string{"Theme 1", "Theme 2"} {
 			w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: title, Size: gui.Size{Width: 320, Height: 200}},

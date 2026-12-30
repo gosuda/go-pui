@@ -152,7 +152,20 @@ func (w *Window) paintPrompt(c *Canvas) (covered []hitbox) {
 	return covered
 }
 
+// promptColors are the colors of a prompt, apart from those that are the same
+// in dark mode.
+type promptColors struct{ panel, text, detail, border, button, hover Color }
+
+var (
+	lightPrompt = promptColors{RGB(0xffffff), RGB(0x111827), RGB(0x4b5563), RGB(0xd1d5db), RGB(0xffffff), RGB(0xf3f4f6)}
+	darkPrompt  = promptColors{RGB(0x1f2937), RGB(0xf9fafb), RGB(0xd1d5db), RGB(0x4b5563), RGB(0x374151), RGB(0x4b5563)}
+)
+
 func (p *prompt) element(w *Window) Element {
+	colors := lightPrompt
+	if w.app.dark {
+		colors = darkPrompt
+	}
 	header := Div().Flex().ItemsCenter().Gap(Px(12))
 	if p.level != PromptInfo {
 		color := RGB(0xd97706)
@@ -166,11 +179,11 @@ func (p *prompt) element(w *Window) Element {
 
 	buttons := Div().Flex().FlexNone().FlexWrap().JustifyEnd().Gap(Px(8))
 	for i, b := range p.buttons {
-		background, hover, color := RGB(0xffffff), RGB(0xf3f4f6), RGB(0x111827)
+		background, hover, color := colors.button, colors.hover, colors.text
 		if i == 0 {
 			background, hover, color = RGB(0x2563eb), RGB(0x1d4ed8), RGB(0xffffff)
 		}
-		buttons.Child(Div().Px(Px(16)).Py(Px(6)).Rounded(6).Border(2).BorderColor(RGB(0xd1d5db)).
+		buttons.Child(Div().Px(Px(16)).Py(Px(6)).Rounded(6).Border(2).BorderColor(colors.border).
 			Bg(background).TextColor(color).TextSm().
 			Hover(func(d *DivElement) { d.Bg(hover) }).
 			TrackFocus(p.focus[i]).TabIndex(0).
@@ -180,11 +193,11 @@ func (p *prompt) element(w *Window) Element {
 	}
 
 	panel := Div().Flex().FlexCol().Gap(Px(16)).W(Px(420)).MaxW(Relative(1)).MaxH(Relative(1)).P(Px(20)).
-		Rounded(12).Bg(RGB(0xffffff)).TextColor(RGB(0x111827)).
+		Rounded(12).Bg(colors.panel).TextColor(colors.text).
 		Child(header)
 	if p.detail != "" {
 		panel.Child(Div().MinH(Px(0)).OverflowYScroll().TrackScroll(&p.scroll).
-			TextSm().TextColor(RGB(0x4b5563)).Child(Text(p.detail)))
+			TextSm().TextColor(colors.detail).Child(Text(p.detail)))
 	}
 	panel.Child(buttons)
 

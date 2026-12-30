@@ -210,7 +210,7 @@ func promptScenario() error {
 }
 
 func TestMain(m *testing.M) {
-	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario, "restore": restoreScenario, "prompt": promptScenario}
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario, "restore": restoreScenario, "prompt": promptScenario, "dark mode": darkModeScenario}
 	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
 		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)

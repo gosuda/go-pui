@@ -27,6 +27,8 @@ type App struct {
 	cursors  map[sdl.SystemCursor]*sdl.Cursor
 	quit     bool
 
+	onDarkMode func()
+
 	openDialogs int
 	freeDialogs []*dialogCallback
 
@@ -164,6 +166,10 @@ func (a *App) handleEvents() {
 func (a *App) handle(e *sdl.Event) {
 	if e.Type == sdl.EVENT_QUIT {
 		a.Quit()
+		return
+	}
+	if e.Type == sdl.EVENT_SYSTEM_THEME_CHANGED && a.onDarkMode != nil {
+		a.onDarkMode()
 		return
 	}
 	w := a.windows[windowOf(e)]
