@@ -171,7 +171,7 @@ func (a *App) handle(e *sdl.Event) {
 		sdl.EVENT_WINDOW_ENTER_FULLSCREEN, sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
 		w.Refresh()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
-		w.Close()
+		w.RequestClose()
 	case sdl.EVENT_WINDOW_MOUSE_ENTER:
 		w.showCursor()
 	case sdl.EVENT_WINDOW_MOUSE_LEAVE:

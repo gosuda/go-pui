@@ -16,14 +16,15 @@ import (
 
 // Window is a native window.
 type Window struct {
-	app     *App
-	native  *sdl.Window // nil once closed
-	id      sdl.WindowID
-	onClose func()
-	onDraw  platform.DrawFunc
-	onMouse func(platform.MouseEvent)
-	onKey   func(platform.KeyEvent) bool
-	onFiles func(platform.FileEvent) bool
+	app      *App
+	native   *sdl.Window // nil once closed
+	id       sdl.WindowID
+	canClose func() bool // nil means yes
+	onClose  func()
+	onDraw   platform.DrawFunc
+	onMouse  func(platform.MouseEvent)
+	onKey    func(platform.KeyEvent) bool
+	onFiles  func(platform.FileEvent) bool
 
 	input    platform.InputHandler
 	skipText bool   // the last key was used up, so its text must not be typed
@@ -130,6 +131,17 @@ func (w *Window) Refresh() { w.refresh = true }
 // RequestFrame requests a new frame at the next refresh of the display. Unlike
 // Refresh, it can be called while the window is drawn. Requests are combined.
 func (w *Window) RequestFrame() { w.frameRequested = true }
+
+// OnCloseRequest sets the function that decides whether the user may close the
+// window. Close does not call it.
+func (w *Window) OnCloseRequest(fn func() bool) { w.canClose = fn }
+
+// RequestClose does what the close button of the window does.
+func (w *Window) RequestClose() {
+	if w.native != nil && (w.canClose == nil || w.canClose()) {
+		w.Close()
+	}
+}
 
 // OnClose sets the function called when the window closes.
 func (w *Window) OnClose(fn func()) { w.onClose = fn }
