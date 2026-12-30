@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 
@@ -213,6 +215,9 @@ func (a *App) runDrag(hwnd uintptr, object *dataObject) {
 	if timer == 0 {
 		slog.Error("go-pui: draw during a drag", "error", err)
 	}
+	diagThread.Store(uint32(windows.GetCurrentThreadId()))
+	setTimer.Call(hwnd, 0x7177, dragStepTime, windows.NewCallback(func(uintptr, uint32, uintptr, uint32) uintptr { diagWindow.Add(1); return 0 }))
+	defer killTimer.Call(hwnd, 0x7177)
 	var effect uint32
 	result, _, _ := doDragDrop.Call(hwnd, uintptr(unsafe.Pointer(object)), uintptr(unsafe.Pointer(s)), dropEffectCopy, uintptr(unsafe.Pointer(&effect)))
 	if timer != 0 {
@@ -230,7 +235,14 @@ func (a *App) runDrag(hwnd uintptr, object *dataObject) {
 	}
 }
 
+var (
+	diagStep, diagWindow, diagContinue, diagQuery, diagThread atomic.Uint32
+	diagKeys                                                  atomic.Uint32
+	diagMessages                                              sync.Map
+)
+
 func queryDropSource(this uintptr, id *windows.GUID, out *uintptr) uintptr {
+	diagQuery.Add(1)
 	if *id != unknownID && *id != dropSourceID {
 		*out = 0
 		return resultNoInterface
@@ -241,6 +253,8 @@ func queryDropSource(this uintptr, id *windows.GUID, out *uintptr) uintptr {
 
 // continueDrag decides what happens after a change of the mouse or keyboard.
 func continueDrag(_ uintptr, escape int32, keys uint32) uintptr {
+	diagContinue.Add(1)
+	diagKeys.Store(keys)
 	switch {
 	case escape != 0 || dropSource.app == nil || dropSource.app.quit:
 		return dragCancel
@@ -252,6 +266,7 @@ func continueDrag(_ uintptr, escape int32, keys uint32) uintptr {
 
 // dragStep does what the event loop does between two waits.
 func dragStep(_ uintptr, _ uint32, _ uintptr, _ uint32) uintptr {
+	diagStep.Add(1)
 	s := &dropSource
 	a := s.app
 	if a == nil || s.inStep { // a function called below can handle messages too

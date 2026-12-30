@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -158,6 +159,36 @@ func dragScenario(quit bool) error {
 				select {
 				case <-done:
 				case <-time.After(5 * time.Second):
+					report := func(what string) {
+						var info struct {
+							size, flags                               uint32
+							active, focus, capture, menu, move, caret uintptr
+							rect                                      [4]int32
+						}
+						info.size = uint32(unsafe.Sizeof(info))
+						ok, _, _ := user32.NewProc("GetGUIThreadInfo").Call(uintptr(diagThread.Load()), uintptr(unsafe.Pointer(&info)))
+						var p [2]int32
+						user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
+						button, _, _ := user32.NewProc("GetAsyncKeyState").Call(1)
+						text := ""
+						diagMessages.Range(func(k, v any) bool { text += fmt.Sprintf(" %#x:%d", k, v.(*atomic.Uint32).Load()); return true })
+						fmt.Printf("DIAG %s: thread timer %d, window timer %d, continue %d (keys %#x), query %d, cursor %v, button %#x, info %v %+v, messages%s\n", what,
+							diagStep.Load(), diagWindow.Load(), diagContinue.Load(), diagKeys.Load(), diagQuery.Load(), p, button&0xffff, ok, info, text)
+					}
+					report("stuck")
+					time.Sleep(time.Second)
+					report("a second later")
+					for i := range 5 {
+						mouseEvent.Call(mouseMoves, uintptr(i+1), 0, 0, 0)
+						time.Sleep(100 * time.Millisecond)
+					}
+					report("after moves")
+					user32.NewProc("PostThreadMessageW").Call(uintptr(diagThread.Load()), 0, 0, 0)
+					time.Sleep(200 * time.Millisecond)
+					report("after a thread message")
+					mouseEvent.Call(mouseLeftUp, 0, 0, 0, 0)
+					time.Sleep(500 * time.Millisecond)
+					report("after the release")
 					panic(fmt.Sprintf("the main thread is stuck after %q, in a step: %v", step, dropSource.inStep))
 				}
 			}
