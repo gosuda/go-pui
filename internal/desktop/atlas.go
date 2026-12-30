@@ -19,10 +19,11 @@ const (
 	maxPages       = 16
 )
 
-// atlas keeps the images of glyphs on the GPU.
+// atlas keeps the images of glyphs and icons on the GPU.
 type atlas struct {
 	device  *sdl.GPUDevice
 	tiles   map[text.Raster]scene.Tile
+	icons   map[iconKey]scene.Tile
 	pages   map[bool][]*page // by whether glyphs have their own colors
 	pending []pendingImage
 
@@ -43,7 +44,7 @@ type pendingImage struct {
 }
 
 func newAtlas(device *sdl.GPUDevice) *atlas {
-	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, pages: map[bool][]*page{}}
+	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, icons: map[iconKey]scene.Tile{}, pages: map[bool][]*page{}}
 }
 
 // trim empties an atlas that has grown too large. Call it between frames,
@@ -62,6 +63,7 @@ func (a *atlas) clear() {
 	}
 	clear(a.pages)
 	clear(a.tiles)
+	clear(a.icons)
 	a.pending = nil
 }
 

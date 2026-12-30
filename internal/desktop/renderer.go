@@ -13,6 +13,7 @@ import (
 	"embed"
 	"fmt"
 	"unsafe"
+	"weak"
 
 	"github.com/Zyko0/go-sdl3/sdl"
 
@@ -26,16 +27,19 @@ var shaders embed.FS
 
 type renderer struct {
 	device    *sdl.GPUDevice
-	pipelines [4]*sdl.GPUGraphicsPipeline // by scene.Kind
-	sampler   *sdl.GPUSampler             // SDL needs one, but the shaders read single texels
+	pipelines [5]*sdl.GPUGraphicsPipeline // by scene.Kind
+	sampler   *sdl.GPUSampler             // for glyphs, whose shaders read single texels
+	smooth    *sdl.GPUSampler             // for images
 	atlas     *atlas
 	quads     instances
 	shadows   instances
 	glyphs    instances
+	images    instances
+	textures  textures
 }
 
 func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer, error) {
-	r := &renderer{device: device, atlas: newAtlas(device)}
+	r := &renderer{device: device, atlas: newAtlas(device), textures: textures{}}
 	for kind, p := range [...]struct {
 		vertex, fragment string
 		samplers         uint32
@@ -44,6 +48,7 @@ func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer,
 		scene.Shadows:     {"shadow", "shadow", 0},
 		scene.Glyphs:      {"glyph", "glyph", 1},
 		scene.ColorGlyphs: {"glyph", "color_glyph", 1},
+		scene.Images:      {"image", "image", 1},
 	} {
 		pipeline, err := r.newPipeline(p.vertex, p.fragment, p.samplers, format)
 		if err != nil {
@@ -54,6 +59,14 @@ func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer,
 	}
 	var err error
 	if r.sampler, err = device.CreateSampler(&sdl.GPUSamplerCreateInfo{}); err != nil {
+		r.release()
+		return nil, fmt.Errorf("create a sampler: %w", err)
+	}
+	if r.smooth, err = device.CreateSampler(&sdl.GPUSamplerCreateInfo{
+		MinFilter: sdl.GPU_FILTER_LINEAR, MagFilter: sdl.GPU_FILTER_LINEAR, MipmapMode: sdl.GPU_SAMPLERMIPMAPMODE_LINEAR,
+		AddressModeU: sdl.GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, AddressModeV: sdl.GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+		MaxLod: 32, // more than any texture has
+	}); err != nil {
 		r.release()
 		return nil, fmt.Errorf("create a sampler: %w", err)
 	}
@@ -118,10 +131,15 @@ func (r *renderer) release() {
 	if r.sampler != nil {
 		r.device.ReleaseSampler(r.sampler)
 	}
+	if r.smooth != nil {
+		r.device.ReleaseSampler(r.smooth)
+	}
+	r.textures.release(r.device)
 	r.atlas.release()
 	r.quads.release(r.device)
 	r.shadows.release(r.device)
 	r.glyphs.release(r.device)
+	r.images.release(r.device)
 }
 
 // encode records s into commands. The texture has the given size in pixels.
@@ -136,6 +154,10 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 	if err := upload(r.device, commands, &r.glyphs, s.Glyphs); err != nil {
 		return err
 	}
+	if err := upload(r.device, commands, &r.images, s.Images); err != nil {
+		return err
+	}
+	r.textures.add(r.device, commands, s.Textures)
 	if err := r.atlas.upload(commands); err != nil {
 		return err
 	}
@@ -159,6 +181,13 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 			buffer = r.glyphs.buffer
 			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]
 			pass.BindFragmentSamplers([]sdl.GPUTextureSamplerBinding{{Texture: page.texture, Sampler: r.sampler}})
+		case scene.Images:
+			buffer = r.images.buffer
+			picture := r.textures[weak.Make(s.Textures[batch.Page])]
+			if picture == nil {
+				continue
+			}
+			pass.BindFragmentSamplers([]sdl.GPUTextureSamplerBinding{{Texture: picture, Sampler: r.smooth}})
 		default:
 			return fmt.Errorf("primitives of kind %d are not supported", batch.Kind)
 		}
