@@ -109,25 +109,18 @@ func (w *Window) DragFiles(paths []string) bool {
 	}
 	pointer := objc.Send[point](w.event, sel("locationInWindow"))
 	frame := rect{point{pointer.X - dragIconSize/2, pointer.Y - dragIconSize/2}, size{dragIconSize, dragIconSize}}
-	icons := make(map[string]objc.ID)
+	workspace := class("NSWorkspace").Send(sel("sharedWorkspace"))
 	items := class("NSMutableArray").Send(sel("array"))
 	for _, path := range paths {
 		if !filepath.IsAbs(path) {
 			continue
 		}
-		kind := filepath.Ext(path)
-		info, err := os.Stat(path)
-		folder := err == nil && info.IsDir()
-		if folder {
-			kind = "/"
-		}
+		kind, folder := fileType(path)
 		// Unlike an NSString, this can hold a path that is not UTF-8.
 		url := class("NSURL").Send(sel("fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:"), path, folder, objc.ID(0))
-		icon, ok := icons[kind]
-		if !ok {
-			icon = fileIcon(kind)
-			icons[kind] = icon
-		}
+		// The icon of the file itself can take long to load, for example from a
+		// network drive.
+		icon := workspace.Send(sel("iconForContentType:"), kind)
 		item := class("NSDraggingItem").Send(sel("alloc")).Send(sel("initWithPasteboardWriter:"), url)
 		item.Send(sel("setDraggingFrame:contents:"), frame, icon)
 		items.Send(sel("addObject:"), item)
@@ -144,24 +137,20 @@ func (w *Window) DragFiles(paths []string) bool {
 	return true
 }
 
-// fileIcon returns the icon for a file extension with its dot, or for a folder
-// if kind is "/". The icon of the file itself can take long to load, for
-// example from a network drive.
-func fileIcon(kind string) objc.ID {
-	var contentType objc.ID
-	switch kind {
-	case "/":
-		contentType = class("UTType").Send(sel("typeWithIdentifier:"), nsString("public.folder"))
-	case "", ".":
-	default:
-		if extension := nsString(kind[1:]); extension != 0 { // zero if it is not UTF-8
-			contentType = class("UTType").Send(sel("typeWithFilenameExtension:"), extension)
+// fileType returns the UTType of a file, judged by its name, or of a folder.
+func fileType(path string) (kind objc.ID, folder bool) {
+	types := class("UTType")
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return types.Send(sel("typeWithIdentifier:"), nsString("public.folder")), true
+	}
+	if extension := filepath.Ext(path); extension != "" {
+		if name := nsString(extension[1:]); name != 0 { // zero if it is not UTF-8
+			if t := types.Send(sel("typeWithFilenameExtension:"), name); t != 0 {
+				return t, false
+			}
 		}
 	}
-	if contentType == 0 {
-		contentType = class("UTType").Send(sel("typeWithIdentifier:"), nsString("public.data"))
-	}
-	return class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("iconForContentType:"), contentType)
+	return types.Send(sel("typeWithIdentifier:"), nsString("public.data")), false
 }
 
 func dragSourceMethods() []objc.MethodDef {

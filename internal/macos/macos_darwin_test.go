@@ -291,18 +291,20 @@ var scenarios = map[string]func() error{
 				if n := objc.Send[uint](item.Send(sel("imageComponents")), sel("count")); n != 1 {
 					return fmt.Errorf("%q has %d icons", path, n)
 				}
+				if item.Send(sel("imageComponents")).Send(sel("objectAtIndex:"), 0).Send(sel("contents")) == 0 {
+					return fmt.Errorf("the icon of %q is empty", path)
+				}
 			}
-			picture := func(icon objc.ID) string {
-				return objc.Send[string](icon.Send(sel("TIFFRepresentation")).Send(sel("base64EncodedStringWithOptions:"), uint(0)), sel("UTF8String"))
-			}
-			folder, file := picture(fileIcon("/")), picture(fileIcon(""))
-			if folder == "" || file == "" || folder == file {
-				return errors.New("folders and files have the same icon")
-			}
-			for i, want := range map[int]string{0: folder, 3: file} {
-				icon := items.Send(sel("objectAtIndex:"), i).Send(sel("imageComponents")).Send(sel("objectAtIndex:"), 0).Send(sel("contents"))
-				if picture(icon) != want {
-					return fmt.Errorf("%q has the wrong icon", paths[i])
+			for path, want := range map[string]string{
+				dir:       "public.folder",
+				"/a.txt":  "public.plain-text",
+				"/a":      "public.data",
+				"/a.":     "public.data",
+				"/a.\xff": "public.data",
+			} {
+				kind, _ := fileType(path)
+				if got := objc.Send[string](kind.Send(sel("identifier")), sel("UTF8String")); got != want {
+					return fmt.Errorf("type of %q is %s, want %s", path, got, want)
 				}
 			}
 			for context := range 2 {
