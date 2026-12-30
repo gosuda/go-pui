@@ -35,7 +35,7 @@ Each stage must run end to end before the next one starts.
 
 | Stage | Scope | State |
 |---|---|---|
-| Window | Native window and event loop on macOS | Working: title, size, minimum size, minimizing, maximizing and full screen |
+| Window | Native window and event loop on macOS | Working: title, size, minimum size, minimizing, maximizing, full screen and asking before closing |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
 | Layout | `Div`, flexbox, grid and styling methods | Working: flexbox, grid and block layout |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: wrapping, alignment, italics, underlines, truncation and several styles in one text, all in one font size |

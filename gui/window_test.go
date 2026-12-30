@@ -144,8 +144,47 @@ func sizeScenario() error {
 	return nil
 }
 
+// closeScenario closes a window without OnCloseRequest, and one that it keeps
+// open the first time.
+func closeScenario() error {
+	var log []string
+	var ask func()
+	err := Run(func(cx *App) error {
+		var sizes []Size
+		w, err := OpenWindow(cx, WindowOptions{Title: "close", Size: Size{200, 100}}, func(*Context[plainView]) *plainView {
+			return &plainView{sizes: &sizes}
+		})
+		if err != nil {
+			return err
+		}
+		other, err := OpenWindow(cx, WindowOptions{Title: "other", Size: Size{200, 100}}, func(*Context[plainView]) *plainView {
+			return &plainView{sizes: &sizes}
+		})
+		if err != nil {
+			return err
+		}
+		other.OnClose(func() { log = append(log, "other closed"); ask() })
+		w.OnClose(func() { log = append(log, "closed"); cx.Quit() })
+		w.OnCloseRequest(func() bool {
+			log = append(log, "asked")
+			if len(log) == 2 {
+				time.AfterFunc(100*time.Millisecond, func() { cx.Dispatch(ask) })
+				return false
+			}
+			return true
+		})
+		ask = w.native.RequestClose
+		time.AfterFunc(300*time.Millisecond, func() { cx.Dispatch(other.native.RequestClose) })
+		return nil
+	})
+	if got := fmt.Sprint(log); err == nil && got != "[other closed asked asked closed]" {
+		return errors.New("got " + got)
+	}
+	return err
+}
+
 func TestMain(m *testing.M) {
-	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario}
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario}
 	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
 		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -159,6 +198,8 @@ func TestMain(m *testing.M) {
 func TestNotifyFromAGoroutineRedrawsAndCloseReleasesTheView(t *testing.T) { runScenario(t, "views") }
 
 func TestMinSizeLimitsTheWindow(t *testing.T) { runScenario(t, "size") }
+
+func TestOnCloseRequestKeepsTheWindow(t *testing.T) { runScenario(t, "close") }
 
 func TestAnimationRunsInAWindow(t *testing.T) { runScenario(t, "animation") }
 
