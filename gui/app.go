@@ -23,6 +23,8 @@ type App struct {
 	stopped bool                 // a listener stopped the current event
 	globals map[reflect.Type]any // the *global[G] of each type G
 
+	windows map[*system.Window]*Window // the open ones
+
 	keymap  keymap
 	actions []actionListener
 	// after calls fn on the main thread after d, unless cancel is called first.
@@ -36,7 +38,7 @@ type App struct {
 // called once per process.
 func Run(start func(cx *App) error) error {
 	return system.Run(func(native *system.App) error {
-		cx := &App{native: native}
+		cx := &App{native: native, windows: make(map[*system.Window]*Window)}
 		cx.after, cx.reduceMotion = cx.startTimer, native.ReduceMotion
 		var err error
 		cx.update(func() { err = start(cx) })

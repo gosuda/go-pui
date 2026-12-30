@@ -74,11 +74,13 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 		native.SetMinSize(float64(options.MinSize.Width), float64(options.MinSize.Height))
 	}
 	w := &Window{app: app, native: native, dragFiles: native.DragFiles, nativePrompt: native.Prompt, minSize: options.MinSize}
+	app.windows[native] = w
 	root := app.New(build)
 	native.OnClose(func() {
 		app.update(func() {
 			w.untrack(w.accessed)
 			w.closed = true
+			delete(app.windows, native)
 			w.keys.clearPending()
 			w.cancelPrompts()
 			if w.onClose != nil {

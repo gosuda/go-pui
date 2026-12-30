@@ -40,6 +40,8 @@ type App struct {
 	windows    map[objc.ID]*Window // by NSWindow
 	views      map[objc.ID]*Window // by content view
 
+	menus menuBar
+
 	dragSource *Window // that started the current drag with DragFiles, or nil
 }
 
@@ -74,6 +76,7 @@ func Run(start func(*App) error) error {
 	}
 	delegateMethods = append(delegateMethods, dragSourceMethods()...)
 	delegateMethods = append(delegateMethods, windowStateMethods()...)
+	delegateMethods = append(delegateMethods, menuMethods()...)
 	delegateClass, err := objc.RegisterClass("GoPUIDelegate", objc.GetClass("NSObject"), nil, nil, delegateMethods)
 	if err != nil {
 		return fmt.Errorf("register delegate: %w", err)
