@@ -1,0 +1,46 @@
+package gui
+
+// The system can take a moment to change a window, and may refuse to, so the
+// methods that report its state can return the old one until then. The window
+// is drawn again once the state has changed.
+
+// SetTitle changes the title of the window.
+func (w *Window) SetTitle(title string) { w.native.SetTitle(title) }
+
+// SetSize changes the size of the content area, but not below
+// WindowOptions.MinSize. It does nothing while the window is maximized or in
+// full screen.
+func (w *Window) SetSize(size Size) {
+	size = size.atLeast(w.minSize)
+	if size.Width > 0 && size.Height > 0 && !w.IsMaximized() && !w.IsFullscreen() {
+		w.native.SetSize(float64(size.Width), float64(size.Height))
+	}
+}
+
+// Minimize hides the window in the Dock or taskbar. Activate shows it again.
+func (w *Window) Minimize() { w.native.Minimize() }
+
+// SetMaximized makes the window fill the screen next to the Dock or taskbar, or
+// restores its size. It does nothing while the window is in full screen.
+func (w *Window) SetMaximized(maximized bool) {
+	if !w.IsFullscreen() {
+		w.native.SetMaximized(maximized)
+	}
+}
+
+// IsMaximized reports whether the window is maximized and not in full screen.
+func (w *Window) IsMaximized() bool { return w.native.IsMaximized() && !w.IsFullscreen() }
+
+// SetFullscreen makes the window cover the whole screen, or ends that.
+func (w *Window) SetFullscreen(fullscreen bool) { w.native.SetFullscreen(fullscreen) }
+
+// IsFullscreen reports whether the window covers the whole screen.
+func (w *Window) IsFullscreen() bool { return w.native.IsFullscreen() }
+
+// Activate brings the window to the front and gives it the keyboard.
+func (w *Window) Activate() { w.native.Activate() }
+
+// atLeast returns s with each side at least as long as that of min.
+func (s Size) atLeast(min Size) Size {
+	return Size{Width: max(s.Width, min.Width), Height: max(s.Height, min.Height)}
+}

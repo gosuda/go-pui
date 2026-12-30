@@ -164,7 +164,11 @@ func (a *App) handle(e *sdl.Event) {
 		w.skipText = false // the last key did not type anything
 	}
 	switch e.Type {
-	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+	case sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+		w.scaleChanged()
+		w.Refresh()
+	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_MAXIMIZED, sdl.EVENT_WINDOW_RESTORED,
+		sdl.EVENT_WINDOW_ENTER_FULLSCREEN, sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
 		w.Refresh()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 		w.Close()

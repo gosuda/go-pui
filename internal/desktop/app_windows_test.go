@@ -43,6 +43,10 @@ func screenPixel(w *Window) (string, error) {
 	return fmt.Sprint(c&0xff, c>>8&0xff, c>>16&0xff), nil
 }
 
+func init() {
+	scenarios["the window changes its size and state"] = func() error { return stateScenario(nativeStateSteps) }
+}
+
 func TestStoreLibrary(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new")
 	first, err := storeLibrary(dir, []byte("one"))
