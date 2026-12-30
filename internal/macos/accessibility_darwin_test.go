@@ -3,6 +3,7 @@ package macos
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/ebitengine/purego/objc"
@@ -18,6 +19,9 @@ func init() {
 				return err
 			}
 			result = checkAccessible(w)
+			if result == nil {
+				result = checkAccessibleText(w)
+			}
 			w.Close()
 			if n := len(a.accessibles); result == nil && n != 0 {
 				result = fmt.Errorf("%d elements left after closing", n)
@@ -173,6 +177,81 @@ func checkAccessible(w *Window) error {
 	}
 	if str(label, "accessibilityValue") != "" || objc.Send[bool](label, sel("accessibilityPerformPress")) {
 		return errors.New("an element that is gone still answers")
+	}
+	return nil
+}
+
+func checkAccessibleText(w *Window) error {
+	input := &fakeInput{}
+	node := platform.AccessibleNode{
+		ID: 9, Parent: -1, Role: platform.RoleTextField, Label: "name", Value: "a😀", Input: input, Selection: platform.Range{Start: 1, End: 3},
+	}
+	button := platform.AccessibleNode{ID: 10, Parent: -1, Role: platform.RoleButton, Label: "button"}
+	w.SetAccessible([]platform.AccessibleNode{node, button})
+	field, other := w.accessibility.elements[9], w.accessibility.elements[10]
+	str := func(id objc.ID) string {
+		if id == 0 {
+			return ""
+		}
+		return goString(id)
+	}
+	characters := nsRange{0, 1}
+	for _, c := range []struct{ name, got, want string }{
+		{"role", str(field.Send(sel("accessibilityRole"))), "AXTextField"},
+		{"value", str(field.Send(sel("accessibilityValue"))), "a😀"},
+		{"selected text", str(field.Send(sel("accessibilitySelectedText"))), "한"},
+		{"text in a range", str(field.Send(sel("accessibilityStringForRange:"), characters)), "한"},
+		{"text of a button", str(other.Send(sel("accessibilityStringForRange:"), characters)), ""},
+	} {
+		if c.got != c.want {
+			return fmt.Errorf("%s is %q, want %q", c.name, c.got, c.want)
+		}
+	}
+	if n := objc.Send[int](field, sel("accessibilityNumberOfCharacters")); n != 3 {
+		return fmt.Errorf("%d characters, want 3 UTF-16 units", n)
+	}
+	if r := objc.Send[nsRange](field, sel("accessibilitySelectedTextRange")); r != (nsRange{1, 2}) {
+		return fmt.Errorf("selected range %v", r)
+	}
+	content := w.contentRect()
+	frame := flip(objc.Send[rect](field, sel("accessibilityFrameForRange:"), characters))
+	if want := (platform.Rect{X: content.X + 10, Y: content.Y + 20, Width: 30, Height: 40}); frame != want {
+		return fmt.Errorf("frame of a range %v, want %v", frame, want)
+	}
+
+	allows := func(of objc.ID, name string) bool {
+		return objc.Send[bool](of, sel("isAccessibilitySelectorAllowed:"), sel(name))
+	}
+	if !allows(field, "accessibilitySelectedText") || allows(other, "accessibilitySelectedText") ||
+		!allows(field, "setAccessibilityValue:") || allows(other, "setAccessibilityValue:") {
+		return errors.New("wrong text methods are allowed")
+	}
+	field.Send(sel("setAccessibilityValue:"), nsString("new"))
+	field.Send(sel("setAccessibilityValue:"), number(1)) // not text
+	other.Send(sel("setAccessibilityValue:"), nsString("new"))
+	if want := []string{fmt.Sprintf("replace %v new", &platform.Range{End: math.MaxInt32})}; !slices.Equal(input.log, want) {
+		return fmt.Errorf("changes %q, want %q", input.log, want)
+	}
+
+	var notes []string
+	post := notify
+	notify = func(element objc.ID, name string) { notes = append(notes, name) }
+	defer func() { notify = post }()
+	node.Selection = platform.Range{}
+	w.SetAccessible([]platform.AccessibleNode{node, button})
+	if want := []string{"AXSelectedTextChanged"}; !slices.Equal(notes, want) {
+		return fmt.Errorf("notifications %q, want %q", notes, want)
+	}
+	node.Disabled = true
+	w.SetAccessible([]platform.AccessibleNode{node, button})
+	field.Send(sel("setAccessibilityValue:"), nsString("disabled"))
+	if len(input.log) != 1 || allows(field, "setAccessibilityValue:") {
+		return errors.New("a disabled text field can be changed")
+	}
+	node.Value = ""
+	w.SetAccessible([]platform.AccessibleNode{node, button})
+	if field.Send(sel("accessibilityValue")) == 0 {
+		return errors.New("an empty text field has no value")
 	}
 	return nil
 }

@@ -1,8 +1,10 @@
 package macos
 
 import (
+	"math"
 	"slices"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -70,6 +72,9 @@ func (w *Window) SetAccessible(nodes []platform.AccessibleNode) {
 	for _, n := range nodes {
 		if o, ok := values[n.ID]; ok && !sameValue(o, n) {
 			notify(a.elements[n.ID], "AXValueChanged")
+		}
+		if o, ok := values[n.ID]; ok && o.Selection != n.Selection {
+			notify(a.elements[n.ID], "AXSelectedTextChanged")
 		}
 	}
 	if focus := focusedNode(nodes); focus != focusedNode(old) {
@@ -209,11 +214,75 @@ func stringOrNil(s string) objc.ID {
 	return nsString(s)
 }
 
+// inputFor returns the text field that an element stands for, or nil.
+func inputFor(element objc.ID) (*Window, platform.InputHandler) {
+	if w, n := find(element); n != nil {
+		return w, n.Input
+	}
+	return nil, nil
+}
+
+// textMethods are the methods that only text fields have.
+func textMethods() []objc.MethodDef {
+	return []objc.MethodDef{
+		getter("accessibilityNumberOfCharacters", func(_ *Window, n *platform.AccessibleNode) int {
+			return len(utf16.Encode([]rune(n.Value)))
+		}),
+		getter("accessibilitySelectedTextRange", func(_ *Window, n *platform.AccessibleNode) nsRange {
+			return newNSRange(n.Selection, true)
+		}),
+		getter("accessibilitySelectedText", func(_ *Window, n *platform.AccessibleNode) objc.ID {
+			if n.Input == nil {
+				return 0
+			}
+			s, _, _ := n.Input.Text(n.Selection)
+			return nsString(s)
+		}),
+		{Cmd: sel("accessibilityStringForRange:"), Fn: func(element objc.ID, _ objc.SEL, characters nsRange) objc.ID {
+			_, input := inputFor(element)
+			r := characters.toRange()
+			if input == nil || r == nil {
+				return 0
+			}
+			s, _, ok := input.Text(*r)
+			if !ok {
+				return 0
+			}
+			return nsString(s)
+		}},
+		{Cmd: sel("accessibilityFrameForRange:"), Fn: func(element objc.ID, _ objc.SEL, characters nsRange) rect {
+			w, input := inputFor(element)
+			r := characters.toRange()
+			if input == nil || r == nil {
+				return rect{}
+			}
+			x, y, width, height, ok := input.Bounds(*r)
+			if !ok {
+				return rect{}
+			}
+			return w.toScreen(platform.Rect{X: x, Y: y, Width: width, Height: height})
+		}},
+		{Cmd: sel("setAccessibilityValue:"), Fn: func(element objc.ID, _ objc.SEL, value objc.ID) {
+			_, n := find(element)
+			if n == nil || n.Input == nil || n.Disabled || value == 0 || !objc.Send[bool](value, sel("isKindOfClass:"), class("NSString")) {
+				return
+			}
+			n.Input.Replace(&platform.Range{End: math.MaxInt32}, goString(value))
+		}},
+	}
+}
+
+// toScreen converts an area of the content to AppKit's screen coordinates.
+func (w *Window) toScreen(b platform.Rect) rect {
+	bottom := objc.Send[rect](w.view, sel("bounds")).Size.Height - b.Y - b.Height
+	return objc.Send[rect](w.native, sel("convertRectToScreen:"), rect{point{b.X, bottom}, size{b.Width, b.Height}})
+}
+
 func number(v float64) objc.ID { return class("NSNumber").Send(sel("numberWithDouble:"), v) }
 
 // accessibleMethods implement NSAccessibility for a node.
 func accessibleMethods() []objc.MethodDef {
-	return []objc.MethodDef{
+	return append(textMethods(), []objc.MethodDef{
 		getter("isAccessibilityElement", func(*Window, *platform.AccessibleNode) bool { return true }),
 		getter("accessibilityRole", func(_ *Window, n *platform.AccessibleNode) objc.ID {
 			role, _ := accessibleRole(n.Role)
@@ -244,9 +313,7 @@ func accessibleMethods() []objc.MethodDef {
 			return number(n.Range.Max)
 		}),
 		getter("accessibilityFrame", func(w *Window, n *platform.AccessibleNode) rect {
-			b := n.Bounds
-			bottom := objc.Send[rect](w.view, sel("bounds")).Size.Height - b.Y - b.Height
-			return objc.Send[rect](w.native, sel("convertRectToScreen:"), rect{point{b.X, bottom}, size{b.Width, b.Height}})
+			return w.toScreen(n.Bounds)
 		}),
 		getter("accessibilityParent", func(w *Window, n *platform.AccessibleNode) objc.ID {
 			if n.Parent < 0 {
@@ -275,7 +342,7 @@ func accessibleMethods() []objc.MethodDef {
 			_, n := find(element)
 			return n != nil && allowed(n, method)
 		}},
-	}
+	}...)
 }
 
 // allowed reports whether a method means anything for a node. AppKit does not
@@ -290,15 +357,16 @@ func allowed(n *platform.AccessibleNode, method objc.SEL) bool {
 		return n.Focusable
 	case sel("isAccessibilityExpanded"):
 		return n.Expanded != 0
+	case sel("setAccessibilityValue:"):
+		return n.Input != nil && !n.Disabled
 	case sel("accessibilityMinValue"), sel("accessibilityMaxValue"):
 		return n.Range != nil
 	}
-	for _, def := range accessibleMethods() {
-		if def.Cmd == method {
-			return true
-		}
+	isMethod := func(def objc.MethodDef) bool { return def.Cmd == method }
+	if slices.ContainsFunc(textMethods(), isMethod) {
+		return n.Input != nil
 	}
-	return false
+	return slices.ContainsFunc(accessibleMethods(), isMethod)
 }
 
 func accessibleValue(_ *Window, n *platform.AccessibleNode) objc.ID {
@@ -309,7 +377,7 @@ func accessibleValue(_ *Window, n *platform.AccessibleNode) objc.ID {
 		return number(float64(n.Level))
 	case n.Checked != 0: // off, on or mixed
 		return number(float64(n.Checked - 1))
-	case n.Value != "":
+	case n.Value != "" || n.Input != nil:
 		return nsString(n.Value)
 	case n.Range != nil:
 		return number(n.Range.Value)
@@ -349,6 +417,8 @@ func accessibleRole(r platform.Role) (role, subrole string) {
 		return "AXSlider", ""
 	case platform.RoleProgressBar:
 		return "AXProgressIndicator", ""
+	case platform.RoleTextField:
+		return "AXTextField", ""
 	case platform.RoleDialog:
 		return "AXGroup", "AXDialog"
 	}

@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"math"
 	"strings"
 
 	"github.com/gosuda/go-pui/internal/platform"
@@ -28,6 +29,7 @@ const (
 	RoleSlider      = Role(platform.RoleSlider)
 	RoleProgressBar = Role(platform.RoleProgressBar)
 	RoleDialog      = Role(platform.RoleDialog)
+	RoleTextField   = Role(platform.RoleTextField)
 )
 
 // named reports whether the text inside an element with the role is its label.
@@ -70,20 +72,22 @@ type Accessibility struct {
 	// named by their content use the text inside them if it is empty.
 	Label       string
 	Description string
-	Value       string
-	Checked     Checked
-	Expanded    Expanded
-	Selected    bool
-	Disabled    bool
-	Level       int // of a heading, from 1
-	Range       *Range
+	// Value replaces the text of a text field, for example to hide a password.
+	Value    string
+	Checked  Checked
+	Expanded Expanded
+	Selected bool
+	Disabled bool
+	Level    int // of a heading, from 1
+	Range    *Range
 	// OnIncrement and OnDecrement change the value of a slider.
 	OnIncrement func(w *Window, cx *App)
 	OnDecrement func(w *Window, cx *App)
 }
 
-// Accessible describes the element to assistive technology. Text and elements
-// with an OnClick function are accessible without it.
+// Accessible describes the element to assistive technology. Text, elements with
+// an OnClick function and text fields that use HandleInput are accessible
+// without it. Give text fields a label.
 func (d *DivElement) Accessible(a Accessibility) *DivElement {
 	d.interactivity.accessible = &a
 	return d
@@ -97,6 +101,24 @@ func (i *interactivity) role() Role {
 		return RoleButton
 	}
 	return RoleNone
+}
+
+// role is that of the element, which is a text field if it takes input.
+func (n keyNode) role() Role {
+	if n.input != nil && (n.accessible == nil || n.accessible.Role == RoleNone) {
+		return RoleTextField
+	}
+	return n.interactivity.role()
+}
+
+// addInput makes the element around the canvas that tracks focus a text field.
+func (k *keyState) addInput(focus FocusHandle, input platform.InputHandler) {
+	for at := k.parent; at >= 0; at = k.nodes[at].parent {
+		if k.nodes[at].focus == focus {
+			k.nodes[at].input = input
+			return
+		}
+	}
 }
 
 // accessibleNodes returns the accessible elements of the last frame. Parents
@@ -139,6 +161,11 @@ func (w *Window) accessibleNodes() []platform.AccessibleNode {
 				node.Press = node.Press && !a.Disabled
 				node.Adjust = a.OnIncrement != nil && a.OnDecrement != nil && !a.Disabled
 			}
+		}
+		if n.input != nil && node.Value == "" {
+			node.Input = n.input
+			node.Value, _, _ = n.input.Text(platform.Range{End: math.MaxInt32})
+			node.Selection, _ = n.input.SelectedRange()
 		}
 		at[i], seen[n.key] = len(nodes), true
 		nodes = append(nodes, node)

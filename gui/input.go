@@ -47,6 +47,9 @@ func HandleInput[T any, V InputHandler[T]](w *Window, focus FocusHandle, bounds 
 	if focus.IsFocused(w) {
 		w.native.SetInput(&inputHandler[T, V]{w, bounds, e})
 	}
+	if w.accessible && focus.id != nil {
+		w.keys.addInput(focus, &inputHandler[T, V]{w, bounds, e})
+	}
 }
 
 // inputHandler connects an entity to the window's input method.
