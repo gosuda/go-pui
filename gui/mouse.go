@@ -127,7 +127,11 @@ func (m *mouseState) hit() []hitbox {
 	if !m.inside {
 		return nil
 	}
-	x, y := float32(m.position.X)*m.scale, float32(m.position.Y)*m.scale
+	return m.hitAt(m.position)
+}
+
+func (m *mouseState) hitAt(p Point) []hitbox {
+	x, y := float32(p.X)*m.scale, float32(p.Y)*m.scale
 	var hit []hitbox
 	for _, h := range slices.Backward(m.hitboxes) {
 		if x >= h.area.X && x < h.area.X+h.area.Width && y >= h.area.Y && y < h.area.Y+h.area.Height {

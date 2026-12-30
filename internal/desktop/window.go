@@ -26,6 +26,9 @@ type Window struct {
 	onKey    func(platform.KeyEvent) bool
 	onFiles  func(platform.FileEvent) bool
 
+	onMoveArea func(x, y float64) bool
+	titlePress press // the last one on the area that moves the window
+
 	input    platform.InputHandler
 	skipText bool   // the last key was used up, so its text must not be typed
 	marked   string // text that the input method has not finished
@@ -42,19 +45,18 @@ type Window struct {
 	drawn          time.Time
 }
 
-// OpenWindow shows a window whose content area has the given size in points.
-func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
-	return a.RestoreWindow(title, platform.Placement{Width: width, Height: height}, true)
-}
-
-// RestoreWindow shows a window as p describes, or where the system puts it.
-func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*Window, error) {
+// Open shows a new window. The system chooses the position of a centered one.
+func (a *App) Open(options platform.WindowOptions) (*Window, error) {
+	p, center := options.Placement, options.Center
 	width, height := p.Width, p.Height
 	if !(width > 0 && height > 0) {
 		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
 	}
-	native, err := sdl.CreateWindow(title, int(math.Round(width)), int(math.Round(height)),
-		sdl.WINDOW_RESIZABLE|sdl.WINDOW_HIGH_PIXEL_DENSITY|sdl.WINDOW_HIDDEN)
+	flags := sdl.WINDOW_RESIZABLE | sdl.WINDOW_HIGH_PIXEL_DENSITY | sdl.WINDOW_HIDDEN
+	if options.HideTitleBar {
+		flags |= sdl.WINDOW_BORDERLESS
+	}
+	native, err := sdl.CreateWindow(options.Title, int(math.Round(width)), int(math.Round(height)), flags)
 	if err != nil {
 		return nil, fmt.Errorf("create a window: %w", err)
 	}
@@ -97,6 +99,7 @@ func (w *Window) open(p platform.Placement, center bool) (err error) {
 		_ = w.native.SetPosition(int32(math.Round(p.X)), int32(math.Round(p.Y)))
 	}
 	a := w.app
+	w.change("let the mouse move the window", func() error { return w.native.SetHitTest(a.hitTests) })
 	if err := a.device.ClaimWindow(w.native); err != nil {
 		return fmt.Errorf("draw in the window: %w", err)
 	}

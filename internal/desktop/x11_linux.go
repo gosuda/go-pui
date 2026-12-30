@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/ebitengine/purego"
 )
 
@@ -51,14 +52,35 @@ type buttonChange struct {
 // to both and ignores a press of a button that is already down. That fails for
 // a short click if a window manager such as Openbox holds back the events of
 // the pointer: they then arrive after the release and look like another click.
+//
+// Where a press moves or resizes the window, the first report is dropped
+// instead. The window manager only takes over the mouse after the second one.
+// This is not done everywhere, as SDL only handles the first report of a pen.
 type buttonFilter struct {
+	second    uint32         // bits of the pressed buttons whose first report was dropped
 	unmatched []buttonChange // reported for a mouse, but not yet for the pointer
 }
 
-// keep reports whether SDL should handle e.
-func (f *buttonFilter) keep(e *x11DeviceEvent) bool {
+// keep reports whether SDL should handle e. A press at the current position
+// moves or resizes the window if moves is true.
+func (f *buttonFilter) keep(e *x11DeviceEvent, moves bool) bool {
 	change := buttonChange{e.evtype, e.source, e.time, e.window}
 	if e.device == e.source {
+		// SDL ignores the second report of the wheel, which has the buttons 4 to 7.
+		if bit := uint32(1) << (e.detail & 31); e.detail < 4 || e.detail > 7 {
+			if e.evtype == x11ButtonPressed {
+				f.second &^= bit
+				if moves {
+					f.second |= bit
+				}
+			}
+			if f.second&bit != 0 {
+				if e.evtype == x11ButtonReleased {
+					f.second &^= bit
+				}
+				return false
+			}
+		}
 		if len(f.unmatched) == maxUnmatchedClicks { // the window manager kept them
 			f.unmatched = slices.Delete(f.unmatched, 0, 1)
 		}
@@ -88,7 +110,7 @@ func filterX11Events(library string) error {
 	purego.SyscallN(setHook, purego.NewCallback(func(_ uintptr, e *x11Event) uintptr {
 		// SDL only uses the XInput extension, and has fetched the data already.
 		if e.kind == x11GenericEvent && (e.evtype == x11ButtonPressed || e.evtype == x11ButtonReleased) &&
-			e.data != nil && !filter.keep(e.data) {
+			e.data != nil && !filter.keep(e.data, lastHit != sdl.HITTEST_NORMAL) {
 			return 0
 		}
 		return 1

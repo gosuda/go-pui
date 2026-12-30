@@ -40,6 +40,27 @@ func (w *Window) IsFullscreen() bool { return w.native.IsFullscreen() }
 // Activate brings the window to the front and gives it the keyboard.
 func (w *Window) Activate() { w.native.Activate() }
 
+// movesWindow reports whether a press of the left button at p moves the window.
+func (w *Window) movesWindow(p Point) bool {
+	if w.IsFullscreen() {
+		return false
+	}
+	for _, h := range w.mouse.hitboxes {
+		if len(h.mouseDownOut) > 0 { // the press closes a menu first
+			return false
+		}
+	}
+	for _, h := range w.mouse.hitAt(p) {
+		if h.moveWindow {
+			return true
+		}
+		if len(h.click)+len(h.mouseDown) > 0 || h.interactivity.drag != nil || h.focus.id != nil {
+			return false
+		}
+	}
+	return false
+}
+
 // atLeast returns s with each side at least as long as that of min.
 func (s Size) atLeast(min Size) Size {
 	return Size{Width: max(s.Width, min.Width), Height: max(s.Height, min.Height)}

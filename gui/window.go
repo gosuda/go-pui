@@ -29,6 +29,11 @@ type WindowOptions struct {
 	// centered and with Size. If no screen shows that position anymore, the
 	// window is centered.
 	Restore *WindowState
+	// HideTitleBar lets the content fill the whole window, so that the app can
+	// draw its own title bar. Mark that with DivElement.MoveWindow. macOS still
+	// shows its three buttons in the top left corner, except in full screen. On
+	// Linux and Windows the app has to draw buttons itself.
+	HideTitleBar bool
 }
 
 // Window is an open window.
@@ -92,6 +97,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	native.OnMouse(func(e platform.MouseEvent) {
 		app.update(func() { w.handleMouse(e) })
 	})
+	native.OnMoveArea(func(x, y float64) bool { return w.movesWindow(Point{Pixels(x), Pixels(y)}) })
 	native.OnKey(func(e platform.KeyEvent) (handled bool) {
 		app.update(func() { handled = w.handleKey(e) })
 		return handled
@@ -104,16 +110,17 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 }
 
 func (cx *App) openNative(options WindowOptions) (*system.Window, error) {
-	r := options.Restore
-	if r == nil || r.Size.Width <= 0 || r.Size.Height <= 0 {
-		size := options.Size.atLeast(options.MinSize)
-		return cx.native.OpenWindow(options.Title, float64(size.Width), float64(size.Height))
+	native := platform.WindowOptions{Title: options.Title, Center: true, HideTitleBar: options.HideTitleBar}
+	size := options.Size
+	if r := options.Restore; r != nil && r.Size.Width > 0 && r.Size.Height > 0 {
+		size = r.Size
+		native.Center = !reachable(r.Position, size.atLeast(options.MinSize), cx.Displays())
+		native.X, native.Y = float64(r.Position.X), float64(r.Position.Y)
+		native.Maximized, native.Fullscreen = r.Maximized, r.Fullscreen
 	}
-	size := r.Size.atLeast(options.MinSize)
-	return cx.native.RestoreWindow(options.Title, platform.Placement{
-		X: float64(r.Position.X), Y: float64(r.Position.Y), Width: float64(size.Width), Height: float64(size.Height),
-		Maximized: r.Maximized, Fullscreen: r.Fullscreen,
-	}, !reachable(r.Position, size, cx.Displays()))
+	size = size.atLeast(options.MinSize)
+	native.Width, native.Height = float64(size.Width), float64(size.Height)
+	return cx.native.Open(native)
 }
 
 // OnClose sets the function called when the user or Close closes the window.

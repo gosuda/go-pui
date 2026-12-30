@@ -13,7 +13,7 @@ import (
 func init() {
 	scenarios["cursors"] = func() error {
 		return Run(func(app *App) error {
-			w, err := app.OpenWindow("cursors", 300, 200)
+			w, err := openWindow(app, "cursors", 300, 200)
 			if err != nil {
 				return err
 			}

@@ -96,6 +96,9 @@ func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	if e.Kind == platform.MouseDown {
 		w.endComposition(native)
 	}
+	if w.pressTitleBar(e, native) {
+		return
+	}
 	if w.onMouse == nil {
 		return
 	}

@@ -34,6 +34,7 @@ type interactivity struct {
 	mouseMove    []func(MouseMoveEvent, *Window, *App)
 	click        []func(ClickEvent, *Window, *App)
 	occlude      bool
+	moveWindow   bool
 	cursor       *CursorStyle // nil if not set
 	tooltip      *tooltip     // nil if there is none
 
@@ -62,7 +63,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.cursor != nil || i.tooltip != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseDownOut)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
+	return i.occlude || i.moveWindow || i.cursor != nil || i.tooltip != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseDownOut)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
@@ -88,6 +89,16 @@ func (d *DivElement) Active(style func(d *DivElement)) *DivElement {
 // Occlude hides the elements behind this one from the mouse.
 func (d *DivElement) Occlude() *DivElement {
 	d.interactivity.occlude = true
+	return d
+}
+
+// MoveWindow lets the user move the window by dragging this element, and
+// maximize or restore it with a double click, like a title bar. Elements on top
+// that respond to a press, such as buttons, still work. The press that moves
+// the window is not reported to listeners. On Wayland, a double click does
+// nothing. See WindowOptions.HideTitleBar.
+func (d *DivElement) MoveWindow() *DivElement {
+	d.interactivity.moveWindow = true
 	return d
 }
 

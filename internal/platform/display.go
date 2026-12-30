@@ -12,6 +12,14 @@ type Display struct {
 	Primary      bool
 }
 
+// WindowOptions describes a new window.
+type WindowOptions struct {
+	Title string
+	Placement
+	Center       bool // instead of the position in Placement
+	HideTitleBar bool // the content area fills the window
+}
+
 // Placement is where a window is and how it is shown. X and Y are the top left
 // corner of the content area in screen coordinates, and the size is in points.
 // Both are those of the window when it is neither maximized nor in full screen.

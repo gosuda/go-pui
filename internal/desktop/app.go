@@ -23,6 +23,7 @@ type App struct {
 	text     *TextSystem
 	format   sdl.GPUTextureFormat
 	windows  map[sdl.WindowID]*Window
+	hitTests sdl.HitTest // calls hitTest
 	cursors  map[sdl.SystemCursor]*sdl.Cursor
 	quit     bool
 
@@ -62,6 +63,7 @@ func Run(start func(*App) error) error {
 	}
 	defer device.Destroy()
 	a := &App{device: device, windows: make(map[sdl.WindowID]*Window), cursors: make(map[sdl.SystemCursor]*sdl.Cursor)}
+	a.hitTests = sdl.NewHitTest(a.hitTest)
 	defer a.stop()
 	if err := start(a); err != nil {
 		return err
@@ -176,6 +178,8 @@ func (a *App) handle(e *sdl.Event) {
 		w.Refresh()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 		w.RequestClose()
+	case sdl.EVENT_WINDOW_HIT_TEST:
+		w.titlePressed(e.WindowEvent().Timestamp)
 	case sdl.EVENT_WINDOW_MOUSE_ENTER:
 		w.showCursor()
 	case sdl.EVENT_WINDOW_MOUSE_LEAVE:

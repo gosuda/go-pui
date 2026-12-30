@@ -27,7 +27,7 @@ var scenarios = map[string]func() error{
 	"user closes window": func() error {
 		closed := 0
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("안녕 go-pui", 640, 480)
+			w, err := openWindow(app, "안녕 go-pui", 640, 480)
 			if err != nil {
 				return err
 			}
@@ -58,11 +58,11 @@ var scenarios = map[string]func() error{
 	},
 	"closing one window keeps the other": func() error {
 		return Run(func(app *App) error {
-			first, err := app.OpenWindow("first", 200, 200)
+			first, err := openWindow(app, "first", 200, 200)
 			if err != nil {
 				return err
 			}
-			second, err := app.OpenWindow("second", 200, 200)
+			second, err := openWindow(app, "second", 200, 200)
 			if err != nil {
 				return err
 			}
@@ -77,7 +77,7 @@ var scenarios = map[string]func() error{
 	"window redraws on resize and refresh": func() error {
 		var widths []float64
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("draw", 300, 200)
+			w, err := openWindow(app, "draw", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -117,7 +117,7 @@ var scenarios = map[string]func() error{
 		var got []platform.FileEvent
 		var results []uint
 		err = Run(func(app *App) error {
-			w, err := app.OpenWindow("files", 300, 200)
+			w, err := openWindow(app, "files", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -232,7 +232,7 @@ var scenarios = map[string]func() error{
 		var got []platform.FileEvent
 		return Run(func(app *App) error {
 			defer app.Quit()
-			w, err := app.OpenWindow("drag", 300, 200)
+			w, err := openWindow(app, "drag", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -336,7 +336,7 @@ var scenarios = map[string]func() error{
 	"mouse events reach the window": func() error {
 		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("mouse", 300, 200)
+			w, err := openWindow(app, "mouse", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -376,7 +376,7 @@ var scenarios = map[string]func() error{
 	"trackpad gestures reach the window": func() error {
 		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("gestures", 300, 200)
+			w, err := openWindow(app, "gestures", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -473,7 +473,7 @@ var scenarios = map[string]func() error{
 	"scroll events reach the window": func() error {
 		var got []platform.MouseEvent
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("scroll", 300, 200)
+			w, err := openWindow(app, "scroll", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -507,7 +507,7 @@ var scenarios = map[string]func() error{
 		var weak objc.ID
 		draws := 0
 		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("frames", 300, 200)
+			w, err := openWindow(app, "frames", 300, 200)
 			if err != nil {
 				return err
 			}
@@ -553,7 +553,7 @@ var scenarios = map[string]func() error{
 	"invalid size": func() error {
 		return Run(func(app *App) error {
 			for _, width := range []float64{0, -1, math.NaN()} {
-				if _, err := app.OpenWindow("", width, 100); err == nil {
+				if _, err := openWindow(app, "", width, 100); err == nil {
 					return fmt.Errorf("width %v was accepted", width)
 				}
 			}
