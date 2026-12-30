@@ -29,6 +29,12 @@ func (fakeText) Icon(_ *scene.Vector, width, height int) (scene.Tile, error) {
 	return scene.Tile{Page: 3, X: width, Y: height, Width: width, Height: height}, nil
 }
 
+func (fakeText) Mask(scene.MaskKey) (scene.Tile, bool) { return scene.Tile{}, false }
+
+func (fakeText) AddMask(_ scene.MaskKey, b text.Bitmap) (scene.Tile, error) {
+	return scene.Tile{Width: b.Width, Height: b.Height}, nil
+}
+
 func (fakeText) Dilation(r, g, b float32) uint8 { return uint8(4 * r) }
 
 func (fakeText) Glyph(p text.Raster) (scene.Tile, error) {

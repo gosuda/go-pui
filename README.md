@@ -7,7 +7,7 @@
 go-pui is for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens windows on macOS, Linux and Windows, lays out `Div` elements with flexbox, grid and block layout, draws text, images, icons, rectangles, borders and shadows, redraws views when their state changes, animates elements, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
+> go-pui is in early development. Today it opens windows on macOS, Linux and Windows, lays out `Div` elements with flexbox, grid and block layout, draws text, images, icons, paths, rectangles, borders and shadows, redraws views when their state changes, animates elements, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
 
 ```go
 func (h *HelloWorld) Render(w *gui.Window, cx *gui.Context[HelloWorld]) gui.Element {
@@ -51,7 +51,7 @@ To try the current stage on macOS, Linux or Windows, run this from a checkout. I
 go run ./examples/hello_world
 ```
 
-`./examples/window` draws its own title bar, changes the size and state of its window and restores it the next time, `./examples/input` has two text fields with key bindings, copy and paste, and a menu bar on macOS, `./examples/buttons` reacts to the mouse, `./examples/menu` opens a dropdown and a context menu, `./examples/tooltip` explains buttons, `./examples/drag` moves cards between columns, `./examples/files` lists files dropped from Finder and lets you drag them back, `./examples/dialogs` asks for files and folders, asks a question and opens a web page, `./examples/images` fits an image into boxes, `./examples/icons` draws SVG icons, `./examples/text` shows text styles, `./examples/scroll` shows a list of 100,000 rows, `./examples/list` shows messages of different heights, `./examples/zoom` follows a pinch on the trackpad, `./examples/counter` updates an entity from a goroutine, `./examples/theme` follows the system's dark mode and switches the theme of two windows, `./examples/animation` slides and pulses boxes, `./examples/layout` arranges boxes that follow the window size, `./examples/grid` places the parts of a page in a grid, and `./examples/shapes` draws directly on a canvas.
+`./examples/window` draws its own title bar, changes the size and state of its window and restores it the next time, `./examples/input` has two text fields with key bindings, copy and paste, and a menu bar on macOS, `./examples/buttons` reacts to the mouse, `./examples/menu` opens a dropdown and a context menu, `./examples/tooltip` explains buttons, `./examples/drag` moves cards between columns, `./examples/files` lists files dropped from Finder and lets you drag them back, `./examples/dialogs` asks for files and folders, asks a question and opens a web page, `./examples/images` fits an image into boxes, `./examples/icons` draws SVG icons, `./examples/paths` draws a chart, curves and lines, `./examples/text` shows text styles, `./examples/scroll` shows a list of 100,000 rows, `./examples/list` shows messages of different heights, `./examples/zoom` follows a pinch on the trackpad, `./examples/counter` updates an entity from a goroutine, `./examples/theme` follows the system's dark mode and switches the theme of two windows, `./examples/animation` slides and pulses boxes, `./examples/layout` arranges boxes that follow the window size, `./examples/grid` places the parts of a page in a grid, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet. On Linux, file dialogs need the desktop portal or `zenity`, and opening web pages needs `xdg-open`.
 
@@ -123,6 +123,7 @@ func main() {
 | `KeyBinding` | Runs an action, which is any Go value, when keys are pressed. Add it with `App.BindKeys` and handle the action with `OnAction`; `KeyContext` limits it to a part of the window |
 | `ScrollHandle` | Reads and changes the scroll position of an element |
 | `InputHandler[T]` | Text that input methods can edit; pass it to `HandleInput` while painting |
+| `Path` | A shape made of lines and curves. `Canvas.FillPath` fills it and `Canvas.StrokePath` draws a solid or dashed line along it. The CPU draws its image, which is kept while the shape stays the same |
 
 ## Open questions
 
