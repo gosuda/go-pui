@@ -164,6 +164,9 @@ func (w *Window) OnAccessible(start func(), act func(id uint64, action platform.
 	}
 }
 
+// openAccessible does nothing, as the app connects to assistive technology.
+func (w *Window) openAccessible() {}
+
 func (w *Window) showAccessible() {
 	if w.accessibility.start != nil {
 		w.accessibility.start()
