@@ -7,7 +7,7 @@
 go-pui is for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens windows on macOS and Linux, lays out `Div` elements with flexbox, grid and block layout, draws text, images, icons, rectangles, borders and shadows, redraws views when their state changes, animates elements, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
+> go-pui is in early development. Today it opens windows on macOS, Linux and Windows, lays out `Div` elements with flexbox, grid and block layout, draws text, images, icons, rectangles, borders and shadows, redraws views when their state changes, animates elements, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
 
 ```go
 func (h *HelloWorld) Render(w *gui.Window, cx *gui.Context[HelloWorld]) gui.Element {
@@ -22,7 +22,7 @@ func (h *HelloWorld) Render(w *gui.Window, cx *gui.Context[HelloWorld]) gui.Elem
 }
 ```
 
-- **Native rendering.** Metal on macOS and Vulkan on Linux, with Windows to follow. No webview.
+- **Native rendering.** Metal on macOS, Vulkan on Linux and Direct3D 12 on Windows. No webview.
 - **Explicit state.** Change a struct, call `cx.Notify()`, and the next frame reflects it. No virtual DOM and no hooks.
 - **Layout in Go.** Flexbox, grid and utility-style methods, with no separate markup or stylesheet language.
 - **Go, not a binding.** No Rust toolchain or Rust library is needed to build an app.
@@ -42,9 +42,9 @@ Each stage must run end to end before the next one starts.
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events, globals and updates from goroutines |
 | Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, dragging files from and to other apps, scrolling, pinch gestures, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition works with IBus on Linux. On macOS it is covered by tests, but not yet checked with the real input method |
 | Elements | Images, SVG, animations, scrolling and virtualized lists | In progress: images, animated GIFs, SVG icons, animations with easing, scroll containers with scrollbars, and `List` and `UniformList`, which only build the visible rows of a list, and `Deferred` and `Anchored` for menus and popovers, and tooltips. |
-| Platforms | Linux and Windows | In progress: apps run on Linux, tested on X11 with a software GPU. Wayland and real GPUs are untested, and files cannot be dragged to other apps there. Windows is not supported yet |
+| Platforms | Linux and Windows | In progress: apps run on Linux, tested on X11 with a software GPU. On Windows, only the automated tests have run, with keyboard, mouse and input methods untested. Wayland and real GPUs are untested, and files cannot be dragged to other apps on either system |
 
-To try the current stage on macOS or Linux, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
+To try the current stage on macOS, Linux or Windows, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
 
 ```sh
 go run ./examples/hello_world

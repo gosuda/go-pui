@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -36,7 +36,7 @@ func TestMain(m *testing.M) {
 		err = sdl.Init(sdl.INIT_VIDEO)
 	}
 	if err == nil {
-		testDevice, err = sdl.CreateGPUDevice(sdl.GPU_SHADERFORMAT_SPIRV, true, "")
+		testDevice, err = sdl.CreateGPUDevice(shaderFormats, true, "")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

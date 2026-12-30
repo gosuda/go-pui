@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -142,6 +142,9 @@ func TestComposition(t *testing.T) {
 }
 
 func TestTextFinishedByCtrlIsKept(t *testing.T) {
+	if sdl.GetCurrentVideoDriver() != "x11" {
+		t.Skip("only X11 drops the text")
+	}
 	defer sdl.SetModState(sdl.GetModState())
 	f := &field{}
 	w := &Window{input: f}

@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -16,6 +16,8 @@ func ReadClipboard() (string, bool) {
 	if err != nil {
 		slog.Error("go-pui: read clipboard", "error", err)
 	}
+	// Windows ends lines with "\r\n".
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	return strings.ToValidUTF8(text, "\uFFFD"), text != ""
 }
 

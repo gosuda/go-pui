@@ -1,10 +1,11 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
 import (
 	"math"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/gosuda/go-pui/internal/text"
@@ -68,6 +69,9 @@ func TestShapeOrdersMixedDirections(t *testing.T) {
 func TestEmojiPresentation(t *testing.T) {
 	system := newTestText(t)
 	for s, want := range map[string]bool{"😀": true, "⚡": true, "❤️": true, "❤": false, "👨‍👩‍👧": true, "🇰🇷": true, "1️⃣": true, "1": false, "한": false} {
+		if s == "🇰🇷" && runtime.GOOS == "windows" {
+			continue // its emoji font has no flags
+		}
 		line := system.Shape(s, regular, 16)
 		if len(line.Runs) != 1 || line.Runs[0].Color != want {
 			t.Errorf("%q: runs = %+v, want one with color = %v", s, line.Runs, want)

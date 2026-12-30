@@ -5,7 +5,7 @@
 // Ported from GPUI and modified for Go:
 // https://github.com/zed-industries/gpui/blob/65540dc32469966a7504550f8c730b05b355ec56/crates/gpui_renderer_metal/src/metal_renderer.rs
 
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -22,8 +22,11 @@ import (
 
 //go:generate sh shaders/compile.sh
 
-//go:embed shaders/*.spv
+//go:embed shaders/*.spv shaders/*.dxil
 var shaders embed.FS
+
+// shaderFormats are for Vulkan and Direct3D 12.
+const shaderFormats = sdl.GPU_SHADERFORMAT_SPIRV | sdl.GPU_SHADERFORMAT_DXIL
 
 type renderer struct {
 	device    *sdl.GPUDevice
@@ -106,14 +109,18 @@ func (r *renderer) newPipeline(vertexName, fragmentName string, samplers uint32,
 }
 
 func (r *renderer) newShader(name string, stage sdl.GPUShaderStage, uniforms, samplers uint32) (*sdl.GPUShader, error) {
-	code, err := shaders.ReadFile("shaders/" + name + ".spv")
+	extension, format := ".spv", sdl.GPU_SHADERFORMAT_SPIRV
+	if r.device.ShaderFormats()&sdl.GPU_SHADERFORMAT_DXIL != 0 {
+		extension, format = ".dxil", sdl.GPU_SHADERFORMAT_DXIL
+	}
+	code, err := shaders.ReadFile("shaders/" + name + extension)
 	if err != nil {
 		return nil, err
 	}
 	return r.device.CreateGPUShader(&sdl.GPUShaderCreateInfo{
 		Code:              code,
 		Entrypoint:        "main",
-		Format:            sdl.GPU_SHADERFORMAT_SPIRV,
+		Format:            format,
 		Stage:             stage,
 		NumSamplers:       samplers,
 		NumStorageBuffers: 1,
@@ -161,8 +168,7 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 	if err := r.atlas.upload(commands); err != nil {
 		return err
 	}
-	viewport := [2]float32{float32(width), float32(height)}
-	commands.PushVertexUniformData(0, bytesOf(viewport[:]))
+	viewport := [1]viewport{{width: float32(width), height: float32(height)}}
 	pass := commands.BeginRenderPass([]sdl.GPUColorTargetInfo{{
 		Texture:    texture,
 		ClearColor: sdl.FColor{A: 1},
@@ -194,9 +200,19 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 		pass.BindGraphicsPipeline(r.pipelines[batch.Kind])
 		pass.BindVertexStorageBuffers([]*sdl.GPUBuffer{buffer})
 		pass.BindFragmentStorageBuffers([]*sdl.GPUBuffer{buffer})
-		pass.DrawPrimitives(4, uint32(batch.Count), 0, uint32(batch.Start))
+		// Direct3D does not add the first instance to the shader's instance number.
+		viewport[0].firstInstance = int32(batch.Start)
+		commands.PushVertexUniformData(0, bytesOf(viewport[:]))
+		pass.DrawPrimitives(4, uint32(batch.Count), 0, 0)
 	}
 	return nil
+}
+
+// viewport is the uniform block of the vertex shaders.
+type viewport struct {
+	width, height float32
+	firstInstance int32
+	_             int32
 }
 
 // instances is a buffer for the primitives of one kind. It is kept for the next

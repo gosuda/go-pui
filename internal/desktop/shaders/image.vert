@@ -12,12 +12,12 @@
 #include "image.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Images { Image images[]; };
-layout(set = 1, binding = 0) uniform Viewport { vec2 viewport_size; };
+layout(set = 1, binding = 0) uniform Viewport { vec2 viewport_size; int first_instance; };
 
 layout(location = 0) flat out int image_id;
 
 void main() {
-  Image image = images[gl_InstanceIndex];
-  image_id = gl_InstanceIndex;
+  Image image = images[first_instance + gl_InstanceIndex];
+  image_id = first_instance + gl_InstanceIndex;
   gl_Position = to_device_position(clipped_vertex(gl_VertexIndex, image.bounds, image.content_mask), viewport_size);
 }
