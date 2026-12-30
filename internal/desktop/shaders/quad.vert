@@ -12,12 +12,12 @@
 #include "quad.glsl"
 
 layout(std430, set = 0, binding = 0) readonly buffer Quads { Quad quads[]; };
-layout(set = 1, binding = 0) uniform Viewport { vec2 viewport_size; };
+layout(set = 1, binding = 0) uniform Viewport { vec2 viewport_size; int first_instance; };
 
 layout(location = 0) flat out int quad_id;
 
 void main() {
-  Quad quad = quads[gl_InstanceIndex];
-  quad_id = gl_InstanceIndex;
+  Quad quad = quads[first_instance + gl_InstanceIndex];
+  quad_id = first_instance + gl_InstanceIndex;
   gl_Position = to_device_position(clipped_vertex(gl_VertexIndex, quad.bounds, quad.content_mask), viewport_size);
 }

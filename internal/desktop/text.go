@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -16,7 +16,6 @@ import (
 
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
-	"github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/fontscan"
 	"github.com/go-text/typesetting/language"
 	"github.com/go-text/typesetting/shaping"
@@ -64,9 +63,9 @@ func NewTextSystem() (*TextSystem, error) {
 }
 
 func (t *TextSystem) selectFont(f text.Font) {
-	query := fontscan.Query{Families: []string{fontscan.SansSerif}, Aspect: font.Aspect{Weight: font.Weight(f.Weight)}}
+	query := fontscan.Query{Families: systemFamilies, Aspect: font.Aspect{Weight: font.Weight(f.Weight)}}
 	if f.Family != "" {
-		query.Families = []string{f.Family, fontscan.SansSerif}
+		query.Families = append([]string{f.Family}, systemFamilies...)
 	}
 	if f.Italic {
 		query.Aspect.Style = font.StyleItalic
@@ -115,7 +114,7 @@ func (t *TextSystem) Shape(s string, f text.Font, size float32, changes ...text.
 	x := float32(0)
 	for _, input := range runs {
 		output := t.shaper.Shape(input)
-		run := text.Run{Font: t.id(sizedFace{input.Face, size}), Color: hasBitmaps(input.Face), Glyphs: make([]text.Glyph, 0, len(output.Glyphs))}
+		run := text.Run{Font: t.id(sizedFace{input.Face, size}), Color: hasPictures(input.Face, output.Glyphs), Glyphs: make([]text.Glyph, 0, len(output.Glyphs))}
 		for _, g := range output.Glyphs {
 			index := g.TextIndex()
 			if runes[index] == '\t' {
@@ -220,7 +219,7 @@ func (t *TextSystem) emojiFace(r rune) *font.Face {
 	if face == nil {
 		return nil
 	}
-	if _, ok := face.NominalGlyph(r); !ok || !hasBitmaps(face) {
+	if _, ok := face.NominalGlyph(r); !ok || !hasBitmaps(face) && face.COLR == nil {
 		return nil
 	}
 	return face
@@ -280,6 +279,9 @@ func (t *TextSystem) Rasterize(p text.Raster) (text.Bitmap, error) {
 	f := t.fonts[p.Font]
 	scale := f.size * p.Scale / float32(f.face.Upem())
 	if p.Color {
+		if c, ok := f.face.GlyphDataColor(font.GID(p.Glyph)); ok {
+			return t.rasterizeColor(f.face, c.Paint, scale, float32(p.Shift)/4), nil
+		}
 		return rasterizePicture(f.face, font.GID(p.Glyph), scale, float32(p.Shift)/4)
 	}
 	outline, _ := f.face.GlyphDataOutline(font.GID(p.Glyph))
@@ -296,33 +298,7 @@ func (t *TextSystem) Rasterize(p text.Raster) (text.Bitmap, error) {
 		}
 	}
 	b := newBitmap(low, high)
-	at := func(q opentype.SegmentPoint) (x, y float32) {
-		return q.X*scale + shift - float32(b.X), -q.Y*scale - float32(b.Y)
-	}
-	z := &t.rasterizer
-	z.Reset(b.Width, b.Height)
-	for i, s := range outline.Segments {
-		ax, ay := at(s.Args[0])
-		bx, by := at(s.Args[1])
-		cx, cy := at(s.Args[2])
-		switch s.Op {
-		case opentype.SegmentOpMoveTo:
-			if i > 0 {
-				z.ClosePath()
-			}
-			z.MoveTo(ax, ay)
-		case opentype.SegmentOpLineTo:
-			z.LineTo(ax, ay)
-		case opentype.SegmentOpQuadTo:
-			z.QuadTo(ax, ay, bx, by)
-		case opentype.SegmentOpCubeTo:
-			z.CubeTo(ax, ay, bx, by, cx, cy)
-		}
-	}
-	z.ClosePath()
-	coverage := image.NewAlpha(image.Rect(0, 0, b.Width, b.Height))
-	z.Draw(coverage, coverage.Rect, image.Opaque, image.Point{})
-	b.Pixels = coverage.Pix
+	b.Pixels = t.fillOutline(outline, affine{scale, 0, 0, -scale, shift - float32(b.X), -float32(b.Y)}, b.Width, b.Height)
 	return b, nil
 }
 
@@ -332,6 +308,15 @@ func newBitmap(low, high [2]float32) text.Bitmap {
 	left, top := int(math.Floor(float64(low[0])))-1, int(math.Floor(float64(low[1])))-1
 	right, bottom := int(math.Ceil(float64(high[0])))+1, int(math.Ceil(float64(high[1])))+1
 	return text.Bitmap{X: left, Y: top, Width: right - left, Height: bottom - top}
+}
+
+// hasPictures reports whether a font draws the glyphs in its own colors. Fonts
+// for text can have a few such glyphs, so a COLR table is not enough.
+func hasPictures(face *font.Face, glyphs []shaping.Glyph) bool {
+	return hasBitmaps(face) || face.COLR != nil && slices.ContainsFunc(glyphs, func(g shaping.Glyph) bool {
+		_, ok := face.GlyphDataColor(g.GlyphID)
+		return ok
+	})
 }
 
 func hasBitmaps(face *font.Face) bool { return len(face.BitmapSizes()) > 0 }

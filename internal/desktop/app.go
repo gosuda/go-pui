@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 // Package desktop opens windows and draws on Linux through SDL.
 package desktop
@@ -56,7 +56,7 @@ func Run(start func(*App) error) error {
 		return fmt.Errorf("start SDL: %w", err)
 	}
 	defer sdl.Quit()
-	device, err := sdl.CreateGPUDevice(sdl.GPU_SHADERFORMAT_SPIRV, false, "")
+	device, err := sdl.CreateGPUDevice(shaderFormats, false, "")
 	if err != nil {
 		return fmt.Errorf("open the GPU: %w", err)
 	}

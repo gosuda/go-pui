@@ -1,3 +1,5 @@
+//go:build linux || windows
+
 // Package system is the operating system that the program is built for. The
 // packages it chooses from share the types in package platform.
 package system

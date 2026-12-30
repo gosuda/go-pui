@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || windows
 
 package desktop
 
@@ -71,9 +71,12 @@ func TestGlyphsAreCopiedFromTheAtlas(t *testing.T) {
 	}
 
 	pixels := renderWith(t, r, &s)
+	if len(picture.Pixels) != picture.Width*picture.Height*4 {
+		t.Fatal("the heart is not a color picture")
+	}
 	x, y := picture.Width/2, picture.Height/2
 	p := picture.Pixels[(y*picture.Width+x)*4:]
-	if p[3] != 255 || p[2] < 150 || p[0] > 100 {
+	if p[3] != 255 || p[2] < 150 || p[0] > 120 {
 		t.Errorf("center of the heart = %v, want opaque red in BGRA", p[:4])
 	}
 	expect(t, pixels, int(heart.X)+x, int(heart.Y)+y, pixel{int(p[2]) / 2, int(p[1]) / 2, int(p[0]) / 2})
