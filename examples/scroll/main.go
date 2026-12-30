@@ -26,7 +26,7 @@ func (l *list) Render(_ *gui.Window, cx *gui.Context[list]) gui.Element {
 		return gui.Div().Px(gui.Px(12)).Py(gui.Px(6)).
 			Hover(func(d *gui.DivElement) { d.Bg(gui.RGB(0x374151)) }).
 			Child(gui.Text(fmt.Sprintf("Row %d", i+1)))
-	}).Flex1().MinH(gui.Px(0)).TrackScroll(&l.scroll)
+	}).Flex1().MinH(gui.Px(0)).TrackScroll(&l.scroll).Scrollbar(gui.RGBA(0xffffff80))
 	return gui.Div().Flex().FlexCol().SizeFull().Bg(gui.RGB(0x1f2937)).TextColor(gui.RGB(0xffffff)).
 		Child(gui.Div().Flex().Gap(gui.Px(8)).P(gui.Px(12)).
 			Child(l.button(cx, "Top", func() { l.scroll.ScrollTo(gui.Point{}) })).
