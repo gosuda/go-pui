@@ -54,6 +54,8 @@ type Window struct {
 	onFiles func(platform.FileEvent) bool
 	input   platform.InputHandler // nil if no text field has the focus
 
+	full fullscreen
+
 	displayLink    objc.ID // zero until the first RequestFrame
 	frameRequested bool    // by RequestFrame, for the next refresh of the display
 

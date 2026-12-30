@@ -33,6 +33,8 @@ type Window struct {
 	pinched  pinchScale
 	dropped  []string // files of the current drop
 
+	minWidth, minHeight float64 // in points, or zero
+
 	refresh        bool // draw as soon as possible
 	frameRequested bool // by RequestFrame, for the next refresh of the display
 	drawn          time.Time
@@ -63,14 +65,12 @@ func (w *Window) open(width, height float64) (err error) {
 		return err
 	}
 	// X11 measures windows in pixels, whatever the scale of the display is.
-	density, err := w.native.PixelDensity()
+	x, y, err := w.toNative(width, height)
 	if err != nil {
 		return err
 	}
-	if ratio := float64(w.scale() / density); ratio != 1 {
-		if err := w.native.SetSize(int32(math.Round(width*ratio)), int32(math.Round(height*ratio))); err != nil {
-			return err
-		}
+	if err := w.native.SetSize(x, y); err != nil {
+		return err
 	}
 	a := w.app
 	if err := a.device.ClaimWindow(w.native); err != nil {

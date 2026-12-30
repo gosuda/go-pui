@@ -23,6 +23,8 @@ type WindowOptions struct {
 	Title string
 	// Size is the size of the content area. The zero value means 800 by 600.
 	Size Size
+	// MinSize is the smallest size of the content area.
+	MinSize Size
 }
 
 // Window is an open window.
@@ -33,6 +35,7 @@ type Window struct {
 	onClose   func()
 	accessed  map[*entityState]struct{} // used by the last frame
 	closed    bool
+	minSize   Size
 	mouse     mouseState
 	keys      keyState
 	lines     lineCache
@@ -50,11 +53,15 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	if options.Size == (Size{}) {
 		options.Size = Size{Width: 800, Height: 600}
 	}
-	native, err := app.native.OpenWindow(options.Title, float64(options.Size.Width), float64(options.Size.Height))
+	size := options.Size.atLeast(options.MinSize)
+	native, err := app.native.OpenWindow(options.Title, float64(size.Width), float64(size.Height))
 	if err != nil {
 		return nil, err
 	}
-	w := &Window{app: app, native: native, dragFiles: native.DragFiles}
+	if options.MinSize != (Size{}) {
+		native.SetMinSize(float64(options.MinSize.Width), float64(options.MinSize.Height))
+	}
+	w := &Window{app: app, native: native, dragFiles: native.DragFiles, minSize: options.MinSize}
 	root := app.New(build)
 	native.OnClose(func() {
 		app.update(func() {

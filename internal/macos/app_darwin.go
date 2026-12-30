@@ -72,6 +72,7 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("windowWillClose:"), Fn: windowWillClose},
 	}
 	delegateMethods = append(delegateMethods, dragSourceMethods()...)
+	delegateMethods = append(delegateMethods, windowStateMethods()...)
 	delegateClass, err := objc.RegisterClass("GoPUIDelegate", objc.GetClass("NSObject"), nil, nil, delegateMethods)
 	if err != nil {
 		return fmt.Errorf("register delegate: %w", err)

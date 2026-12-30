@@ -130,6 +130,14 @@ func init() {
 		}
 		return nil
 	}
+	scenarios["the window changes its size and state"] = func() error {
+		manager := exec.Command("openbox")
+		if err := manager.Start(); err != nil {
+			return err
+		}
+		defer func() { _ = manager.Process.Kill(); _ = manager.Wait() }()
+		return stateScenario(nativeStateSteps)
+	}
 	scenarios["interrupt"] = func() error {
 		return Run(func(a *App) error {
 			time.AfterFunc(200*time.Millisecond, func() { _ = syscall.Kill(os.Getpid(), syscall.SIGINT) })
