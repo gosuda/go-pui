@@ -17,6 +17,7 @@ const (
 	pageSize       = 1024
 	maxTextureSize = 16384
 	maxPages       = 16
+	maxMasks       = 1 << 16 // empty ones take no room in the pages
 )
 
 // atlas keeps the images of glyphs and icons on the GPU.
@@ -24,6 +25,7 @@ type atlas struct {
 	device objc.ID
 	tiles  map[text.Raster]scene.Tile
 	icons  map[iconKey]scene.Tile
+	masks  map[scene.MaskKey]scene.Tile
 	pages  map[bool][]*page // by whether glyphs have their own colors
 }
 
@@ -33,13 +35,13 @@ type page struct {
 }
 
 func newAtlas(device objc.ID) *atlas {
-	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, icons: map[iconKey]scene.Tile{}, pages: map[bool][]*page{}}
+	return &atlas{device: device, tiles: map[text.Raster]scene.Tile{}, icons: map[iconKey]scene.Tile{}, masks: map[scene.MaskKey]scene.Tile{}, pages: map[bool][]*page{}}
 }
 
 // trim empties an atlas that has grown too large. Call it between frames,
 // because it invalidates all tiles.
 func (a *atlas) trim() {
-	if len(a.pages[false])+len(a.pages[true]) <= maxPages {
+	if len(a.pages[false])+len(a.pages[true]) <= maxPages && len(a.masks) <= maxMasks {
 		return
 	}
 	for _, pages := range a.pages {
@@ -50,6 +52,7 @@ func (a *atlas) trim() {
 	clear(a.pages)
 	clear(a.tiles)
 	clear(a.icons)
+	clear(a.masks)
 }
 
 func (a *atlas) add(b text.Bitmap, color bool) (scene.Tile, error) {

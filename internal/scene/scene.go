@@ -76,7 +76,14 @@ type Texture struct {
 // it in the atlas.
 type Vector struct{ SVG []byte }
 
-// Tile locates the image of a glyph or an icon in the atlas. It is empty for glyphs that draw
+// MaskKey identifies one image of a shape in the atlas. Large shapes have
+// several, in columns and rows.
+type MaskKey struct {
+	Shape       uint64 // hash of everything that changes the image
+	Column, Row int
+}
+
+// Tile locates the image of a glyph, an icon or a shape in the atlas. It is empty for glyphs that draw
 // nothing.
 type Tile struct {
 	Page          int

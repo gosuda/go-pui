@@ -55,6 +55,8 @@ type textSystem interface {
 	Dilation(r, g, b float32) uint8
 	Glyph(text.Raster) (scene.Tile, error)
 	Icon(v *scene.Vector, width, height int) (scene.Tile, error)
+	Mask(scene.MaskKey) (scene.Tile, bool)
+	AddMask(scene.MaskKey, text.Bitmap) (scene.Tile, error)
 }
 
 func newCanvas(s *scene.Scene, size Size, scale float32, text textSystem) *Canvas {

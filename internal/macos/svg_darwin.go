@@ -43,6 +43,20 @@ func (t *TextSystem) addIcon(v *scene.Vector, width, height int) (scene.Tile, er
 	return t.atlas.add(text.Bitmap{Width: width, Height: height, Pixels: coverage}, false)
 }
 
+// Mask returns the image that AddMask added for key, which is valid for one frame.
+func (t *TextSystem) Mask(key scene.MaskKey) (scene.Tile, bool) {
+	tile, ok := t.atlas.masks[key]
+	return tile, ok
+}
+
+// AddMask adds the coverage of a shape to the atlas. Its pixels must not change
+// afterwards.
+func (t *TextSystem) AddMask(key scene.MaskKey, b text.Bitmap) (scene.Tile, error) {
+	tile, err := t.atlas.add(b, false)
+	t.atlas.masks[key] = tile // do not try again after an error
+	return tile, err
+}
+
 // SVGSize returns the size of an SVG in its own units. Like RasterizeSVG, it can
 // be called from any goroutine.
 func SVGSize(svg []byte) (width, height float64, err error) {
