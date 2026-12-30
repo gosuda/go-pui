@@ -1,0 +1,71 @@
+// Command dialogs asks for files and folders with the dialogs of the system, and
+// opens a web page.
+package main
+
+import (
+	"log"
+	"strings"
+
+	"github.com/gosuda/go-pui/gui"
+)
+
+type page struct {
+	result string
+}
+
+func button(label string, click func(w *gui.Window, cx *gui.App)) gui.Element {
+	return gui.Div().ID(label).Px(gui.Px(16)).Py(gui.Px(8)).Rounded(8).
+		Bg(gui.RGB(0x2563eb)).TextColor(gui.RGB(0xffffff)).Cursor(gui.CursorPointingHand).
+		Hover(func(d *gui.DivElement) { d.Bg(gui.RGB(0x3b82f6)) }).
+		OnClick(func(_ gui.ClickEvent, w *gui.Window, cx *gui.App) { click(w, cx) }).
+		Child(gui.Text(label))
+}
+
+func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
+	this := cx.Entity()
+	show := func(cx *gui.App, err error, paths ...string) {
+		this.Update(cx, func(p *page, cx *gui.Context[page]) {
+			p.result = strings.Join(paths, "\n")
+			if err != nil {
+				p.result = err.Error()
+			} else if p.result == "" {
+				p.result = "Canceled"
+			}
+			cx.Notify()
+		})
+	}
+	open := func(options gui.OpenFilesOptions) func(*gui.Window, *gui.App) {
+		return func(w *gui.Window, _ *gui.App) {
+			w.OpenFiles(options, func(paths []string, err error, cx *gui.App) { show(cx, err, paths...) })
+		}
+	}
+	buttons := gui.Div().Flex().FlexWrap().Gap(gui.Px(12)).
+		Child(button("Open files", open(gui.OpenFilesOptions{Multiple: true}))).
+		Child(button("Open a folder", open(gui.OpenFilesOptions{Folders: true}))).
+		Child(button("Save", func(w *gui.Window, _ *gui.App) {
+			w.SaveFile(gui.SaveFileOptions{Name: "notes.txt"}, func(path string, err error, cx *gui.App) { show(cx, err, path) })
+		})).
+		Child(button("Open the website", func(_ *gui.Window, cx *gui.App) {
+			if err := cx.OpenURL("https://github.com/gosuda/go-pui"); err != nil {
+				show(cx, err)
+			}
+		}))
+	return gui.Div().Flex().FlexCol().SizeFull().Gap(gui.Px(16)).P(gui.Px(24)).Bg(gui.RGB(0xf9fafb)).
+		Child(buttons).
+		Child(gui.Text(p.result))
+}
+
+func main() {
+	err := gui.Run(func(cx *gui.App) error {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Dialogs", Size: gui.Size{Width: 600, Height: 320}},
+			func(*gui.Context[page]) *page { return &page{result: "Choose something"} })
+		if err != nil {
+			return err
+		}
+		w.OnClose(cx.Quit)
+		return nil
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

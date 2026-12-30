@@ -215,6 +215,13 @@ func (w *Window) OnClose(fn func()) { w.onClose = fn }
 
 // Close closes the window. Closing a closed window does nothing.
 func (w *Window) Close() {
+	if w.native == 0 {
+		return
+	}
+	// AppKit would never answer a dialog that is still open.
+	if sheet := w.native.Send(sel("attachedSheet")); sheet != 0 {
+		w.native.Send(sel("endSheet:returnCode:"), sheet, modalResponseCancel)
+	}
 	if w.native != 0 {
 		w.native.Send(sel("close"))
 	}

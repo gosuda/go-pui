@@ -27,6 +27,9 @@ type App struct {
 	cursors  map[sdl.SystemCursor]*sdl.Cursor
 	quit     bool
 
+	openDialogs int
+	freeDialogs []*dialogCallback
+
 	mu      sync.Mutex
 	pending []func()
 	done    bool // SDL can no longer be used
@@ -144,6 +147,9 @@ func (a *App) handleEvents() {
 				timeout = ms
 			}
 		}
+	}
+	if a.openDialogs > 0 && (timeout < 0 || timeout > dialogPoll) {
+		timeout = dialogPoll
 	}
 	var e sdl.Event
 	for ok := sdl.WaitEventTimeout(&e, timeout); ok && !a.quit; ok = sdl.PollEvent(&e) {
