@@ -34,7 +34,8 @@ type Window struct {
 	pinched  pinchScale
 	dropped  []string // files of the current drop
 
-	minWidth, minHeight float64 // in points, or zero
+	minWidth, minHeight float64            // in points, or zero
+	normal, last        platform.Placement // before it was maximized or in full screen, and when it closed
 
 	refresh        bool // draw as soon as possible
 	frameRequested bool // by RequestFrame, for the next refresh of the display
@@ -43,6 +44,12 @@ type Window struct {
 
 // OpenWindow shows a window whose content area has the given size in points.
 func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
+	return a.RestoreWindow(title, platform.Placement{Width: width, Height: height}, true)
+}
+
+// RestoreWindow shows a window as p describes, or where the system puts it.
+func (a *App) RestoreWindow(title string, p platform.Placement, center bool) (*Window, error) {
+	width, height := p.Width, p.Height
 	if !(width > 0 && height > 0) {
 		return nil, fmt.Errorf("window size must be positive, got %vx%v", width, height)
 	}
@@ -52,26 +59,42 @@ func (a *App) OpenWindow(title string, width, height float64) (*Window, error) {
 		return nil, fmt.Errorf("create a window: %w", err)
 	}
 	w := &Window{app: a, native: native, refresh: true}
-	if err := w.open(width, height); err != nil {
+	if err := w.open(p, center); err != nil {
 		native.Destroy()
 		w.native = nil
 		return nil, err
 	}
 	a.windows[w.id] = w
+	if center {
+		w.keepNormal()
+	} else {
+		// On X11, a new window reports another position for a moment.
+		w.normal = platform.Placement{X: p.X, Y: p.Y, Width: width, Height: height}
+	}
+	if p.Maximized {
+		w.change("maximize the window", native.Maximize)
+	}
+	if p.Fullscreen {
+		w.change("change full screen", func() error { return native.SetFullscreen(true) })
+	}
 	return w, nil
 }
 
-func (w *Window) open(width, height float64) (err error) {
+func (w *Window) open(p platform.Placement, center bool) (err error) {
 	if w.id, err = w.native.ID(); err != nil {
 		return err
 	}
 	// X11 measures windows in pixels, whatever the scale of the display is.
-	x, y, err := w.toNative(width, height)
+	x, y, err := w.toNative(p.Width, p.Height)
 	if err != nil {
 		return err
 	}
 	if err := w.native.SetSize(x, y); err != nil {
 		return err
+	}
+	if !center {
+		// Wayland does not let apps choose the position.
+		_ = w.native.SetPosition(int32(math.Round(p.X)), int32(math.Round(p.Y)))
 	}
 	a := w.app
 	if err := a.device.ClaimWindow(w.native); err != nil {
@@ -158,6 +181,7 @@ func (w *Window) Close() {
 }
 
 func (w *Window) destroy() {
+	w.last = w.Placement()
 	delete(w.app.windows, w.id)
 	w.app.device.ReleaseWindow(w.native)
 	w.native.Destroy()

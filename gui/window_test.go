@@ -184,7 +184,7 @@ func closeScenario() error {
 }
 
 func TestMain(m *testing.M) {
-	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario}
+	scenarios := map[string]func() error{"views": scenario, "animation": animationScenario, "size": sizeScenario, "close": closeScenario, "restore": restoreScenario}
 	if run := scenarios[os.Getenv(scenarioEnv)]; run != nil {
 		if err := run(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
