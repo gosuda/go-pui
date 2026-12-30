@@ -144,39 +144,6 @@ var scenarios = map[string]func() error{
 		}
 		return err
 	},
-	"scroll events reach the window": func() error {
-		var got []MouseEvent
-		err := Run(func(app *App) error {
-			w, err := app.OpenWindow("scroll", 300, 200)
-			if err != nil {
-				return err
-			}
-			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
-			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
-			if err != nil {
-				return err
-			}
-			var newScroll func(source uintptr, unit, wheels uint32, y, x, z int32) uintptr
-			purego.RegisterLibFunc(&newScroll, lib, "CGEventCreateScrollWheelEvent2")
-			const pixels, lines = 0, 1
-			send := func(unit uint32, x, y int32) {
-				w.view.Send(sel("scrollWheel:"), class("NSEvent").Send(sel("eventWithCGEvent:"), newScroll(0, unit, 2, y, x, 0)))
-			}
-			send(pixels, 3, -20)
-			send(lines, 0, -1)
-			send(pixels, 0, 0)
-			app.Quit()
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
-			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
-			return fmt.Errorf("got %+v", got)
-		}
-		return nil
-	},
 	"trackpad gestures reach the window": func() error {
 		var got []MouseEvent
 		err := Run(func(app *App) error {
@@ -271,6 +238,39 @@ var scenarios = map[string]func() error{
 		}
 		if !slices.Equal(got[2:], want) {
 			return fmt.Errorf("got %+v", got[2:])
+		}
+		return nil
+	},
+	"scroll events reach the window": func() error {
+		var got []MouseEvent
+		err := Run(func(app *App) error {
+			w, err := app.OpenWindow("scroll", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnMouse(func(e MouseEvent) { got = append(got, e) })
+			lib, err := purego.Dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", purego.RTLD_GLOBAL|purego.RTLD_LAZY)
+			if err != nil {
+				return err
+			}
+			var newScroll func(source uintptr, unit, wheels uint32, y, x, z int32) uintptr
+			purego.RegisterLibFunc(&newScroll, lib, "CGEventCreateScrollWheelEvent2")
+			const pixels, lines = 0, 1
+			send := func(unit uint32, x, y int32) {
+				w.view.Send(sel("scrollWheel:"), class("NSEvent").Send(sel("eventWithCGEvent:"), newScroll(0, unit, 2, y, x, 0)))
+			}
+			send(pixels, 3, -20)
+			send(lines, 0, -1)
+			send(pixels, 0, 0)
+			app.Quit()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
+			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
+			return fmt.Errorf("got %+v", got)
 		}
 		return nil
 	},
