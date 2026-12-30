@@ -139,6 +139,8 @@ func mouseEvent(view objc.ID, _ objc.SEL, native objc.ID) {
 	if w.onMouse == nil {
 		return
 	}
+	w.event = native
+	defer func() { w.event = 0 }()
 	w.onMouse(e)
 	if objc.Send[uint](native, sel("type")) == eventSwipe && w.onMouse != nil {
 		e.Kind = MouseUp // a swipe has no release of its own

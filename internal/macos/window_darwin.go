@@ -48,6 +48,7 @@ type Window struct {
 	onClose func()
 	onDraw  DrawFunc
 	onMouse func(MouseEvent)
+	event   objc.ID // that onMouse is handling, or zero
 	onKey   func(KeyEvent) bool
 	onFiles func(FileEvent) bool
 	input   InputHandler // nil if no text field has the focus

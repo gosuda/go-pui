@@ -26,14 +26,15 @@ type WindowOptions struct {
 
 // Window is an open window.
 type Window struct {
-	app      *App
-	native   *macos.Window
-	onClose  func()
-	accessed map[*entityState]struct{} // used by the last frame
-	closed   bool
-	mouse    mouseState
-	keys     keyState
-	lines    lineCache
+	app       *App
+	native    *macos.Window
+	dragFiles func(paths []string) bool // native.DragFiles, except in tests
+	onClose   func()
+	accessed  map[*entityState]struct{} // used by the last frame
+	closed    bool
+	mouse     mouseState
+	keys      keyState
+	lines     lineCache
 
 	animations animations
 
@@ -52,7 +53,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	if err != nil {
 		return nil, err
 	}
-	w := &Window{app: app, native: native}
+	w := &Window{app: app, native: native, dragFiles: native.DragFiles}
 	root := app.New(build)
 	native.OnClose(func() {
 		app.update(func() {
@@ -108,7 +109,7 @@ func (w *Window) PreventDefault() { w.prevented = true }
 // drawFrame draws content and collects its hitboxes.
 func (w *Window) drawFrame(c *Canvas, content Element) {
 	m := &w.mouse
-	m.scale = c.scale
+	m.size, m.scale = c.size, c.scale
 	w.lines.nextFrame(c.text)
 	c.text = &w.lines
 	w.animations.beginFrame(w.app.reduceMotion != nil && w.app.reduceMotion())

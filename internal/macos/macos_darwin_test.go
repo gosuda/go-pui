@@ -221,6 +221,115 @@ var scenarios = map[string]func() error{
 		}
 		return nil
 	},
+	"files can be dragged to other apps": func() error {
+		dir, err := os.MkdirTemp("", "go-pui")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		paths := []string{dir, dir + "/a b%20.txt", dir + "/c.\xff", dir + "/d"}
+		var got []FileEvent
+		return Run(func(app *App) error {
+			defer app.Quit()
+			w, err := app.OpenWindow("drag", 300, 200)
+			if err != nil {
+				return err
+			}
+			w.OnFiles(func(e FileEvent) bool { got = append(got, e); return false })
+			if w.DragFiles(paths) {
+				return errors.New("a drag started without a mouse event")
+			}
+
+			// A real drag could drop the files on whatever is under the pointer.
+			var items, event, source objc.ID
+			session := app.delegate
+			viewClass, err := objc.RegisterClass("GoPUITestDragView", objc.Send[objc.Class](w.view, sel("class")), nil, nil, []objc.MethodDef{
+				{Cmd: sel("beginDraggingSessionWithItems:event:source:"), Fn: func(_ objc.ID, _ objc.SEL, i, e, s objc.ID) objc.ID {
+					items, event, source = i, e, s
+					return session
+				}},
+			})
+			if err != nil {
+				return err
+			}
+			var setClass func(objc.ID, objc.Class) objc.Class
+			purego.RegisterLibFunc(&setClass, purego.RTLD_DEFAULT, "object_setClass")
+			setClass(w.view, viewClass)
+
+			drag := func(paths ...string) (started bool) {
+				w.OnMouse(func(MouseEvent) { started = w.DragFiles(paths) })
+				w.view.Send(sel("mouseDragged:"), class("NSEvent").Send(
+					sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+					uint(eventLeftMouseDragged), point{-30, 150}, uint(0), float64(0), objc.Send[int](w.native, sel("windowNumber")),
+					objc.ID(0), 0, 0, float32(1)))
+				return started
+			}
+			if drag() || drag("", "a.txt") || items != 0 {
+				return errors.New("a drag started without files")
+			}
+			if !drag(append([]string{"a.txt"}, paths...)...) || event == 0 {
+				return errors.New("the drag did not start")
+			}
+			if w.event != 0 {
+				return errors.New("the event is kept")
+			}
+			if n := objc.Send[int](items, sel("count")); n != len(paths) {
+				return fmt.Errorf("%d items", n)
+			}
+			for i, path := range paths {
+				item := items.Send(sel("objectAtIndex:"), i)
+				url := item.Send(sel("item"))
+				if s := objc.Send[string](url, sel("fileSystemRepresentation")); s != path {
+					return fmt.Errorf("path %q, want %q", s, path)
+				}
+				if folder := objc.Send[bool](url, sel("hasDirectoryPath")); folder != (i == 0) {
+					return fmt.Errorf("%q is a folder: %v", path, folder)
+				}
+				if f := objc.Send[rect](item, sel("draggingFrame")); f != (rect{point{-46, 134}, size{32, 32}}) {
+					return fmt.Errorf("frame %v", f)
+				}
+				if n := objc.Send[uint](item.Send(sel("imageComponents")), sel("count")); n != 1 {
+					return fmt.Errorf("%q has %d icons", path, n)
+				}
+			}
+			picture := func(icon objc.ID) string {
+				return objc.Send[string](icon.Send(sel("TIFFRepresentation")).Send(sel("base64EncodedStringWithOptions:"), uint(0)), sel("UTF8String"))
+			}
+			folder, file := picture(fileIcon("/")), picture(fileIcon(""))
+			if folder == "" || file == "" || folder == file {
+				return errors.New("folders and files have the same icon")
+			}
+			for i, want := range map[int]string{0: folder, 3: file} {
+				icon := items.Send(sel("objectAtIndex:"), i).Send(sel("imageComponents")).Send(sel("objectAtIndex:"), 0).Send(sel("contents"))
+				if picture(icon) != want {
+					return fmt.Errorf("%q has the wrong icon", paths[i])
+				}
+			}
+			for context := range 2 {
+				if o := objc.Send[uint](source, sel("draggingSession:sourceOperationMaskForDraggingContext:"), session, context); o != dragOperationCopy {
+					return fmt.Errorf("operations %d", o)
+				}
+			}
+			for range 2 {
+				source.Send(sel("draggingSession:endedAtPoint:operation:"), session, point{1, 2}, uint(dragOperationCopy))
+			}
+			if want := []FileEvent{{Kind: FilesEnded}}; !reflect.DeepEqual(got, want) {
+				return fmt.Errorf("got %+v", got)
+			}
+			session = 0
+			if drag(paths...) || app.dragSource != nil {
+				return errors.New("a refused drag started")
+			}
+			session = app.delegate
+			started := false
+			w.OnMouse(func(MouseEvent) { w.Close(); started = w.DragFiles(paths) })
+			w.view.Send(sel("mouseDragged:"), event)
+			if started || app.dragSource != nil {
+				return errors.New("a closed window started a drag")
+			}
+			return nil
+		})
+	},
 	"mouse events reach the window": func() error {
 		var got []MouseEvent
 		err := Run(func(app *App) error {
