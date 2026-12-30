@@ -25,15 +25,16 @@ func (cx *Context[T]) Listener[E any](fn func(this *T, event E, w *Window, cx *C
 
 // interactivity is the part of an element that responds to input.
 type interactivity struct {
-	id        string
-	hover     []func(*DivElement)
-	active    []func(*DivElement)
-	mouseDown []func(MouseDownEvent, *Window, *App)
-	mouseUp   []func(MouseUpEvent, *Window, *App)
-	mouseMove []func(MouseMoveEvent, *Window, *App)
-	click     []func(ClickEvent, *Window, *App)
-	occlude   bool
-	cursor    *CursorStyle // nil if not set
+	id           string
+	hover        []func(*DivElement)
+	active       []func(*DivElement)
+	mouseDown    []func(MouseDownEvent, *Window, *App)
+	mouseDownOut []func(MouseDownEvent, *Window, *App)
+	mouseUp      []func(MouseUpEvent, *Window, *App)
+	mouseMove    []func(MouseMoveEvent, *Window, *App)
+	click        []func(ClickEvent, *Window, *App)
+	occlude      bool
+	cursor       *CursorStyle // nil if not set
 
 	drag     *dragSource // nil if the element cannot be dragged
 	dragMove []func(DragMoveEvent[any], *Window, *App)
@@ -59,7 +60,7 @@ type interactivity struct {
 }
 
 func (i *interactivity) needsHitbox() bool {
-	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
+	return i.occlude || i.cursor != nil || i.drag != nil || i.focus.id != nil || len(i.hover)+len(i.active)+len(i.mouseDown)+len(i.mouseDownOut)+len(i.mouseUp)+len(i.mouseMove)+len(i.click)+len(i.scrollWheel)+len(i.pinch)+len(i.dragMove)+len(i.drop) > 0
 }
 
 // ID names the element among its siblings. Its pressed state then stays with it
@@ -111,6 +112,7 @@ type hitbox struct {
 	bounds Bounds        // of the whole element, in the window
 	area   scene.Rect    // in device pixels
 	scroll *ScrollHandle // nil unless the element scrolls
+	node   int           // index of its key node, or of the one around it
 }
 
 // styled returns d with the styles for its focus, hover and active state.
