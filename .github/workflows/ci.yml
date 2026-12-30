@@ -40,12 +40,9 @@ jobs:
         env:
           CGO_ENABLED: "0"
 
-  # The other packages do not build on Linux yet.
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      PACKAGES: ./internal/desktop ./internal/layout ./internal/platform ./internal/scene ./internal/shelf ./internal/text
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,12 +53,12 @@ jobs:
       - name: Install a virtual screen, a software GPU and fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers \
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool imagemagick mesa-vulkan-drivers \
             libvulkan1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxkbcommon0 \
             fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji
-      - run: go vet $PACKAGES
-      - run: xvfb-run -a -s "-screen 0 640x480x24" go test -race $PACKAGES
+      - run: go vet ./...
+      - run: xvfb-run -a -s "-screen 0 640x480x24" go test -race ./...
       - name: Test without cgo
-        run: xvfb-run -a -s "-screen 0 640x480x24" go test $PACKAGES
+        run: xvfb-run -a -s "-screen 0 640x480x24" go test ./...
         env:
           CGO_ENABLED: "0"

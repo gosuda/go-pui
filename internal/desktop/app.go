@@ -23,6 +23,7 @@ type App struct {
 	text     *TextSystem
 	format   sdl.GPUTextureFormat
 	windows  map[sdl.WindowID]*Window
+	cursors  map[sdl.SystemCursor]*sdl.Cursor
 	quit     bool
 
 	mu      sync.Mutex
@@ -42,8 +43,14 @@ func Run(start func(*App) error) error {
 	if err := loadSDL(); err != nil {
 		return err
 	}
-	if err := sdl.SetHint(sdl.HINT_QUIT_ON_LAST_WINDOW_CLOSE, "0"); err != nil {
-		return fmt.Errorf("configure SDL: %w", err)
+	for name, value := range map[string]string{
+		sdl.HINT_QUIT_ON_LAST_WINDOW_CLOSE: "0",
+		sdl.HINT_IME_IMPLEMENTED_UI:        "composition", // text fields show it, not the input method
+		sdl.HINT_MOUSE_FOCUS_CLICKTHROUGH:  "1",           // the click that activates a window also reaches it
+	} {
+		if err := sdl.SetHint(name, value); err != nil {
+			return fmt.Errorf("configure SDL: %w", err)
+		}
 	}
 	if err := sdl.Init(sdl.INIT_VIDEO); err != nil {
 		return fmt.Errorf("start SDL: %w", err)
@@ -54,7 +61,7 @@ func Run(start func(*App) error) error {
 		return fmt.Errorf("open the GPU: %w", err)
 	}
 	defer device.Destroy()
-	a := &App{device: device, windows: make(map[sdl.WindowID]*Window)}
+	a := &App{device: device, windows: make(map[sdl.WindowID]*Window), cursors: make(map[sdl.SystemCursor]*sdl.Cursor)}
 	defer a.stop()
 	if err := start(a); err != nil {
 		return err
@@ -83,6 +90,9 @@ func (a *App) stop() {
 
 // Text returns the text system. It is nil until a window has opened.
 func (a *App) Text() *TextSystem { return a.text }
+
+// ReduceMotion reports false, as SDL does not know what the user prefers.
+func (a *App) ReduceMotion() bool { return false }
 
 // Quit stops the event loop, which makes Run return.
 func (a *App) Quit() { a.quit = true }
@@ -140,16 +150,59 @@ func (a *App) handleEvents() {
 }
 
 func (a *App) handle(e *sdl.Event) {
-	switch e.Type {
-	case sdl.EVENT_QUIT:
+	if e.Type == sdl.EVENT_QUIT {
 		a.Quit()
-	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
-		if w := a.windows[e.WindowEvent().WindowID]; w != nil {
-			w.Refresh()
-		}
-	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
-		if w := a.windows[e.WindowEvent().WindowID]; w != nil {
-			w.Close()
-		}
+		return
 	}
+	w := a.windows[windowOf(e)]
+	if w == nil {
+		return
+	}
+	switch e.Type {
+	case sdl.EVENT_TEXT_INPUT, sdl.EVENT_TEXT_EDITING:
+	default:
+		w.skipText = false // the last key did not type anything
+	}
+	switch e.Type {
+	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+		w.Refresh()
+	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
+		w.Close()
+	case sdl.EVENT_WINDOW_MOUSE_ENTER:
+		w.showCursor()
+	case sdl.EVENT_WINDOW_MOUSE_LEAVE:
+		w.mouseLeft()
+	case sdl.EVENT_MOUSE_MOTION:
+		w.mouseMoved(e.MouseMotionEvent())
+	case sdl.EVENT_MOUSE_BUTTON_DOWN, sdl.EVENT_MOUSE_BUTTON_UP:
+		w.mouseButton(e.MouseButtonEvent())
+	case sdl.EVENT_MOUSE_WHEEL:
+		w.mouseWheel(e.MouseWheelEvent())
+	case sdl.EVENT_PINCH_BEGIN, sdl.EVENT_PINCH_UPDATE, sdl.EVENT_PINCH_END:
+		w.pinch(e.Type, pinchEvent(e).Scale)
+	case sdl.EVENT_KEY_DOWN, sdl.EVENT_KEY_UP:
+		w.key(e.KeyboardEvent())
+	case sdl.EVENT_TEXT_INPUT:
+		w.text(e.TextInputEvent().Text)
+	case sdl.EVENT_TEXT_EDITING:
+		edit := e.TextEditingEvent()
+		w.composing(edit.Text, int(edit.Start), int(edit.Length))
+	case sdl.EVENT_DROP_BEGIN, sdl.EVENT_DROP_FILE, sdl.EVENT_DROP_COMPLETE:
+		w.fileDrop(e.DropEvent())
+	}
+}
+
+// windowOf returns the window that an event is for, or 0.
+func windowOf(e *sdl.Event) sdl.WindowID {
+	switch {
+	case e.Type >= sdl.EVENT_PINCH_BEGIN && e.Type <= sdl.EVENT_PINCH_END:
+		return pinchEvent(e).WindowID
+	case e.Type >= sdl.EVENT_WINDOW_FIRST && e.Type <= sdl.EVENT_WINDOW_LAST,
+		e.Type >= sdl.EVENT_KEY_DOWN && e.Type <= sdl.EVENT_TEXT_INPUT,
+		e.Type >= sdl.EVENT_MOUSE_MOTION && e.Type <= sdl.EVENT_MOUSE_WHEEL,
+		e.Type >= sdl.EVENT_DROP_FILE && e.Type <= sdl.EVENT_DROP_POSITION:
+		// These events have the window at the same place.
+		return e.WindowEvent().WindowID
+	}
+	return 0
 }

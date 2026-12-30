@@ -21,6 +21,17 @@ type Window struct {
 	id      sdl.WindowID
 	onClose func()
 	onDraw  platform.DrawFunc
+	onMouse func(platform.MouseEvent)
+	onKey   func(platform.KeyEvent) bool
+	onFiles func(platform.FileEvent) bool
+
+	input    platform.InputHandler
+	skipText bool   // the last key was used up, so its text must not be typed
+	marked   string // text that the input method has not finished
+	lost     string // finished text that SDL may have dropped
+	cursor   platform.Cursor
+	pinched  pinchScale
+	dropped  []string // files of the current drop
 
 	refresh        bool // draw as soon as possible
 	frameRequested bool // by RequestFrame, for the next refresh of the display
@@ -183,6 +194,7 @@ func (w *Window) draw() {
 	if err := w.present(&s); err != nil {
 		slog.Error("go-pui: draw window", "error", err)
 	}
+	w.updateInput()
 }
 
 func (w *Window) present(s *scene.Scene) error {
