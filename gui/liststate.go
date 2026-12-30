@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"math"
 	"slices"
 
 	"github.com/gosuda/go-pui/internal/layout"
@@ -23,7 +24,8 @@ type ListState struct {
 	top     float64 // of the visible area, from the start of the first row
 	padding float64 // above the first row
 
-	scale float64
+	scale  float64 // 0 before the first frame
+	follow bool
 }
 
 // List returns a box that scrolls vertically through count rows, which can have
@@ -37,6 +39,22 @@ func List(state *ListState, count int, row func(index int) Element) *DivElement 
 	return Div().OverflowYScroll().TrackScroll(&state.ScrollHandle).Child(stateRows{uniformRows{count, row}, state})
 }
 
+// FollowEnd keeps the end of the list in view as rows are added or change their
+// height, and scrolls there when it is turned on. It pauses when the user or the
+// app scrolls away from the end, and goes on when the end is reached again.
+func (s *ListState) FollowEnd(follow bool) {
+	if follow && !s.follow {
+		s.ScrollToBottom()
+	}
+	s.follow = follow
+}
+
+// following reports whether the list stays at its end, where the last frame or
+// the user left it.
+func (s *ListState) following() bool {
+	return s.follow && s.scale != 0 && s.offset.Y >= s.max.Y
+}
+
 // Splice tells the list that added rows replace the removed ones from index
 // start on, so that the visible rows stay in place. It is not needed for rows
 // added or removed at the end.
@@ -45,6 +63,10 @@ func (s *ListState) Splice(start, removed, added int) {
 	start = min(max(0, start), n)
 	removed = min(max(0, removed), n-start)
 	added = max(0, added)
+	if s.following() { // the offset can change below
+		s.bottom = true
+	}
+	s.readOffset()
 	first := s.at(s.top)
 	inside := s.top - s.start(first)
 
@@ -73,6 +95,14 @@ func (s *ListState) estimate() float32 {
 func (s *ListState) moveTo(top float64) {
 	s.top = top
 	s.offset.Y = (top + s.padding) / s.scale
+}
+
+// readOffset updates top if the offset has changed. Converting an offset that has
+// not changed could round to the row above.
+func (s *ListState) readOffset() {
+	if s.offset.Y != (s.top+s.padding)/s.scale {
+		s.top = s.offset.Y*s.scale - s.padding
+	}
 }
 
 // sum builds the tree of heights.
@@ -182,9 +212,12 @@ func (r *rows) item(i int) bool {
 // padding.
 func (r *rows) place(width float32, scale, padding, bottom, view float64) float64 {
 	s, count := r.state, max(0, r.count)
+	if s.following() {
+		s.bottom = true
+	}
 	s.prepare(count, width, r.measure(layout.Definite(width)).Height, scale)
 	s.padding = padding
-	s.top = s.offset.Y*scale - padding
+	s.readOffset()
 
 	// Rows above the one to show must be measured to place it at the bottom.
 	above := func(last int) {
@@ -197,6 +230,8 @@ func (r *rows) place(width float32, scale, padding, bottom, view float64) float6
 		above(i)
 		offset := reveal((s.top+padding)/scale, scale, padding+s.start(i), float64(s.heights[i]), float32(padding), float32(view-bottom))
 		s.top = offset*scale - padding
+		// The largest offset is rounded, so go there if this is the end.
+		s.bottom = math.Abs(s.top-(s.start(count)+bottom-view)) < 1
 	} else if s.ScrollHandle.bottom || s.top > s.start(count)+bottom-view+1 {
 		// The estimated end is not the real one. The largest offset is rounded,
 		// so allow a pixel before taking an offset as past the end.

@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -327,6 +328,51 @@ func TestListSpliceAtTheTopEdge(t *testing.T) {
 	l.expectRows(t, "inserted above", [2]float32{0, 30}, [2]float32{30, 60}, [2]float32{90, 50})
 }
 
+func TestListSpliceAfterScrolling(t *testing.T) {
+	l := newStateTest(slices.Repeat([]float32{50}, 20), func(d *DivElement) { d.Py(Px(10)) })
+	l.wheel(100)
+	l.s.ScrollTo(Point{0, 400})
+	l.heights = append(l.heights, 50)
+	l.s.Splice(0, 0, 1)
+	l.draw()
+	expectOffset(t, "scrolled down", &l.s.ScrollHandle, 0, 450)
+	l.s.ScrollTo(Point{})
+	l.heights = append(l.heights, 50)
+	l.s.Splice(0, 0, 1)
+	l.draw()
+	expectOffset(t, "scrolled to the start", &l.s.ScrollHandle, 0, 0)
+}
+
+// TestListSpliceBetweenPixels inserts a row above the first visible one, at
+// offsets that are not exact in pixels.
+func TestListSpliceBetweenPixels(t *testing.T) {
+	for _, scale := range []float32{1.1, 1.25, 1.5, 1.75, 3} {
+		var s ListState
+		count := 200
+		content := func() Element {
+			return List(&s, count, func(int) Element { return Div().H(Px(20)).Bg(RGB(0)) }).Size(Px(100))
+		}
+		m := newMouseTest(func(*mouseTest) Element { return content() })
+		draw := func() {
+			m.w.app.update(func() {
+				m.w.drawFrame(newCanvas(&m.scene, Size{100, 100}, scale, fakeText{}), content())
+			})
+		}
+		draw()
+		for i := 1; i < 150; i++ {
+			s.moveTo(s.start(i))
+			draw()
+			top := s.top
+			s.Splice(i, 0, 1)
+			count++
+			if want := top + float64(s.heights[i]); math.Abs(s.top-want) > 0.01 {
+				t.Fatalf("scale %v, row %d: top %v, want %v", scale, i, s.top, want)
+			}
+			draw()
+		}
+	}
+}
+
 func TestListSpliceEstimatesNewRows(t *testing.T) {
 	l := newStateTest(slices.Repeat([]float32{50}, 10), nil)
 	l.heights = slices.Repeat([]float32{50}, 30)
@@ -368,4 +414,105 @@ func TestListPaddingKeepsTheOffset(t *testing.T) {
 		expectOffset(t, "scrolled", &l.s.ScrollHandle, 0, 70)
 	}
 	l.expectRows(t, "scrolled", [2]float32{-10, 50}, [2]float32{40, 50}, [2]float32{90, 50})
+}
+
+func TestListFollowsItsEnd(t *testing.T) {
+	l := newStateTest([]float32{50, 50, 50, 50}, nil)
+	atEnd := func(step string, want bool) {
+		t.Helper()
+		l.draw()
+		last := l.scene.Quads[len(l.scene.Quads)-1].Bounds
+		rows := float32(0)
+		for _, h := range l.heights {
+			rows += h
+		}
+		got := last.Y+last.Height == 200 && l.s.offset.Y == l.s.max.Y && float32(l.s.max.Y) == rows-100
+		if got != want {
+			t.Errorf("%s: at the end = %v, want %v (offset %v of %v)", step, got, want, l.s.offset.Y, l.s.max.Y)
+		}
+	}
+	l.heights = append(l.heights, 40)
+	atEnd("not turned on", false)
+	l.s.FollowEnd(true)
+	atEnd("turned on", true)
+	l.heights = append(l.heights, 30, 70)
+	atEnd("rows added", true)
+	l.heights[6] = 90
+	atEnd("last row grows", true)
+	l.heights[6] = 20
+	atEnd("last row shrinks", true)
+	l.heights = l.heights[2:]
+	l.s.Splice(0, 2, 0)
+	atEnd("rows removed above", true)
+	l.heights = append(l.heights[:3], 60, 80)
+	l.s.Splice(3, 2, 2)
+	atEnd("last rows replaced", true)
+	l.heights = append(l.heights[2:], 70, 30)
+	l.s.Splice(0, 2, 0)
+	atEnd("rows removed above and added below", true)
+
+	l.wheel(-30)
+	l.heights = append(l.heights, 40)
+	atEnd("scrolled up", false)
+	l.s.FollowEnd(true) // has no effect, as it is on
+	atEnd("turned on again", false)
+	l.wheel(1000)
+	l.heights = append(l.heights, 40)
+	atEnd("scrolled back", true)
+
+	l.s.ScrollToItem(0)
+	l.heights = append(l.heights, 40)
+	atEnd("first item", false)
+	l.heights = append(l.heights, 40)
+	atEnd("after the first item", false)
+	l.s.ScrollToItem(len(l.heights) - 1)
+	atEnd("last item", true)
+	l.heights = append(l.heights, 40)
+	atEnd("after the last item", true)
+
+	l.s.ScrollTo(Point{0, 10})
+	l.s.Splice(0, 0, 0)
+	atEnd("offset", false)
+	l.s.ScrollToBottom()
+	atEnd("bottom", true)
+	l.s.FollowEnd(false)
+	l.heights = append(l.heights, 40)
+	atEnd("turned off", false)
+}
+
+func TestListFollowsFromTheFirstFrame(t *testing.T) {
+	var s ListState
+	count := 1
+	s.FollowEnd(true)
+	m := newMouseTest(func(*mouseTest) Element {
+		return List(&s, count, func(int) Element { return Div().H(Px(30)).Bg(RGB(0)) }).Size(Px(100))
+	})
+	expectOffset(t, "rows that fit", &s.ScrollHandle, 0, 0)
+	count = 10
+	m.draw()
+	expectOffset(t, "more rows", &s.ScrollHandle, 0, 200)
+
+	s = ListState{}
+	s.FollowEnd(true)
+	s.ScrollTo(Point{0, 50})
+	m.draw()
+	expectOffset(t, "restored offset", &s.ScrollHandle, 0, 50)
+}
+
+func TestListFollowsAfterTheLastItemBetweenPixels(t *testing.T) {
+	var s ListState
+	count := 10
+	s.FollowEnd(true)
+	m := newMouseTest(func(*mouseTest) Element {
+		return List(&s, count, func(int) Element { return Div().Pt(Relative(0.1533)).Bg(RGB(0)) }).Size(Px(100))
+	})
+	s.ScrollToItem(0)
+	m.draw()
+	s.ScrollToItem(count - 1)
+	m.draw()
+	count++
+	m.draw()
+	if s.offset.Y != s.max.Y {
+		t.Errorf("offset %v, want the end at %v", s.offset.Y, s.max.Y)
+	}
 }
