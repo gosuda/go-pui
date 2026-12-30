@@ -64,6 +64,7 @@ func (a *App) Open(options platform.WindowOptions) (*Window, error) {
 	}
 	w := &Window{app: a, native: native, refresh: true}
 	if err := w.open(p, center); err != nil {
+		w.closeAccessible()
 		native.Destroy()
 		w.native = nil
 		return nil, err
@@ -116,6 +117,7 @@ func (w *Window) open(p platform.Placement, center bool) (err error) {
 		a.device.ReleaseWindow(w.native)
 		return fmt.Errorf("the window has pixel format %d, but the first one had %d", format, a.format)
 	}
+	w.openAccessible()
 	if err := w.native.Show(); err != nil {
 		a.device.ReleaseWindow(w.native)
 		return err

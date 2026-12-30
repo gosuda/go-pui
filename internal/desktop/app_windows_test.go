@@ -12,7 +12,6 @@ import (
 )
 
 var (
-	user32   = windows.NewLazySystemDLL("user32.dll")
 	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	getDC    = user32.NewProc("GetDC")
 	freeDC   = user32.NewProc("ReleaseDC")
