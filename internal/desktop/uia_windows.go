@@ -23,9 +23,11 @@ const (
 )
 
 const (
-	eventFocus    = 20005
-	eventInvoked  = 20009
-	eventSelected = 20012
+	eventFocus        = 20005
+	eventInvoked      = 20009
+	eventSelected     = 20012
+	eventTextSelected = 20014
+	eventTextChanged  = 20015
 )
 
 const (
@@ -241,6 +243,7 @@ const (
 	faceSelection
 	faceRange
 	faceValue
+	faceText
 	faceCount
 )
 
@@ -254,6 +257,7 @@ var faceIDs = [faceCount]windows.GUID{
 	faceSelection: {Data1: 0x2acad808, Data2: 0xb2d4, Data3: 0x452d, Data4: [8]byte{0xa4, 0x07, 0x91, 0xff, 0x1a, 0xd1, 0x67, 0xb2}},
 	faceRange:     {Data1: 0x36dc7aef, Data2: 0x33e6, Data3: 0x4691, Data4: [8]byte{0xaf, 0xe1, 0x2b, 0xe7, 0x27, 0x4b, 0x3d, 0x33}},
 	faceValue:     {Data1: 0xc7935180, Data2: 0x6fb3, Data3: 0x4201, Data4: [8]byte{0xb1, 0x74, 0x7d, 0xf7, 0x3a, 0xdb, 0xf6, 0x4a}},
+	faceText:      {Data1: 0x3589c92c, Data2: 0x63f3, Data3: 0x4367, Data4: [8]byte{0x99, 0xbb, 0xad, 0xa6, 0x53, 0xb7, 0x7c, 0xf2}},
 }
 
 var unknownID = windows.GUID{Data4: [8]byte{0xc0, 0, 0, 0, 0, 0, 0, 0x46}}
@@ -364,11 +368,11 @@ func returnProvider(hwnd, wparam, lparam uintptr, e *uiaElement) uintptr {
 	return result
 }
 
-// pointCallback and numberCallback get floating point arguments as their bits
-// from pointThunk and numberThunk, which are in assembly.
+// These callbacks get floating point arguments as their bits from the thunks,
+// which are in assembly.
 var (
-	pointCallback, numberCallback uintptr
-	pointThunk, numberThunk       uintptr
+	pointCallback, textPointCallback, numberCallback uintptr
+	pointThunk, textPointThunk, numberThunk          uintptr
 )
 
 // faceMethods has the methods of each interface in the order of COM.
@@ -378,6 +382,7 @@ var faceMethods [faceCount][]uintptr
 // freed.
 func createFaceMethods() {
 	pointCallback = windows.NewCallback(elementFromPoint)
+	textPointCallback = windows.NewCallback(rangeFromPoint)
 	numberCallback = windows.NewCallback(setRangeValue)
 	unknown := []uintptr{windows.NewCallback(queryInterface), windows.NewCallback(addRef), windows.NewCallback(release)}
 	for face, methods := range [faceCount][]uintptr{
@@ -407,6 +412,10 @@ func createFaceMethods() {
 			getter[float64](propertyRangeMax), getter[float64](propertyRangeMin), rangePart(10), rangePart(100),
 		},
 		faceValue: {windows.NewCallback(setValue), windows.NewCallback(getValue), boolGetter(propertyValueReadOnly)},
+		faceText: {
+			windows.NewCallback(getSelection), windows.NewCallback(getVisibleRanges), windows.NewCallback(rangeFromChild),
+			textPointThunk, windows.NewCallback(getDocumentRange), windows.NewCallback(getSupportedSelection),
+		},
 	} {
 		faceMethods[face] = append(slices.Clone(unknown), methods...)
 	}
@@ -512,6 +521,8 @@ func patternFace(n *platform.AccessibleNode, pattern int32) (face int, ok bool) 
 		return faceExpand, n.Expanded != 0
 	case 10010:
 		return faceSelection, selectable(n)
+	case 10014:
+		return faceText, n.Input != nil
 	case 10015:
 		return faceToggle, toggles(n)
 	}

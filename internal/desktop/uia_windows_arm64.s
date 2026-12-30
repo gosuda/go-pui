@@ -13,6 +13,16 @@ TEXT pointThunk<>(SB), NOSPLIT|NOFRAME, $0
 	MOVD  (R10), R10
 	JMP   (R10)
 
+// HRESULT RangeFromPoint(this, struct { double x, y; }, out), which gets the
+// struct in registers
+TEXT textPointThunk<>(SB), NOSPLIT|NOFRAME, $0
+	MOVD  R1, R3
+	FMOVD F0, R1
+	FMOVD F1, R2
+	MOVD  $·textPointCallback(SB), R10
+	MOVD  (R10), R10
+	JMP   (R10)
+
 // HRESULT SetValue(this, double value)
 TEXT numberThunk<>(SB), NOSPLIT|NOFRAME, $0
 	FMOVD F0, R1
@@ -25,3 +35,6 @@ DATA ·pointThunk(SB)/8, $pointThunk<>(SB)
 
 GLOBL ·numberThunk(SB), RODATA, $8
 DATA ·numberThunk(SB)/8, $numberThunk<>(SB)
+
+GLOBL ·textPointThunk(SB), RODATA, $8
+DATA ·textPointThunk(SB)/8, $textPointThunk<>(SB)

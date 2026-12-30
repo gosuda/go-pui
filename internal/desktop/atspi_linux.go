@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/godbus/dbus/v5"
 
@@ -275,7 +274,7 @@ func (a *App) properties(i *accessibleItem, iface string) map[string]dbus.Varian
 			"MinimumValue": r.Min, "MaximumValue": r.Max, "CurrentValue": r.Value, "MinimumIncrement": 0.0, "Text": i.node.Value,
 		}
 	case ifaceText:
-		_, caret := i.selection()
+		_, caret := selectedCharacters(&i.node)
 		values = map[string]any{"CharacterCount": int32(len([]rune(i.node.Value))), "CaretOffset": int32(caret)}
 	}
 	variants := make(map[string]dbus.Variant, len(values))
@@ -465,13 +464,6 @@ func (a *App) actionMethods() map[string]any {
 	}
 }
 
-// Units of text.
-const (
-	unitCharacter = iota
-	unitWord
-	unitLine // the whole paragraph, as InputHandler does not know where lines wrap
-)
-
 // oldUnit converts the boundary types of GetTextAtOffset.
 func oldUnit(boundary uint32) int {
 	switch boundary {
@@ -481,37 +473,6 @@ func oldUnit(boundary uint32) int {
 		return unitWord
 	}
 	return unitLine
-}
-
-// textUnit returns the unit of text around a character.
-func textUnit(text []rune, offset, unit int) (start, end int) {
-	offset = min(max(offset, 0), len(text))
-	start, end = offset, offset
-	switch unit {
-	case unitCharacter:
-		return start, min(offset+1, len(text))
-	case unitWord: // with the space after it
-		space := func(i int) bool { return unicode.IsSpace(text[i]) }
-		for start > 0 && (start == len(text) || space(start) || !space(start-1)) {
-			start--
-		}
-		end = start
-		for end < len(text) && !space(end) {
-			end++
-		}
-		for end < len(text) && space(end) {
-			end++
-		}
-	default:
-		for start > 0 && text[start-1] != '\n' {
-			start--
-		}
-		for end < len(text) && text[end] != '\n' {
-			end++
-		}
-		end = min(end+1, len(text))
-	}
-	return start, end
 }
 
 func (a *App) textMethods() map[string]any {
@@ -527,7 +488,7 @@ func (a *App) textMethods() map[string]any {
 	}
 	extents := func(m dbus.Message, start, end int32, coordinates uint32) (x, y, width, height int32, err *dbus.Error) {
 		err = a.with(m, iface, func(i *accessibleItem) {
-			if left, top, w, h, ok := i.node.Input.Bounds(i.unitRange(int(start), int(end))); ok {
+			if left, top, w, h, ok := i.node.Input.Bounds(unitRange([]rune(i.node.Value), int(start), int(end))); ok {
 				r := i.screenRect(platform.Rect{X: left, Y: top, Width: w, Height: h}, coordinates)
 				x, y, width, height = r[0], r[1], r[2], r[3]
 			}
@@ -587,7 +548,7 @@ func (a *App) textMethods() map[string]any {
 		},
 		"GetNSelections": func(m dbus.Message) (n int32, err *dbus.Error) {
 			err = a.with(m, iface, func(i *accessibleItem) {
-				if start, end := i.selection(); start != end {
+				if start, end := selectedCharacters(&i.node); start != end {
 					n = 1
 				}
 			})
@@ -596,7 +557,7 @@ func (a *App) textMethods() map[string]any {
 		"GetSelection": func(m dbus.Message, index int32) (start, end int32, err *dbus.Error) {
 			err = a.with(m, iface, func(i *accessibleItem) {
 				if index == 0 {
-					from, to := i.selection()
+					from, to := selectedCharacters(&i.node)
 					start, end = int32(from), int32(to)
 				}
 			})
@@ -622,9 +583,7 @@ func (a *App) textMethods() map[string]any {
 				ratio := float64(unit[2]) / 1000
 				at, ok := i.node.Input.IndexAt(float64(x-origin[0])/ratio, float64(y-origin[1])/ratio)
 				if ok {
-					before := platform.AccessibleNode{Value: i.node.Value, Selection: platform.Range{End: at}}
-					_, end := (&accessibleItem{node: before}).selection()
-					offset = int32(end)
+					offset = int32(characterIndex([]rune(i.node.Value), at))
 				}
 			})
 			return offset, err
@@ -648,7 +607,7 @@ func (a *App) editableTextMethods() map[string]any {
 			if start < 0 || start > end {
 				return
 			}
-			r := i.unitRange(int(start), int(end))
+			r := unitRange([]rune(i.node.Value), int(start), int(end))
 			i.node.Input.Replace(&r, text)
 			done = true
 		})
