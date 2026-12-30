@@ -25,6 +25,7 @@ type Quad struct {
 	CornerRadii  Corners
 	BorderWidths Edges
 	BorderColor  Color
+	BorderDashed bool // see DivElement.BorderDashed
 }
 
 // BoxShadow describes a shadow behind a rectangle.
@@ -111,7 +112,11 @@ func (c *Canvas) PaintQuad(q Quad) {
 	if empty(bounds) || empty(intersect(bounds, c.mask)) || (background.A <= 0 && borderColor.A <= 0) {
 		return
 	}
-	c.scene.AddQuad(scene.Quad{
+	add := c.scene.AddQuad
+	if q.BorderDashed && borderColor.A > 0 {
+		add = c.scene.AddDashedQuad
+	}
+	add(scene.Quad{
 		Bounds:       bounds,
 		CornerRadii:  c.scaleRadii(q.CornerRadii, bounds),
 		BorderWidths: widths,

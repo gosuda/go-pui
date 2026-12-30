@@ -30,7 +30,7 @@ const shaderFormats = sdl.GPU_SHADERFORMAT_SPIRV | sdl.GPU_SHADERFORMAT_DXIL
 
 type renderer struct {
 	device    *sdl.GPUDevice
-	pipelines [6]*sdl.GPUGraphicsPipeline // by scene.Kind
+	pipelines [7]*sdl.GPUGraphicsPipeline // by scene.Kind
 	sampler   *sdl.GPUSampler             // for glyphs, whose shaders read single texels
 	smooth    *sdl.GPUSampler             // for images
 	atlas     *atlas
@@ -54,6 +54,7 @@ func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer,
 		scene.ColorGlyphs: {"glyph", "color_glyph", 1},
 		scene.Images:      {"image", "image", 1},
 		scene.Waves:       {"wave", "wave", 0},
+		scene.DashedQuads: {"quad", "dashed_quad", 0},
 	} {
 		pipeline, err := r.newPipeline(p.vertex, p.fragment, p.samplers, format)
 		if err != nil {
@@ -185,7 +186,7 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 	for _, batch := range s.Batches {
 		var buffer *sdl.GPUBuffer
 		switch batch.Kind {
-		case scene.Quads:
+		case scene.Quads, scene.DashedQuads:
 			buffer = r.quads.buffer
 		case scene.Shadows:
 			buffer = r.shadows.buffer

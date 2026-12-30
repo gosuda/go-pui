@@ -30,6 +30,7 @@ type DivElement struct {
 
 	background  Color
 	borderColor Color
+	dashed      bool
 	radii       Corners
 	shadows     []BoxShadow
 	opacity     float32
@@ -179,7 +180,7 @@ func (d *DivElement) paint(c *Canvas, bounds Bounds, textColor Color, children f
 		children(c.clipped(d.overflowBounds(bounds)))
 	}
 	// The border covers children that overlap it.
-	c.PaintQuad(Quad{Bounds: bounds, CornerRadii: radii, BorderWidths: d.border, BorderColor: d.borderColor})
+	c.PaintQuad(Quad{Bounds: bounds, CornerRadii: radii, BorderWidths: d.border, BorderColor: d.borderColor, BorderDashed: d.dashed})
 }
 
 // overflowBounds returns the area children are clipped to, which leaves out

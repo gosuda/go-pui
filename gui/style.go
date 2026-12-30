@@ -553,6 +553,13 @@ func (d *DivElement) BorderColor(c Color) *DivElement {
 	return d
 }
 
+// BorderDashed draws the border as dashes, which are twice as long as the
+// border is wide. The gaps are adjusted so that the dashes fit.
+func (d *DivElement) BorderDashed() *DivElement {
+	d.dashed = true
+	return d
+}
+
 // Rounded sets the radius of all corners.
 func (d *DivElement) Rounded(r Pixels) *DivElement {
 	d.radii = AllCorners(r)

@@ -39,7 +39,7 @@ type clearColor struct{ R, G, B, A float64 }
 
 type renderer struct {
 	device, queue objc.ID
-	pipelines     [6]objc.ID // by scene.Kind
+	pipelines     [7]objc.ID // by scene.Kind
 	atlas         *atlas
 	textures      textures
 }
@@ -74,6 +74,7 @@ func newRenderer() (*renderer, error) {
 		scene.ColorGlyphs: {"glyph_vertex", "color_glyph_fragment"},
 		scene.Images:      {"image_vertex", "image_fragment"},
 		scene.Waves:       {"wave_vertex", "wave_fragment"},
+		scene.DashedQuads: {"quad_vertex", "dashed_quad_fragment"},
 	} {
 		if r.pipelines[kind], err = r.newPipeline(library, functions[0], functions[1]); err != nil {
 			return nil, err
