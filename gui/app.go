@@ -8,6 +8,7 @@
 package gui
 
 import (
+	"reflect"
 	"time"
 
 	"github.com/gosuda/go-pui/internal/macos"
@@ -16,10 +17,11 @@ import (
 // App is the running application.
 type App struct {
 	native  *macos.App
-	updates int      // nested update calls
-	effects []func() // run when the outermost update ends
-	drawing *Window  // the window being rendered
-	stopped bool     // a listener stopped the current event
+	updates int                  // nested update calls
+	effects []func()             // run when the outermost update ends
+	drawing *Window              // the window being rendered
+	stopped bool                 // a listener stopped the current event
+	globals map[reflect.Type]any // the *global[G] of each type G
 
 	keymap  keymap
 	actions []actionListener
