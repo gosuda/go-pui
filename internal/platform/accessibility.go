@@ -23,6 +23,7 @@ const (
 	RoleSlider
 	RoleProgressBar
 	RoleDialog
+	RoleTextField
 )
 
 // AccessibleNode is an element that assistive technology can see.
@@ -40,6 +41,9 @@ type AccessibleNode struct {
 	Disabled    bool
 	Level       int
 	Range       *AccessibleRange
+
+	Input     InputHandler // of a text field, whose text is Value, or nil
+	Selection Range        // in Value, if there is an Input
 
 	Bounds    Rect // in the window, in logical pixels
 	Visible   Rect // the part of Bounds that is not clipped

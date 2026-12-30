@@ -172,3 +172,35 @@ func TestAccessibleBoundsAreClipped(t *testing.T) {
 		t.Errorf("visible %v, want %v", got.Visible, got.Bounds)
 	}
 }
+
+func TestAccessibleTextField(t *testing.T) {
+	var h FocusHandle
+	var e Entity[editor]
+	value := ""
+	m := newAccessibleTest(func(m *mouseTest) Element {
+		if h.id == nil {
+			h, e = m.w.app.FocusHandle(), m.w.app.New(func(*Context[editor]) *editor { return &editor{} })
+		}
+		return Div().Child(Div().TrackFocus(h).Accessible(Accessibility{Label: "Name", Value: value}).
+			Child(Div().H(Px(20)).Child(PaintFunc(func(_ *Canvas, bounds Bounds) { HandleInput(m.w, h, bounds, e) }))))
+	})
+	nodes := m.w.accessibleNodes()
+	if len(nodes) != 1 {
+		t.Fatalf("%d nodes, want 1", len(nodes))
+	}
+	n := nodes[0]
+	if n.Role != platform.RoleTextField || n.Label != "Name" || n.Value != "text" || n.Input == nil || !n.Focusable || n.Focused {
+		t.Errorf("text field %+v", n)
+	}
+	if want := (platform.Range{Start: 1, End: 2}); n.Selection != want {
+		t.Errorf("selection %v, want %v", n.Selection, want)
+	}
+	if !m.act(n.ID, platform.AccessibleFocus) || !h.IsFocused(m.w) {
+		t.Error("the text field did not get the focus")
+	}
+	value = "hidden"
+	m.draw()
+	if n := m.w.accessibleNodes()[0]; n.Value != "hidden" || n.Input != nil || n.Role != platform.RoleTextField {
+		t.Errorf("text field with its own value %+v", n)
+	}
+}

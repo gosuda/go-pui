@@ -64,8 +64,9 @@ type keyNode struct {
 	parent int // index of the node around it, or -1
 	key    elementKey
 	bounds Bounds
-	mask   scene.Rect // in device pixels, what the bounds are clipped to
-	text   string     // of a Text, which is only here for assistive technology
+	mask   scene.Rect            // in device pixels, what the bounds are clipped to
+	text   string                // of a Text, which is only here for assistive technology
+	input  platform.InputHandler // of a text field, also only for assistive technology
 }
 
 // keyState is a window's keyboard input.
