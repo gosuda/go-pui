@@ -156,6 +156,16 @@ func (w *Window) moveDrag(e MouseMoveEvent) {
 	}
 }
 
+// drop gives the value to the listeners of h, and to no other element.
+func (w *Window) drop(h hitbox, value any) {
+	for _, l := range slices.Backward(h.drop) {
+		if !w.app.stopped && !w.closed {
+			l.drop(value, w, w.app)
+		}
+	}
+	w.app.stopped = true
+}
+
 // paintDrag draws the preview of the dragged value over the content.
 func (w *Window) paintDrag(c *Canvas) {
 	drag := w.mouse.drag

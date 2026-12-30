@@ -229,12 +229,7 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 		}
 		w.bubble(hit, func(h hitbox) {
 			if drag != nil && h.acceptsDrop(drag.value) {
-				for _, l := range slices.Backward(h.drop) {
-					if !w.app.stopped && !w.closed {
-						l.drop(drag.value, w, w.app)
-					}
-				}
-				w.app.stopped = true
+				w.drop(h, drag.value)
 				return
 			}
 			if down, ok := pressed[h.key]; ok {

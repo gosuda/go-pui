@@ -49,6 +49,7 @@ type Window struct {
 	onDraw  DrawFunc
 	onMouse func(MouseEvent)
 	onKey   func(KeyEvent) bool
+	onFiles func(FileEvent) bool
 	input   InputHandler // nil if no text field has the focus
 
 	lastEquivalent *KeyEvent // the last key performKeyEquivalent: got
@@ -112,6 +113,7 @@ func (a *App) addView(w *Window, frame rect) {
 	w.view = a.viewClass.Send(sel("alloc")).Send(sel("initWithFrame:"), frame)
 	a.views[w.view] = w
 	addTrackingArea(w.view)
+	acceptFiles(w.view)
 	w.view.Send(sel("setWantsLayer:"), true)
 	w.view.Send(sel("setLayerContentsRedrawPolicy:"), redrawDuringViewResize)
 	// Keep an old frame in place, not stretched, until the new size is drawn.

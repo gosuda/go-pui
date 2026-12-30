@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"os/exec"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -174,6 +175,122 @@ var scenarios = map[string]func() error{
 		if len(got) != 2 || got[0].Kind != MouseScroll || got[0].ScrollX != -3 || got[0].ScrollY != 20 || got[0].Lines ||
 			got[0].Button != -1 || got[1].ScrollY <= 0 || !got[1].Lines {
 			return fmt.Errorf("got %+v", got)
+		}
+		return nil
+	},
+	"dragged files reach the window": func() error {
+		dir, err := os.MkdirTemp("", "go-pui")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(dir)
+		// macOS gives paths with decomposed letters, whatever the file is called.
+		paths := []string{dir + "/\u1112\u1161\u11ab a%20b.txt", dir + "/b.txt"}
+		var got []FileEvent
+		var results []uint
+		err = Run(func(app *App) error {
+			w, err := app.OpenWindow("files", 300, 200)
+			if err != nil {
+				return err
+			}
+			accept := true
+			w.OnFiles(func(e FileEvent) bool {
+				got = append(got, e)
+				return accept
+			})
+			types := w.view.Send(sel("registeredDraggedTypes"))
+			if !objc.Send[bool](types, sel("containsObject:"), nsString(pasteboardFileURL)) {
+				return errors.New("the view does not register for files")
+			}
+			pasteboard := class("NSPasteboard").Send(sel("pasteboardWithUniqueName"))
+			defer pasteboard.Send(sel("releaseGlobally"))
+			write := func(urls ...objc.ID) error {
+				list := class("NSMutableArray").Send(sel("array"))
+				for _, url := range urls {
+					list.Send(sel("addObject:"), url)
+				}
+				pasteboard.Send(sel("clearContents"))
+				if !objc.Send[bool](pasteboard, sel("writeObjects:"), list) {
+					return errors.New("cannot write to the pasteboard")
+				}
+				return nil
+			}
+			web := class("NSURL").Send(sel("URLWithString:"), nsString("https://example.com/"))
+			urls := []objc.ID{web}
+			for _, path := range paths {
+				if err := os.WriteFile(path, nil, 0o600); err != nil {
+					return err
+				}
+				urls = append(urls, class("NSURL").Send(sel("fileURLWithPath:"), nsString(path)))
+			}
+
+			// A Go callback cannot return the location, which is a struct. A mouse
+			// event has a method that does, so a subclass gives it a second name.
+			info := class("NSEvent").Send(
+				sel("mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:"),
+				uint(eventMouseMoved), point{30, 150}, uint(0), float64(0), objc.Send[int](w.native, sel("windowNumber")),
+				objc.ID(0), 0, 0, float32(0))
+			eventClass := objc.Send[objc.Class](info, sel("class"))
+			infoClass, err := objc.RegisterClass("GoPUITestDraggingInfo", eventClass, nil, nil, []objc.MethodDef{
+				{Cmd: sel("draggingPasteboard"), Fn: func(objc.ID, objc.SEL) objc.ID { return pasteboard }},
+			})
+			if err != nil {
+				return err
+			}
+			var implementation func(objc.Class, objc.SEL) uintptr
+			var addMethod func(objc.Class, objc.SEL, uintptr, string) bool
+			var setClass func(objc.ID, objc.Class) objc.Class
+			purego.RegisterLibFunc(&implementation, purego.RTLD_DEFAULT, "class_getMethodImplementation")
+			purego.RegisterLibFunc(&addMethod, purego.RTLD_DEFAULT, "class_addMethod")
+			purego.RegisterLibFunc(&setClass, purego.RTLD_DEFAULT, "object_setClass")
+			if !addMethod(infoClass, sel("draggingLocation"), implementation(eventClass, sel("locationInWindow")), "{CGPoint=dd}@:") {
+				return errors.New("cannot add draggingLocation")
+			}
+			setClass(info, infoClass)
+
+			send := func(method string) { results = append(results, objc.Send[uint](w.view, sel(method), info)) }
+			drop := func() {
+				var result uint
+				if objc.Send[bool](w.view, sel("performDragOperation:"), info) {
+					result = 1
+				}
+				results = append(results, result)
+			}
+			if err := write(web); err != nil {
+				return err
+			}
+			send("draggingEntered:") // no files, so there is no event
+			if err := write(urls...); err != nil {
+				return err
+			}
+			send("draggingEntered:")
+			send("draggingUpdated:")
+			drop()
+			accept = false
+			send("draggingUpdated:")
+			drop()
+			w.view.Send(sel("draggingExited:"), objc.ID(0))
+			w.view.Send(sel("draggingEnded:"), info)
+			app.Quit()
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		want := []FileEvent{
+			{Kind: FilesEntered, X: 30, Y: 50, Paths: paths},
+			{Kind: FilesMoved, X: 30, Y: 50},
+			{Kind: FilesDropped, X: 30, Y: 50},
+			{Kind: FilesMoved, X: 30, Y: 50},
+			{Kind: FilesDropped, X: 30, Y: 50},
+			{Kind: FilesLeft},
+			{Kind: FilesLeft},
+		}
+		if !reflect.DeepEqual(got, want) {
+			return fmt.Errorf("got %+v", got)
+		}
+		if fmt.Sprint(results) != "[0 1 1 1 0 0]" {
+			return fmt.Errorf("answers %v", results)
 		}
 		return nil
 	},

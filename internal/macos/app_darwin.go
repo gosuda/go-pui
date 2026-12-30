@@ -86,6 +86,7 @@ func Run(start func(*App) error) error {
 		{Cmd: sel("performKeyEquivalent:"), Fn: performKeyEquivalent},
 	}
 	viewMethods = append(viewMethods, textInputMethods()...)
+	viewMethods = append(viewMethods, fileDropMethods()...)
 	for _, name := range mouseSelectors {
 		viewMethods = append(viewMethods, objc.MethodDef{Cmd: sel(name), Fn: mouseEvent})
 	}
