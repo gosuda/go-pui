@@ -9,6 +9,8 @@ import (
 
 const long = "This text is too long for a narrow window, so it wraps or ends early. 긴 글은 줄을 바꾸거나 끝을 줄입니다."
 
+const path = "/Users/me/Documents/Projects/2026/사진/a long name of a file.png"
+
 type styles struct{}
 
 func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
@@ -23,12 +25,14 @@ func (*styles) Render(*gui.Window, *gui.Context[styles]) gui.Element {
 			gui.Span(" in "), gui.Span("one text").Bg(gui.RGB(0x4b5563)), gui.Span(", "),
 			gui.Span("한 글에 여러 스타일").Italic().Underline())).
 		Child(gui.Div().Truncate().Child(gui.Text(long))).
+		Child(gui.Div().TruncateStart().Child(gui.Text(path))).
+		Child(gui.Div().TruncateMiddle().Child(gui.Text(path))).
 		Child(gui.Div().LineClamp(2).Child(gui.Text(long)))
 }
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
-		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 320}},
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Text", Size: gui.Size{Width: 360, Height: 440}},
 			func(*gui.Context[styles]) *styles { return &styles{} })
 		if err != nil {
 			return err

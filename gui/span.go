@@ -123,9 +123,16 @@ func fontChanges(styles []styleRange, font text.Font) []text.FontChange {
 }
 
 // splitRow visits the parts of row that have one style, from left to right. The
-// mark of a truncated row has the style of the glyph before it.
+// mark of a truncated row has the style of the glyph before it, or of the one
+// after it at the start of the row.
 func splitRow(row text.Row, styles []styleRange, visit func(text.Row, textStyle)) {
+	styleAt := func(index int) int {
+		return sort.Search(len(styles), func(i int) bool { return styles[i].start > index }) - 1
+	}
 	current, piece := 0, text.Row{X: row.X}
+	if len(row.Runs) > 1 && row.Runs[0].Glyphs[0].Index < 0 {
+		current = max(0, styleAt(row.Runs[1].Glyphs[0].Index))
+	}
 	finish := func(end float32) {
 		if len(piece.Runs) > 0 {
 			piece.Width = end - piece.X
@@ -144,7 +151,7 @@ func splitRow(row text.Row, styles []styleRange, visit func(text.Row, textStyle)
 			}
 			finish(g.X)
 			piece, first = text.Row{X: g.X}, i
-			current = sort.Search(len(styles), func(i int) bool { return styles[i].start > g.Index }) - 1
+			current = styleAt(g.Index)
 		}
 		run.Glyphs = glyphs[first:]
 		piece.Runs = append(piece.Runs, run)
