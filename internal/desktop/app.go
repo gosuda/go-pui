@@ -27,7 +27,8 @@ type App struct {
 	cursors  map[sdl.SystemCursor]*sdl.Cursor
 	quit     bool
 
-	onDarkMode func()
+	onDarkMode   func()
+	reduceMotion bool // set by watchMotion on Linux
 
 	accessibility appAccessibility
 
@@ -72,6 +73,7 @@ func Run(start func(*App) error) error {
 	a := &App{device: device, windows: make(map[sdl.WindowID]*Window), cursors: make(map[sdl.SystemCursor]*sdl.Cursor)}
 	a.hitTests = sdl.NewHitTest(a.hitTest)
 	defer a.startAccessible()()
+	defer a.watchMotion()()
 	defer a.stop()
 	if err := start(a); err != nil {
 		return err
@@ -100,9 +102,6 @@ func (a *App) stop() {
 
 // Text returns the text system. It is nil until a window has opened.
 func (a *App) Text() *TextSystem { return a.text }
-
-// ReduceMotion reports false, as SDL does not know what the user prefers.
-func (a *App) ReduceMotion() bool { return false }
 
 // Quit stops the event loop, which makes Run return.
 func (a *App) Quit() { a.quit = true }
