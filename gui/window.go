@@ -52,6 +52,7 @@ type Window struct {
 	mouse        mouseState
 	keys         keyState
 	lines        lineCache
+	accessible   bool // assistive technology is in use
 
 	animations animations
 
@@ -107,6 +108,13 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	native.OnKey(func(e platform.KeyEvent) (handled bool) {
 		app.update(func() { handled = w.handleKey(e) })
 		return handled
+	})
+	native.OnAccessible(func() {
+		w.accessible = true
+		w.Refresh()
+	}, func(id uint64, action platform.AccessibleAction) (done bool) {
+		app.update(func() { done = w.handleAccessible(id, action) })
+		return done
 	})
 	native.OnFiles(func(e platform.FileEvent) (accepted bool) {
 		app.update(func() { accepted = w.handleFiles(e) })
@@ -179,6 +187,9 @@ func (w *Window) drawFrame(c *Canvas, content Element) {
 	w.animations.endFrame()
 	w.scheduleFrame()
 	w.native.SetCursor(platform.Cursor(m.cursor))
+	if w.accessible {
+		w.native.SetAccessible(w.accessibleNodes())
+	}
 	shown := make(map[elementKey]bool, len(m.hitboxes))
 	for _, h := range covered {
 		shown[h.key] = true

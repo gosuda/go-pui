@@ -42,6 +42,9 @@ type App struct {
 
 	menus menuBar
 
+	accessibleClass objc.ID
+	accessibles     map[objc.ID]accessible
+
 	onDarkMode func()
 
 	dragSource *Window // that started the current drag with DragFiles, or nil
@@ -101,6 +104,7 @@ func Run(start func(*App) error) error {
 	}
 	viewMethods = append(viewMethods, textInputMethods()...)
 	viewMethods = append(viewMethods, fileDropMethods()...)
+	viewMethods = append(viewMethods, accessibleViewMethods()...)
 	for _, name := range mouseSelectors {
 		viewMethods = append(viewMethods, objc.MethodDef{Cmd: sel(name), Fn: mouseEvent})
 	}
@@ -108,6 +112,10 @@ func Run(start func(*App) error) error {
 		[]*objc.Protocol{objc.GetProtocol("NSTextInputClient")}, nil, viewMethods)
 	if err != nil {
 		return fmt.Errorf("register view: %w", err)
+	}
+	accessibleClass, err := objc.RegisterClass("GoPUIAccessible", objc.GetClass("NSAccessibilityElement"), nil, nil, accessibleMethods())
+	if err != nil {
+		return fmt.Errorf("register accessible element: %w", err)
 	}
 
 	if err := keyboard.load(); err != nil {
@@ -129,6 +137,9 @@ func Run(start func(*App) error) error {
 		start:      start,
 		windows:    make(map[objc.ID]*Window),
 		views:      make(map[objc.ID]*Window),
+
+		accessibleClass: objc.ID(accessibleClass),
+		accessibles:     make(map[objc.ID]accessible),
 	}
 	current = app
 	app.native.Send(sel("setDelegate:"), app.delegate)

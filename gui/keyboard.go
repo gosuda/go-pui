@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	"github.com/gosuda/go-pui/internal/platform"
+	"github.com/gosuda/go-pui/internal/scene"
 )
 
 // KeyDownEvent is a press of a key.
@@ -61,6 +62,10 @@ func (d *DivElement) OnModifiersChanged(fn func(e ModifiersChangedEvent, w *Wind
 type keyNode struct {
 	*interactivity
 	parent int // index of the node around it, or -1
+	key    elementKey
+	bounds Bounds
+	mask   scene.Rect // in device pixels, what the bounds are clipped to
+	text   string     // of a Text, which is only here for assistive technology
 }
 
 // keyState is a window's keyboard input.
@@ -81,9 +86,9 @@ type keyState struct {
 func (k *keyState) reset() { k.nodes, k.parent = nil, -1 }
 
 // inside calls paint, which draws the content of an element.
-func (k *keyState) inside(i *interactivity, paint func()) {
+func (k *keyState) inside(i *interactivity, key elementKey, bounds Bounds, mask scene.Rect, paint func()) {
 	parent := k.parent
-	k.nodes = append(k.nodes, keyNode{i, parent})
+	k.nodes = append(k.nodes, keyNode{interactivity: i, parent: parent, key: key, bounds: bounds, mask: mask})
 	k.parent = len(k.nodes) - 1
 	paint()
 	k.parent = parent
