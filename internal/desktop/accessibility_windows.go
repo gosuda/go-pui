@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"sync/atomic"
 	"unicode/utf16"
 
 	"github.com/Zyko0/go-sdl3/sdl"
@@ -90,10 +89,6 @@ func (w *Window) handle() (uintptr, error) {
 
 // accessibleProc gets the messages of all windows before SDL.
 func accessibleProc(hwnd uintptr, message uint32, wparam, lparam uintptr) uintptr {
-	if dropSource.app != nil {
-		n, _ := diagMessages.LoadOrStore(message, new(atomic.Uint32))
-		n.(*atomic.Uint32).Add(1)
-	}
 	w := accessibleWindows[hwnd]
 	if w == nil {
 		result, _, _ := defWindowProc.Call(hwnd, uintptr(message), wparam, lparam)
