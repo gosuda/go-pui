@@ -123,6 +123,10 @@ func buildText(b builder, s string, styles []styleRange) box {
 		}
 	}
 	paint := func(c *Canvas, bounds Bounds, width Pixels, _ func(*Canvas)) {
+		if b.window != nil && b.window.accessible && notBlank(s) {
+			k := &b.window.keys
+			k.nodes = append(k.nodes, keyNode{interactivity: &interactivity{}, parent: k.parent, key: b.key.child("", b.index), bounds: bounds, mask: c.mask, text: s})
+		}
 		draw := func(paint func(*Canvas, *text.Line, Point, float32, text.Row, textStyle)) {
 			top := bounds.Origin.Y
 			rows(layout.Some(float32(width)), func(i int, row text.Row) {

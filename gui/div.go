@@ -96,7 +96,7 @@ func (d *DivElement) build(parent builder) box {
 			area := intersect(c.mask, c.scaleBounds(bounds, round))
 			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, bounds, area, scroll, len(w.keys.nodes)})
 		}
-		w.keys.inside(&d.interactivity, func() {
+		w.keys.inside(&d.interactivity, key, bounds, c.mask, func() {
 			d.paint(c, bounds, color, children)
 			if scroll != nil && d.scrollbar.A > 0 {
 				w.paintScrollbars(c.faded(d.opacity), scroll, key, d.overflowBounds(bounds), d.scrollbar)

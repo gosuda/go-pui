@@ -60,6 +60,8 @@ type interactivity struct {
 
 	keyContext string
 	action     []actionListener
+
+	accessible *Accessibility // nil if not set
 }
 
 func (i *interactivity) needsHitbox() bool {

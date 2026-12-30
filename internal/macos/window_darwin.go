@@ -60,6 +60,8 @@ type Window struct {
 	normal platform.Rect      // content area before the window was maximized or in full screen
 	last   platform.Placement // when it closed
 
+	accessibility accessibility
+
 	displayLink    objc.ID // zero until the first RequestFrame
 	frameRequested bool    // by RequestFrame, for the next refresh of the display
 
@@ -242,6 +244,7 @@ func windowWillClose(_ objc.ID, _ objc.SEL, notification objc.ID) {
 	delete(current.windows, native)
 	delete(current.views, w.view)
 	w.stopDisplayLink()
+	w.closeAccessible()
 	w.native = 0
 	w.layer.Send(sel("release"))
 	w.layer = 0
