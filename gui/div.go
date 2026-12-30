@@ -39,6 +39,8 @@ type DivElement struct {
 	image *Image // nil unless the element is an Img
 	fit   ObjectFit
 
+	scrollbar Color // of the thumb; none if transparent
+
 	children []Element
 
 	interactivity interactivity
@@ -85,6 +87,9 @@ func (d *DivElement) build(parent builder) box {
 			w.mouse.hitboxes = append(w.mouse.hitboxes, hitbox{&d.interactivity, key, bounds, area, scroll})
 		}
 		w.keys.inside(&d.interactivity, func() { d.paint(c, bounds, children) })
+		if scroll != nil && d.scrollbar.A > 0 {
+			w.paintScrollbars(c.faded(d.opacity), scroll, key, d.overflowBounds(bounds), d.scrollbar)
+		}
 	}}
 	nodes := make([]layout.NodeID, len(d.children))
 	for i, child := range d.children {
