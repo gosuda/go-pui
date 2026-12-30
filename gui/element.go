@@ -36,7 +36,10 @@ type box struct {
 	// paint draws the element. Width is the unrounded width from layout.
 	// Paint calls children with the canvas to draw them on.
 	paint func(c *Canvas, bounds Bounds, width Pixels, children func(*Canvas))
-	rows  *rows // replaces paint for the content of a UniformList or List
+	// overlay replaces paint for elements that are drawn elsewhere. Origin is the
+	// unrounded position of the parent.
+	overlay func(c *Canvas, origin layout.Point[float64])
+	rows    *rows // replaces paint for the content of a UniformList or List
 }
 
 // paintElement lays out root in the whole canvas and draws it in w.
@@ -47,13 +50,17 @@ func (c *Canvas) paintElement(w *Window, root Element) {
 		Width:  layout.Definite(float32(c.size.Width) * c.scale),
 		Height: layout.Definite(float32(c.size.Height) * c.scale),
 	})
-	c.paintBox(tree, b, layout.Point[float64]{})
+	c.paintRoot(w, tree, b, layout.Point[float64]{})
 }
 
 // paintBox draws b. Origin is the unrounded position of its parent, which is
 // also its containing block because every element is positioned. Rounding only
 // the final edges keeps adjacent elements free of gaps.
 func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float64]) {
+	if b.overlay != nil {
+		b.overlay(c, origin)
+		return
+	}
 	l := tree.Layout(b.node)
 	origin.X += float64(l.Location.X)
 	origin.Y += float64(l.Location.Y)
@@ -71,6 +78,7 @@ func (c *Canvas) paintBox(tree *layout.Tree, b box, origin layout.Point[float64]
 		},
 	}
 	b.paint(c, bounds, Pixels(l.Size.Width/c.scale), func(c *Canvas) {
+		c.parent = bounds // the element has made this canvas for its children
 		content := origin // changing origin here would move it to the heap
 		if b.scroll != nil {
 			offset := b.scroll.place(tree, b, scale)

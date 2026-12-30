@@ -7,7 +7,7 @@
 go-pui is for Go developers who want native desktop apps without an embedded browser. Views are Go structs, styling is chained method calls, and frames are drawn through the platform's graphics API.
 
 > [!WARNING]
-> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox and block layout, draws text, rectangles, borders and shadows, redraws views when their state changes, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
+> go-pui is in early development. Today it opens native windows on macOS, lays out `Div` elements with flexbox, grid and block layout, draws text, images, icons, rectangles, borders and shadows, redraws views when their state changes, animates elements, and handles the mouse, scrolling, key bindings, the clipboard and text input. The API may change.
 
 ```go
 func (h *HelloWorld) Render(w *gui.Window, cx *gui.Context[HelloWorld]) gui.Element {
@@ -24,7 +24,7 @@ func (h *HelloWorld) Render(w *gui.Window, cx *gui.Context[HelloWorld]) gui.Elem
 
 - **Native rendering.** Metal on macOS first, then Linux and Windows. No webview.
 - **Explicit state.** Change a struct, call `cx.Notify()`, and the next frame reflects it. No virtual DOM and no hooks.
-- **Layout in Go.** Flexbox and utility-style methods, with no separate markup or stylesheet language.
+- **Layout in Go.** Flexbox, grid and utility-style methods, with no separate markup or stylesheet language.
 - **Go, not a binding.** No Rust toolchain or Rust library is needed to build an app.
 
 Contents: [Status](#status) · [Why go-pui](#why-go-pui) · [Example](#example) · [Concepts](#concepts) · [Open questions](#open-questions) · [Contributing](#contributing) · [License](#license-and-attribution)
@@ -37,11 +37,11 @@ Each stage must run end to end before the next one starts.
 |---|---|---|
 | Window | Native window and event loop on macOS | Working |
 | Renderer | Rectangles, borders and shadows with Metal | Working |
-| Layout | `Div`, flexbox and styling methods | Working: flexbox and block layout. Grid is not supported yet |
-| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: one style per text element, with wrapping and alignment. Underlines, truncation and mixed styles are not supported yet |
-| State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events and updates from goroutines. Globals are not supported yet |
-| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, scrolling, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Dragging to and from other apps is not supported yet |
-| Elements | Images, SVG, scrolling and virtualized lists | In progress: images, scroll containers with scrollbars and `UniformList`, which only builds the visible rows of a list. Its rows have the same height; rows of different heights, animated images and SVG are not supported yet |
+| Layout | `Div`, flexbox, grid and styling methods | Working: flexbox, grid and block layout |
+| Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: wrapping, alignment, italics, underlines, truncation and several styles in one text, all in one font size |
+| State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events, globals and updates from goroutines |
+| Input | Mouse, keyboard, focus, actions, key bindings and IME, including Korean composition | In progress: mouse, cursor styles, drag and drop within a window, dropping files from other apps, scrolling, pinch gestures, key events, focus, tab order, actions, key bindings, clipboard text and input method support. Korean composition is covered by tests, but not yet checked with the real input method. Dragging to other apps is not supported yet |
+| Elements | Images, SVG, animations, scrolling and virtualized lists | In progress: images, SVG icons, animations with easing, scroll containers with scrollbars, and `List` and `UniformList`, which only build the visible rows of a list, and `Deferred` and `Anchored` for menus and popovers. Tooltips and animated images are not supported yet |
 | Platforms | Linux and Windows | Not started |
 
 To try the current stage on macOS, run this from a checkout. It shows text and a row of squares, and exits when you close the window:
@@ -50,7 +50,7 @@ To try the current stage on macOS, run this from a checkout. It shows text and a
 go run ./examples/hello_world
 ```
 
-`./examples/input` has two text fields with key bindings, copy and paste, `./examples/buttons` reacts to the mouse, `./examples/drag` moves cards between columns, `./examples/images` fits an image into boxes, `./examples/scroll` shows a list of 100,000 rows, `./examples/counter` updates an entity from a goroutine, `./examples/layout` arranges boxes that follow the window size, and `./examples/shapes` draws directly on a canvas.
+`./examples/input` has two text fields with key bindings, copy and paste, `./examples/buttons` reacts to the mouse, `./examples/menu` opens a dropdown and a context menu, `./examples/drag` moves cards between columns, `./examples/files` lists files dropped from Finder, `./examples/images` fits an image into boxes, `./examples/icons` draws SVG icons, `./examples/text` shows text styles, `./examples/scroll` shows a list of 100,000 rows, `./examples/list` shows messages of different heights, `./examples/zoom` follows a pinch on the trackpad, `./examples/counter` updates an entity from a goroutine, `./examples/theme` switches the theme of two windows, `./examples/animation` slides and pulses boxes, `./examples/layout` arranges boxes that follow the window size, `./examples/grid` places the parts of a page in a grid, and `./examples/shapes` draws directly on a canvas.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet.
 
@@ -114,9 +114,10 @@ func main() {
 | `*App` | Owns application state; used only on the main thread. `App.Dispatch` brings results from goroutines back to it |
 | `Entity[T]` | Typed handle to state. Closing a window releases its root view; call `Release` on other entities that observe something |
 | `*Context[T]` | Access to the app while working with one entity |
+| `App.Global[G]` | The app's only value of type `G`, such as a theme. `SetGlobal` and `UpdateGlobal` change it and redraw the windows that read it |
 | `*Subscription` | Lasts until `Cancel` or the release of either entity |
 | `Renderer[T]` | The `Render` method that turns state into an element tree |
-| `Element` | A node of that tree. `Div()` makes a box with chained styling methods, `Text` wraps a string, and `UniformList` makes a long list |
+| `Element` | A node of that tree. `Div()` makes a box with chained styling methods, `Text` wraps a string, and `List` and `UniformList` make long lists |
 | `FocusHandle` | Identifies an element that can have the keyboard focus |
 | `KeyBinding` | Runs an action, which is any Go value, when keys are pressed. Add it with `App.BindKeys` and handle the action with `OnAction`; `KeyContext` limits it to a part of the window |
 | `ScrollHandle` | Reads and changes the scroll position of an element |

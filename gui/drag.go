@@ -178,7 +178,7 @@ func (w *Window) paintDrag(c *Canvas) {
 	key := elementKey(0).child("drag preview", 0) // not that of the content
 	b := drag.preview().build(builder{window: w, tree: tree, scale: c.scale, text: c.text, style: defaultTextStyle, key: key})
 	tree.Compute(b.node, layout.Size[layout.AvailableSpace]{Width: layout.MaxContent, Height: layout.MaxContent})
-	c.paintBox(tree, b, layout.Point[float64]{
+	c.paintRoot(w, tree, b, layout.Point[float64]{
 		X: float64(w.mouse.position.X-drag.offset.X) * float64(c.scale),
 		Y: float64(w.mouse.position.Y-drag.offset.Y) * float64(c.scale),
 	})

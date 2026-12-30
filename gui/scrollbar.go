@@ -130,5 +130,6 @@ func (w *Window) paintScrollbar(c *Canvas, h *ScrollHandle, key elementKey, vert
 		bounds:        track,
 		area:          intersect(c.mask, c.scaleBounds(track, round)),
 		scroll:        h, // the wheel works over the bar too
+		node:          w.keys.parent,
 	})
 }

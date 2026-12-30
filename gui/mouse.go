@@ -195,6 +195,11 @@ func (w *Window) handleMouse(e macos.MouseEvent) {
 			m.dragPress, m.scrollbar = nil, nil
 			w.StopDrag()
 		}
+		for _, h := range slices.Backward(m.hitboxes) {
+			if len(h.mouseDownOut) > 0 && w.pressedOutside(h, hit) {
+				send(w, h.mouseDownOut, event)
+			}
+		}
 		w.bubble(hit, func(h hitbox) {
 			if h.drag != nil && button == LeftButton && m.dragPress == nil {
 				m.dragPress = &dragPress{h.key, m.position}

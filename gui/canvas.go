@@ -45,6 +45,9 @@ type Canvas struct {
 	opacity float32    // multiplies the alpha of everything painted
 	text    textSystem
 	style   textStyle // of the elements around a PaintFunc
+
+	parent   Bounds          // of the element whose children are painted
+	deferred *[]deferredDraw // elements to paint later
 }
 
 type textSystem interface {
