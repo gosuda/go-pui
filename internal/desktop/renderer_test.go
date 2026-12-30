@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"testing"
 	"unsafe"
@@ -149,6 +150,140 @@ func TestQuadEdgesAndBorders(t *testing.T) {
 		{40, 56, r}, {40, 57, g}, {40, 59, g}, {40, 60, black}, // bottom
 	} {
 		expect(t, at, c.x, c.y, c.want)
+	}
+}
+
+func TestDashedBorders(t *testing.T) {
+	var s scene.Scene
+	// Periods are 12 pixels long, and fit without changes to the gaps.
+	s.AddDashedQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 10, Y: 10, Width: 80, Height: 56},
+		BorderWidths: scene.Edges{Top: 4, Right: 4, Bottom: 4, Left: 4},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at := render(t, &s)
+	r, g := pixel{R: 255}, pixel{G: 255}
+	for i := range 80 {
+		want := g
+		if i%12 >= 8 {
+			want = r
+		}
+		expect(t, at, 10+i, 11, want)
+		expect(t, at, 10+i, 64, want)
+		if i < 56 {
+			expect(t, at, 11, 10+i, want)
+			expect(t, at, 88, 10+i, want)
+		}
+	}
+	expect(t, at, 50, 40, r)
+
+	// One side only, and a side too short for a gap.
+	s = scene.Scene{}
+	s.AddDashedQuad(scene.Quad{Bounds: scene.Rect{X: 10, Y: 10, Width: 60, Height: 56}, BorderWidths: scene.Edges{Left: 4}, Background: red, BorderColor: green})
+	s.AddDashedQuad(scene.Quad{Bounds: scene.Rect{X: 80, Y: 10, Width: 14, Height: 56}, BorderWidths: scene.Edges{Top: 4}, Background: red, BorderColor: green})
+	at = render(t, &s)
+	for i := range 4 {
+		expect(t, at, 10+i, 10, g)
+		expect(t, at, 10+i, 65, g)
+		expect(t, at, 10+i, 20, r)
+	}
+	for i := range 14 {
+		expect(t, at, 80+i, 11, g)
+	}
+
+	// A gap of 4.33 pixels ends within a pixel.
+	s = scene.Scene{}
+	s.AddDashedQuad(scene.Quad{Bounds: scene.Rect{X: 10, Y: 10, Width: 82, Height: 56}, BorderWidths: scene.Edges{Top: 4}, Background: red, BorderColor: green})
+	// These are too small for a gap.
+	s.AddDashedQuad(scene.Quad{Bounds: scene.Rect{X: 10, Y: 70, Width: 8, Height: 20}, BorderWidths: scene.Edges{Top: 4}, Background: red, BorderColor: green})
+	s.AddDashedQuad(scene.Quad{
+		Bounds:       scene.Rect{X: 30, Y: 70, Width: 10, Height: 10},
+		CornerRadii:  scene.Corners{TopLeft: 2, TopRight: 2, BottomRight: 2, BottomLeft: 2},
+		BorderWidths: scene.Edges{Top: 20, Right: 20, Bottom: 20, Left: 20},
+		Background:   red,
+		BorderColor:  green,
+	})
+	at = render(t, &s)
+	expect(t, at, 21, 11, r)
+	expect(t, at, 22, 11, pixel{R: 85, G: 170})
+	expect(t, at, 23, 11, g)
+	for i := range 8 {
+		expect(t, at, 10+i, 71, g)
+		expect(t, at, 31+i, 71+i, g)
+	}
+}
+
+// TestDashesRunAroundRoundedCorners follows the border clockwise from the left
+// end of the top side.
+func TestDashesRunAroundRoundedCorners(t *testing.T) {
+	const x, y, width, height = 10, 10, 80, 70
+	radii := [4]float64{14, 18, 22, 10} // at the end of the top, right, bottom and left side
+	for _, widths := range [][4]float64{{3, 4, 5, 6}, {6, 5, 4, 3}, {3, 4, 5, 0}, {0, 5, 4, 3}} {
+		var s scene.Scene
+		s.AddDashedQuad(scene.Quad{
+			Bounds:       scene.Rect{X: x, Y: y, Width: width, Height: height},
+			CornerRadii:  scene.Corners{TopLeft: float32(radii[3]), TopRight: float32(radii[0]), BottomRight: float32(radii[1]), BottomLeft: float32(radii[2])},
+			BorderWidths: scene.Edges{Top: float32(widths[0]), Right: float32(widths[1]), Bottom: float32(widths[2]), Left: float32(widths[3])},
+			Background:   red,
+			BorderColor:  green,
+		})
+		at := render(t, &s)
+
+		// Lengths are in pixels, and widths are those of the dashes.
+		type segment struct {
+			length, width float64
+			at            func(distance float64) (x, y float64)
+			skip          bool
+		}
+		var segments []segment
+		ends := [4][2]float64{{x + width, y}, {x + width, y + height}, {x, y + height}, {x, y}}
+		const depth = 1.5
+		for i := range 4 {
+			sin, cos := math.Sincos(float64(i) * math.Pi / 2) // the direction of the side
+			before, after, next := radii[(i+3)%4], radii[i], widths[(i+1)%4]
+			whole := width*math.Abs(cos) + height*math.Abs(sin)
+			end := ends[i]
+			segments = append(segments, segment{whole - before - after, widths[i], func(d float64) (float64, float64) {
+				back := whole - before - d
+				return end[0] - cos*back - sin*depth, end[1] - sin*back + cos*depth
+			}, widths[i] == 0})
+			centerX, centerY := end[0]-cos*after-sin*after, end[1]-sin*after+cos*after
+			segments = append(segments, segment{after * math.Pi / 2, max(widths[i], next), func(d float64) (float64, float64) {
+				sin, cos := math.Sincos(float64(i)*math.Pi/2 - math.Pi/2 + d/after)
+				return centerX + cos*(after-depth), centerY + sin*(after-depth)
+			}, widths[i] == 0 || next == 0})
+		}
+		periods := 0.0
+		for _, s := range segments {
+			if s.width > 0 {
+				periods += s.length / (3 * s.width)
+			}
+		}
+		period, start, checked := periods/math.Floor(periods), 0.0, [2]int{}
+		for _, s := range segments {
+			if s.width == 0 {
+				continue
+			}
+			for d := 2.0; d < s.length-2 && !s.skip; d++ {
+				position := math.Mod(start+d/(3*s.width), period)
+				// Skip pixels close to the end of a dash.
+				if min(position, math.Abs(position-2./3), period-position)*3*s.width < 1.5 {
+					continue
+				}
+				want, kind := pixel{G: 255}, 0
+				if position > 2./3 {
+					want, kind = pixel{R: 255}, 1
+				}
+				px, py := s.at(d)
+				expect(t, at, int(px), int(py), want)
+				checked[kind]++
+			}
+			start += s.length / (3 * s.width)
+		}
+		if checked[0] < 40 || checked[1] < 5 {
+			t.Errorf("widths %v: only checked %v pixels", widths, checked)
+		}
 	}
 }
 

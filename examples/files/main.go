@@ -19,7 +19,7 @@ type row string
 
 func (l *fileList) Render(_ *gui.Window, cx *gui.Context[fileList]) gui.Element {
 	box := gui.Div().ID("files").Flex().FlexCol().Gap(gui.Px(4)).SizeFull().P(gui.Px(16)).OverflowYScroll().
-		Rounded(12).Border(gui.Px(2)).BorderColor(gui.RGB(0xd1d5db)).Bg(gui.RGB(0xffffff)).
+		Rounded(12).Border(gui.Px(2)).BorderDashed().BorderColor(gui.RGB(0xd1d5db)).Bg(gui.RGB(0xffffff)).
 		DragOver(func(d *gui.DivElement, _ gui.FilePaths) { d.BorderColor(gui.RGB(0x3b82f6)).Bg(gui.RGB(0xeff6ff)) }).
 		OnDrop(cx.Listener(func(l *fileList, files gui.FilePaths, _ *gui.Window, cx *gui.Context[fileList]) {
 			l.files = append(l.files, files...)

@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/gosuda/go-pui/internal/scene"
@@ -68,5 +69,16 @@ func TestRoundTiesTowardZero(t *testing.T) {
 		if got := round(in); got != want {
 			t.Errorf("round(%v) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+func TestDashedBorder(t *testing.T) {
+	var s scene.Scene
+	c := newCanvas(&s, Size{100, 100}, 1, nil)
+	c.paintElement(nil, Div().Size(Px(50)).Bg(RGB(0xff0000)).Border(Px(2)).BorderColor(RGB(0)).BorderDashed())
+	c.PaintQuad(Quad{Bounds: Bounds{Size: Size{10, 10}}, Background: RGB(0), BorderDashed: true}) // no border
+	want := []scene.Batch{{Kind: scene.Quads, Count: 1}, {Kind: scene.DashedQuads, Start: 1, Count: 1}, {Kind: scene.Quads, Start: 2, Count: 1}}
+	if !reflect.DeepEqual(s.Batches, want) {
+		t.Errorf("batches = %+v, want %+v", s.Batches, want)
 	}
 }

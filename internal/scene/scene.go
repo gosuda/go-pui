@@ -94,6 +94,7 @@ const (
 	ColorGlyphs // stored in Scene.Glyphs too
 	Images
 	Waves
+	DashedQuads // stored in Scene.Quads too
 )
 
 // Batch is a run of consecutive primitives of one kind.
@@ -115,6 +116,12 @@ type Scene struct {
 
 func (s *Scene) AddQuad(q Quad) {
 	s.extend(Quads, 0, len(s.Quads))
+	s.Quads = append(s.Quads, q)
+}
+
+// AddDashedQuad adds a quad with a dashed border.
+func (s *Scene) AddDashedQuad(q Quad) {
+	s.extend(DashedQuads, 0, len(s.Quads))
 	s.Quads = append(s.Quads, q)
 }
 
