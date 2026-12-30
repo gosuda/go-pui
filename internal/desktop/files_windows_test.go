@@ -17,13 +17,14 @@ import (
 )
 
 var (
-	setCursorPos  = user32.NewProc("SetCursorPos")
+	mouseEvent    = user32.NewProc("mouse_event")
 	keyboardEvent = user32.NewProc("keybd_event")
 	dragQueryFile = shell32.NewProc("DragQueryFileW")
 	freeMedium    = windows.NewLazySystemDLL("ole32.dll").NewProc("ReleaseStgMedium")
 )
 
 const (
+	mouseMoves    = 1
 	mouseLeftDown = 2
 	mouseLeftUp   = 4
 	keyUp         = 2
@@ -156,43 +157,6 @@ func dragScenario(quit bool) error {
 				select {
 				case <-done:
 				case <-time.After(5 * time.Second):
-					report := func(what string) {
-						time.Sleep(400 * time.Millisecond)
-						fmt.Printf("DIAG quit=%v %s: steps %d, continue %d\n", quit, what, diagStep.Load(), diagContinue.Load())
-					}
-					post := func() {
-						var info struct {
-							size, flags                               uint32
-							active, focus, capture, menu, move, caret uintptr
-							rect                                      [4]int32
-						}
-						info.size = uint32(unsafe.Sizeof(info))
-						user32.NewProc("GetGUIThreadInfo").Call(uintptr(diagThread.Load()), uintptr(unsafe.Pointer(&info)))
-						ok, _, _ := postMessage.Call(info.capture, wmMouseMove, keyLeftButton, 0)
-						report(fmt.Sprintf("posted move to %#x (%d)", info.capture, ok))
-					}
-					zero := func() { mouseEvent.Call(mouseMoves, 0, 0, 0, 0); report("zero move") }
-					same := func() {
-						var p [2]int32
-						user32.NewProc("GetCursorPos").Call(uintptr(unsafe.Pointer(&p)))
-						setCursorPos.Call(uintptr(p[0]), uintptr(p[1]))
-						report("same position")
-					}
-					report("stuck")
-					if quit {
-						post()
-						zero()
-						same()
-					} else {
-						zero()
-						same()
-						post()
-					}
-					one := uintptr(1)
-					mouseEvent.Call(mouseMoves, one, 0, 0, 0)
-					report("one pixel")
-					mouseEvent.Call(mouseMoves, ^uintptr(0), 0, 0, 0)
-					report("one pixel back")
 					panic(fmt.Sprintf("the main thread is stuck after %q, in a step: %v", step, dropSource.inStep))
 				}
 			}
