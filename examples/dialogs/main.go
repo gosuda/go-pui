@@ -1,5 +1,6 @@
 // Command dialogs asks for files and folders with the dialogs of the system, asks
-// a question, opens a web page, and asks for attention.
+// a question, opens a web page, shows a file in the file manager, and asks for
+// attention.
 package main
 
 import (
@@ -63,6 +64,14 @@ func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 			if err := cx.OpenURL("https://github.com/gosuda/go-pui"); err != nil {
 				show(cx, err)
 			}
+		})).
+		Child(button("Show a file", func(w *gui.Window, _ *gui.App) {
+			w.OpenFiles(gui.OpenFilesOptions{}, func(paths []string, err error, cx *gui.App) {
+				if err == nil && len(paths) > 0 {
+					err = cx.RevealFile(paths[0])
+				}
+				show(cx, err, paths...)
+			})
 		})).
 		Child(button("Ask for attention in 3 s", func(w *gui.Window, cx *gui.App) {
 			time.AfterFunc(3*time.Second, func() { cx.Dispatch(w.RequestAttention) })

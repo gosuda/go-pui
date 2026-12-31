@@ -41,6 +41,29 @@ func TestStartDirectory(t *testing.T) {
 	}
 }
 
+func TestExistingPath(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	dir, err := os.Getwd() // the temporary folder can be behind a link
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "보고서 1.txt")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{file: file, "보고서 1.txt": file, ".": dir} {
+		if got, err := existingPath(path); err != nil || got != want {
+			t.Errorf("existingPath(%q) = %q, %v, want %q", path, got, err, want)
+		}
+	}
+	for _, path := range []string{"", "missing", filepath.Join(dir, "missing")} {
+		if got, err := existingPath(path); err == nil {
+			t.Errorf("existingPath(%q) = %q, want an error", path, got)
+		}
+	}
+}
+
 func TestFileName(t *testing.T) {
 	for name, want := range map[string]string{"": "", "a.txt": "a.txt", "../b/보고서.txt": "보고서.txt", "a\xff": "a_"} {
 		if got := fileName(name); got != want {
