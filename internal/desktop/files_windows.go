@@ -294,3 +294,6 @@ func (a *App) handleQueued() {
 		w.keepNormal()
 	}
 }
+
+// leftButton does nothing, as Windows needs no more for a drag.
+func (w *Window) leftButton(bool) {}

@@ -46,8 +46,7 @@ func (d *DivElement) OnDrag[T any](value T, preview func(value T) Element) *DivE
 // When the pointer leaves the window, paths is called once and the system takes
 // over the drag, unless there are no paths. The preview then disappears, and
 // macOS shows icons of the files instead. Over this window the drag still has
-// its value, and over other windows of the app it has FilePaths. On Wayland,
-// the drag stays in the window.
+// its value, and over other windows of the app it has FilePaths.
 func (d *DivElement) DragFiles[T any](paths func(value T) FilePaths) *DivElement {
 	d.interactivity.dragFiles = func(value any) FilePaths {
 		if value, ok := value.(T); ok {

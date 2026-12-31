@@ -25,10 +25,10 @@ const (
 
 // DragFiles lets the user drop files on other apps while the left button is
 // pressed, and reports whether the drag has started. The window then gets no
-// mouse events until FilesEnded. It only works on X11.
+// mouse events until FilesEnded.
 func (w *Window) DragFiles(paths []string) bool {
 	a := w.app
-	if w.native == nil || a.drag != nil || sdl.GetCurrentVideoDriver() != "x11" {
+	if w.native == nil || a.drag != nil {
 		return false
 	}
 	if buttons, _, _ := sdl.GetMouseState(); pressedButton(buttons) != 0 {
@@ -43,7 +43,13 @@ func (w *Window) DragFiles(paths []string) bool {
 	if len(found) == 0 {
 		return false
 	}
-	source, err := newXdndSource(found)
+	var source dragSource
+	var err error
+	if sdl.GetCurrentVideoDriver() == "wayland" {
+		source, err = w.newWaylandSource(found)
+	} else {
+		source, err = newXdndSource(found)
+	}
 	if err != nil {
 		slog.Error("go-pui: drag files", "error", err)
 		return false
@@ -51,7 +57,7 @@ func (w *Window) DragFiles(paths []string) bool {
 	drag := &fileDrag{window: w, paths: found, cancel: source.cancel, refused: true} // until a target takes the files
 	a.drag = drag
 	w.showCursor()
-	source.onAccepted = func(accepted bool) {
+	accepted := func(accepted bool) {
 		a.Dispatch(func() {
 			if a.drag == drag && w.native != nil {
 				drag.refused = !accepted
@@ -60,10 +66,19 @@ func (w *Window) DragFiles(paths []string) bool {
 		})
 	}
 	go func() {
-		source.run()
+		source.run(accepted)
 		a.Dispatch(a.endDrag)
 	}()
 	return true
+}
+
+// dragSource gives files to other apps.
+type dragSource interface {
+	// run returns at the end of the drag. It calls onAccepted when it changes
+	// whether the target takes the files.
+	run(onAccepted func(bool))
+	// cancel ends the drag without a drop. It can be called at any time.
+	cancel()
 }
 
 // fileList returns files in the format text/uri-list.
@@ -161,7 +176,6 @@ func newXdndSource(paths []string) (s *xdndSource, err error) {
 	return s, nil
 }
 
-// cancel ends the drag without a drop. It can be called at any time.
 func (s *xdndSource) cancel() {
 	select {
 	case s.canceled <- struct{}{}:
@@ -169,8 +183,8 @@ func (s *xdndSource) cancel() {
 	}
 }
 
-// run returns at the end of the drag.
-func (s *xdndSource) run() {
+func (s *xdndSource) run(onAccepted func(bool)) {
+	s.onAccepted = onAccepted
 	done := make(chan struct{})
 	defer close(done)
 	defer s.conn.Close()
