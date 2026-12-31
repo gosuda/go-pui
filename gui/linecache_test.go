@@ -96,3 +96,21 @@ func TestLinesWithOtherFontChangesAreShapedAgain(t *testing.T) {
 		t.Errorf("shaped with %v, want %v", got, want)
 	}
 }
+
+func TestResetLinesAreShapedAgain(t *testing.T) {
+	var got [][]text.FontChange
+	var cache lineCache
+	font := text.Font{Weight: 400}
+	shape := func() { cache.Shape("ab", font, 16, text.FontChange{Font: font}) }
+	cache.nextFrame(changeLog{changes: &got})
+	shape()
+	cache.reset() // drops the lines of this frame
+	shape()
+	cache.nextFrame(changeLog{changes: &got})
+	cache.reset() // drops those of the last one
+	shape()
+	shape()
+	if len(got) != 3 {
+		t.Errorf("shaped %d times, want 3", len(got))
+	}
+}
