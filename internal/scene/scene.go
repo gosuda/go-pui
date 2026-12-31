@@ -38,6 +38,18 @@ type Shadow struct {
 	_           [3]float32
 }
 
+// InsetShadow covers Bounds except for a hole with a blurred edge.
+type InsetShadow struct {
+	Bounds      Rect
+	CornerRadii Corners
+	Hole        Rect // not empty
+	HoleRadii   Corners
+	Color       Color
+	ContentMask Rect
+	BlurRadius  float32 // standard deviation of the blur
+	_           [3]float32
+}
+
 // Wave is a wavy line that starts in the middle of the left edge of Bounds.
 type Wave struct {
 	Bounds      Rect // a third of its height is the size of the wave
@@ -116,6 +128,7 @@ const (
 	Waves
 	DashedQuads // stored in Scene.Quads too
 	Gradients
+	InsetShadows
 )
 
 // Batch is a run of consecutive primitives of one kind.
@@ -126,14 +139,15 @@ type Batch struct {
 }
 
 type Scene struct {
-	Quads     []Quad
-	Shadows   []Shadow
-	Glyphs    []Glyph
-	Images    []Image
-	Waves     []Wave
-	Gradients []Gradient
-	Textures  []*Texture
-	Batches   []Batch
+	Quads        []Quad
+	Shadows      []Shadow
+	Glyphs       []Glyph
+	Images       []Image
+	Waves        []Wave
+	Gradients    []Gradient
+	InsetShadows []InsetShadow
+	Textures     []*Texture
+	Batches      []Batch
 }
 
 func (s *Scene) AddQuad(q Quad) {
@@ -150,6 +164,11 @@ func (s *Scene) AddDashedQuad(q Quad) {
 func (s *Scene) AddShadow(shadow Shadow) {
 	s.extend(Shadows, 0, len(s.Shadows))
 	s.Shadows = append(s.Shadows, shadow)
+}
+
+func (s *Scene) AddInsetShadow(shadow InsetShadow) {
+	s.extend(InsetShadows, 0, len(s.InsetShadows))
+	s.InsetShadows = append(s.InsetShadows, shadow)
 }
 
 func (s *Scene) AddWave(w Wave) {

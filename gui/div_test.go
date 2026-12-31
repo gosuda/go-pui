@@ -80,6 +80,16 @@ func TestDivPaintOrder(t *testing.T) {
 	}
 }
 
+func TestInsetShadowOrder(t *testing.T) {
+	s := paint(1, Div().Size(Px(50)).Bg(ink).Border(1).BorderColor(ink).
+		Shadow(BoxShadow{Color: ink, Inset: true, BlurRadius: 2}, BoxShadow{Color: ink}).Child(Div().Size(Px(10)).Bg(ink)))
+	want := []scene.Batch{{Kind: scene.Shadows, Count: 1}, {Kind: scene.Quads, Count: 1},
+		{Kind: scene.InsetShadows, Count: 1}, {Kind: scene.Quads, Start: 1, Count: 2}}
+	if !reflect.DeepEqual(s.Batches, want) {
+		t.Errorf("batches = %v, want %v", s.Batches, want)
+	}
+}
+
 func TestShadowUsesRadiusThatFits(t *testing.T) {
 	s := paint(1, Div().Size(Px(20)).Rounded(1000).Shadow(BoxShadow{Color: ink, SpreadRadius: -4}))
 	if got := s.Shadows[0].CornerRadii.TopLeft; got != 6 {
