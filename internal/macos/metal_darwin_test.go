@@ -17,13 +17,13 @@ type pixel struct{ R, G, B int }
 // Primitives without a content mask are not clipped.
 func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
 	t.Helper()
-	runtime.LockOSThread() // autorelease pools belong to a thread
-	defer runtime.UnlockOSThread()
 	return renderWith(t, newTestRenderer(t), s)
 }
 
 func newTestRenderer(t *testing.T) *renderer {
 	t.Helper()
+	runtime.LockOSThread() // autorelease pools belong to a thread
+	t.Cleanup(runtime.UnlockOSThread)
 	if err := loadAppKit(); err != nil {
 		t.Fatal(err)
 	}
