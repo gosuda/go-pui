@@ -118,7 +118,7 @@ func TestKeyEvents(t *testing.T) {
 
 func TestComposition(t *testing.T) {
 	f := &field{}
-	w := &Window{input: f}
+	w := &Window{app: &App{}, input: f}
 	w.composing("", 0, 0)
 	f.expect(t)
 	w.composing("하", -1, -1)
@@ -147,7 +147,7 @@ func TestTextFinishedByCtrlIsKept(t *testing.T) {
 	}
 	defer sdl.SetModState(sdl.GetModState())
 	f := &field{}
-	w := &Window{input: f}
+	w := &Window{app: &App{}, input: f}
 	ctrl := &sdl.KeyboardEvent{Key: sdl.K_LCTRL, Mod: sdl.KMOD_LCTRL, Down: true}
 
 	sdl.SetModState(sdl.KMOD_LCTRL)
@@ -173,7 +173,7 @@ func TestTextFinishedByCtrlIsKept(t *testing.T) {
 func TestHandledKeysDoNotType(t *testing.T) {
 	f := &field{}
 	handled := false
-	w := &Window{input: f, onKey: func(platform.KeyEvent) bool { return handled }}
+	w := &Window{app: &App{}, input: f, onKey: func(platform.KeyEvent) bool { return handled }}
 	press := func(mod sdl.Keymod, down bool) {
 		w.key(&sdl.KeyboardEvent{Key: sdl.K_SPACE, Mod: mod, Down: down})
 	}

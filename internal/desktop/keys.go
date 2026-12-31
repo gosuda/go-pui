@@ -128,6 +128,15 @@ func (w *Window) key(native *sdl.KeyboardEvent) {
 	if !ok {
 		return
 	}
+	if drag := w.app.drag; drag != nil && drag.cancel != nil {
+		if e.Kind == platform.KeyDown {
+			w.skipText = true
+			if e.Key == "escape" {
+				drag.cancel()
+			}
+		}
+		return
+	}
 	handled := w.onKey != nil && w.onKey(e)
 	w.skipText = e.Kind == platform.KeyDown && (handled || e.Platform)
 }

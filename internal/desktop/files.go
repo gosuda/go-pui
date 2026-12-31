@@ -12,6 +12,35 @@ import (
 type fileDrag struct {
 	window *Window
 	paths  []string
+
+	cancel  func() // nil if the system handles the Escape key
+	refused bool   // whether to show that a drop would do nothing
+}
+
+// endDrag ends the drag and reports it to the window that started it.
+func (a *App) endDrag() {
+	source := a.drag.window
+	a.drag = nil
+	if a.quit {
+		return
+	}
+	focus := sdl.GetMouseFocus()
+	for _, w := range a.windows {
+		if w.native == focus {
+			w.showCursor()
+		}
+		// On X11, the end of a canceled drag can arrive before SDL reports that
+		// it has left the window.
+		if w.filesInside {
+			w.filesInside = false
+			if w.onFiles != nil {
+				w.onFiles(platform.FileEvent{Kind: platform.FilesLeft})
+			}
+		}
+	}
+	if source.native != nil && source.onFiles != nil {
+		source.onFiles(platform.FileEvent{Kind: platform.FilesEnded})
+	}
 }
 
 // OnFiles sets the function that receives files dragged over the window. SDL

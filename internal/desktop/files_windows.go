@@ -9,8 +9,6 @@ import (
 
 	"github.com/Zyko0/go-sdl3/sdl"
 	"golang.org/x/sys/windows"
-
-	"github.com/gosuda/go-pui/internal/platform"
 )
 
 var (
@@ -231,11 +229,7 @@ func (a *App) runDrag(hwnd uintptr, object *dataObject) {
 		slog.Error("go-pui: drag files", "error", fmt.Sprintf("%#x", uint32(result)))
 	}
 	a.handleQueued() // a drop on a window of this app
-	w := a.drag.window
-	a.drag = nil
-	if !a.quit && w.native != nil && w.onFiles != nil {
-		w.onFiles(platform.FileEvent{Kind: platform.FilesEnded})
-	}
+	a.endDrag()
 }
 
 func queryDropSource(this uintptr, id *windows.GUID, out *uintptr) uintptr {
