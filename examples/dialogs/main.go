@@ -75,6 +75,9 @@ func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 		})).
 		Child(button("Ask for attention in 3 s", func(w *gui.Window, cx *gui.App) {
 			time.AfterFunc(3*time.Second, func() { cx.Dispatch(w.RequestAttention) })
+		})).
+		Child(button("Stay awake for 30 s", func(_ *gui.Window, cx *gui.App) {
+			time.AfterFunc(30*time.Second, cx.PreventSleep("The example keeps the computer awake"))
 		}))
 	return gui.Div().Flex().FlexCol().SizeFull().Gap(gui.Px(16)).P(gui.Px(24)).Bg(gui.RGB(0xf9fafb)).
 		Child(buttons).
