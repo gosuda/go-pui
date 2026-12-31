@@ -458,3 +458,68 @@ fragment float4 wave_fragment(WaveFragmentInput input [[stage_in]],
   float alpha = saturate(0.5 + wave.thickness.x / 2. - abs(distance));
   return float4(wave.color.rgb, wave.color.a * alpha);
 }
+
+struct Gradient {
+  float4 bounds;
+  float4 corner_radii;
+  float4 from;
+  float4 to;
+  float4 content_mask;
+  float4 line; // axis, offset, and 1 to mix in Oklab
+};
+
+struct GradientFragmentInput {
+  float4 position [[position]];
+  uint gradient_id [[flat]];
+};
+
+vertex GradientFragmentInput gradient_vertex(uint vertex_id [[vertex_id]],
+                                             uint gradient_id [[instance_id]],
+                                             constant Gradient *gradients [[buffer(0)]],
+                                             constant float2 &viewport_size [[buffer(1)]]) {
+  float2 position = clipped_vertex(vertex_id, gradients[gradient_id].bounds, gradients[gradient_id].content_mask);
+  return GradientFragmentInput{to_device_position(position, viewport_size), gradient_id};
+}
+
+// Converts an Oklab color to sRGB.
+// Reference: https://bottosson.github.io/posts/oklab/#converting-from-linear-srgb-to-oklab
+float3 oklab_to_srgb(float3 color) {
+  float l = color.x + 0.3963377774 * color.y + 0.2158037573 * color.z;
+  float m = color.x - 0.1055613458 * color.y - 0.0638541728 * color.z;
+  float s = color.x - 0.0894841775 * color.y - 1.2914855480 * color.z;
+  l = l * l * l;
+  m = m * m * m;
+  s = s * s * s;
+  float3 linear_rgb = float3(
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
+  return pow(max(linear_rgb, float3(0.)), float3(1. / 2.2));
+}
+
+// Ordered (Bayer 4x4) dither threshold between -1 and 1.
+float dither_offset(uint2 position) {
+  uint2 cell = position & uint2(3u);
+  uint z = cell.x ^ cell.y;
+  uint threshold = ((z & 1u) << 3) | ((cell.y & 1u) << 2) | (z & 2u) | ((cell.y & 2u) >> 1);
+  return (float(threshold) + 0.5) / 8. - 1.;
+}
+
+fragment float4 gradient_fragment(GradientFragmentInput input [[stage_in]],
+                                  constant Gradient *gradients [[buffer(0)]]) {
+  Gradient gradient = gradients[input.gradient_id];
+  float2 point = input.position.xy - gradient.bounds.xy;
+  float share = saturate(dot(point, gradient.line.xy) + gradient.line.z);
+  float4 color = mix(gradient.from, gradient.to, share);
+  color.rgb /= max(color.a, 1e-6);
+  if (gradient.line.w != 0.) {
+    color.rgb = oklab_to_srgb(color.rgb);
+  }
+  // Dither to hide bands. Opaque and transparent colors keep their alpha.
+  float dither = dither_offset(uint2(input.position.xy)) * 0.5;
+  color.rgb = saturate(color.rgb + dither / 255.);
+  color.a += dither * min(1. / 255., min(color.a, 1. - color.a));
+  float distance = quad_sdf(point - gradient.bounds.zw / 2., gradient.bounds.zw, gradient.corner_radii);
+  color.a *= saturate(0.5 - distance);
+  return color;
+}

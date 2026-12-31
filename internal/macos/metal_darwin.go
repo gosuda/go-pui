@@ -39,7 +39,7 @@ type clearColor struct{ R, G, B, A float64 }
 
 type renderer struct {
 	device, queue objc.ID
-	pipelines     [7]objc.ID // by scene.Kind
+	pipelines     [8]objc.ID // by scene.Kind
 	atlas         *atlas
 	textures      textures
 }
@@ -75,6 +75,7 @@ func newRenderer() (*renderer, error) {
 		scene.Images:      {"image_vertex", "image_fragment"},
 		scene.Waves:       {"wave_vertex", "wave_fragment"},
 		scene.DashedQuads: {"quad_vertex", "dashed_quad_fragment"},
+		scene.Gradients:   {"gradient_vertex", "gradient_fragment"},
 	} {
 		if r.pipelines[kind], err = r.newPipeline(library, functions[0], functions[1]); err != nil {
 			return nil, err
@@ -159,6 +160,11 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 		return 0, err
 	}
 	defer waves.Send(sel("release"))
+	gradients, err := newInstanceBuffer(r.device, s.Gradients)
+	if err != nil {
+		return 0, err
+	}
+	defer gradients.Send(sel("release"))
 
 	pass := class("MTLRenderPassDescriptor").Send(sel("renderPassDescriptor"))
 	color := pass.Send(sel("colorAttachments")).Send(sel("objectAtIndexedSubscript:"), uint(0))
@@ -184,6 +190,8 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 			instances = shadows
 		case scene.Waves:
 			instances = waves
+		case scene.Gradients:
+			instances = gradients
 		case scene.Glyphs, scene.ColorGlyphs:
 			instances = glyphs
 			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]

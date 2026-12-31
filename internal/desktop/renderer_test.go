@@ -342,6 +342,98 @@ func TestWave(t *testing.T) {
 	}
 }
 
+func TestGradient(t *testing.T) {
+	all := scene.Rect{Width: side, Height: side}
+	across := func(g scene.Gradient) scene.Gradient {
+		g.Bounds, g.AxisX = all, 1./side
+		if g.ContentMask == (scene.Rect{}) {
+			g.ContentMask = all
+		}
+		return g
+	}
+	var s scene.Scene
+	s.AddGradient(across(scene.Gradient{From: red, To: green}))
+	at := render(t, &s)
+	for x := range side {
+		share := (float64(x) + 0.5) / side
+		expect(t, at, x, x, pixel{R: int(math.Round(255 * (1 - share))), G: int(math.Round(255 * share))})
+	}
+
+	// The color runs along both axes and stays the same past the ends.
+	s = scene.Scene{}
+	s.AddGradient(scene.Gradient{Bounds: scene.Rect{X: 10, Y: 20, Width: 80, Height: 40}, From: red, To: green, ContentMask: all,
+		AxisX: 1. / 80, AxisY: 1. / 40, Offset: -0.5})
+	at = render(t, &s)
+	r, g := pixel{R: 255}, pixel{G: 255}
+	expect(t, at, 10, 20, r)
+	expect(t, at, 29, 29, r)
+	expect(t, at, 89, 59, g)
+	expect(t, at, 70, 50, g)
+	expect(t, at, 9, 40, black)
+	expect(t, at, 50, 60, black)
+	expect(t, at, 50, 40, pixel{R: 122, G: 133})
+
+	// A transparent end does not tint the other color.
+	s = scene.Scene{}
+	s.AddQuad(scene.Quad{Bounds: all, Background: white})
+	s.AddGradient(across(scene.Gradient{From: red}))
+	at = render(t, &s)
+	expect(t, at, 25, 50, pixel{255, 65, 65})
+	expect(t, at, 75, 50, pixel{255, 193, 193})
+
+	// Halfway between black and white, the lightness is 0.5.
+	s = scene.Scene{}
+	s.AddGradient(across(scene.Gradient{From: scene.Color{A: 1}, To: scene.Color{R: 1, A: 1}, Oklab: 1}))
+	at = render(t, &s)
+	expect(t, at, 50, 50, pixel{100, 100, 100})
+	expect(t, at, 99, 50, pixel{254, 254, 254})
+
+	// Corners and the mask cut it off.
+	s = scene.Scene{}
+	s.AddGradient(across(scene.Gradient{From: red, To: red, CornerRadii: scene.Corners{TopLeft: 30},
+		ContentMask: scene.Rect{Width: 60, Height: side}}))
+	at = render(t, &s)
+	expect(t, at, 5, 5, black)
+	expect(t, at, 5, 94, r)
+	expect(t, at, 59, 5, r)
+	expect(t, at, 60, 5, black)
+
+	// Colors within the range stay the same past the ends too.
+	s = scene.Scene{}
+	s.AddGradient(scene.Gradient{Bounds: all, From: scene.Color{R: 0.4, A: 1}, To: scene.Color{R: 0.6, A: 1}, ContentMask: all,
+		AxisX: 1. / 20, Offset: -2})
+	at = render(t, &s)
+	expect(t, at, 5, 50, pixel{R: 102})
+	expect(t, at, 95, 50, pixel{R: 153})
+}
+
+// TestGradientDither checks that colors and alpha between two steps of the
+// screen become a pattern of both.
+func TestGradientDither(t *testing.T) {
+	all := scene.Rect{Width: side, Height: side}
+	for name, c := range map[string]struct {
+		below, color scene.Color
+		low          int
+	}{
+		"color": {scene.Color{A: 1}, scene.Color{R: 100.5 / 255, A: 1}, 100},
+		"alpha": {white, scene.Color{A: 1 - 127.2/255}, 127},
+	} {
+		var s scene.Scene
+		s.AddQuad(scene.Quad{Bounds: all, Background: c.below})
+		s.AddGradient(scene.Gradient{Bounds: all, From: c.color, To: c.color, ContentMask: all})
+		at := render(t, &s)
+		counts := map[int]int{}
+		for y := range side {
+			for x := range side {
+				counts[at(x, y).R]++
+			}
+		}
+		if len(counts) != 2 || counts[c.low] < 1000 || counts[c.low+1] < 1000 {
+			t.Errorf("%s: pixels by value %v, want both %d and %d", name, counts, c.low, c.low+1)
+		}
+	}
+}
+
 func TestShadowBlur(t *testing.T) {
 	var s scene.Scene
 	s.AddShadow(scene.Shadow{Bounds: scene.Rect{X: 30, Y: 30, Width: 40, Height: 40}, Color: white, BlurRadius: 5})
