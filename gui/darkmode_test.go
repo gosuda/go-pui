@@ -53,12 +53,21 @@ func darkModeScenario() error {
 		if err != nil {
 			return err
 		}
-		time.AfterFunc(700*time.Millisecond, func() {
-			cx.Dispatch(func() { before = len(sizes); cx.setDarkMode(!cx.dark) })
-		})
-		time.AfterFunc(1200*time.Millisecond, func() {
-			cx.Dispatch(func() { after = len(sizes); cx.Quit() })
-		})
+		// Slow machines may need long for a frame.
+		deadline := time.Now().Add(10 * time.Second)
+		var wait func()
+		wait = func() {
+			after = len(sizes)
+			if before == 0 && after > 0 {
+				before = after
+				cx.setDarkMode(!cx.dark)
+			} else if before > 0 && after > before || time.Now().After(deadline) {
+				cx.Quit()
+				return
+			}
+			time.AfterFunc(20*time.Millisecond, func() { cx.Dispatch(wait) })
+		}
+		time.AfterFunc(700*time.Millisecond, func() { cx.Dispatch(wait) })
 		return nil
 	})
 	if err == nil && (before == 0 || after == before) {
