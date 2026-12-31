@@ -57,7 +57,17 @@ func restoreScenario() error {
 			return err
 		}
 		defer func() { _ = manager.Process.Kill(); _ = manager.Wait() }()
-		time.Sleep(500 * time.Millisecond)
+		// A window that opens while the manager starts may never be shown.
+		ready := false
+		for range 100 {
+			if ready = exec.Command("xdotool", "get_num_desktops").Run() == nil; ready {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if !ready {
+			return errors.New("openbox did not start")
+		}
 	}
 	var failed error
 	fail := func(format string, args ...any) { failed = errors.Join(failed, fmt.Errorf(format, args...)) }
