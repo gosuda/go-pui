@@ -122,17 +122,11 @@ func newDataObject(paths []string) (*dataObject, []string, error) {
 		if !filepath.IsAbs(path) {
 			continue
 		}
-		clean := filepath.Clean(path) // the shell does not take slashes
-		name, err := windows.UTF16PtrFromString(clean)
+		item, err := shellItem(path)
 		if err != nil {
 			continue
 		}
-		var item uintptr
-		result, _, _ := parseDisplayName.Call(uintptr(unsafe.Pointer(name)), 0, uintptr(unsafe.Pointer(&item)), 0, 0)
-		if int32(result) < 0 || item == 0 {
-			continue
-		}
-		items, found, names = append(items, item), append(found, path), append(names, clean)
+		items, found, names = append(items, item), append(found, path), append(names, filepath.Clean(path))
 	}
 	if len(items) == 0 {
 		return nil, nil, nil

@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -102,6 +103,36 @@ func (cx *App) OpenURL(address string) error {
 		return fmt.Errorf("open %q: %w", address, err)
 	}
 	return nil
+}
+
+// RevealFile shows a file or folder in the system's file manager, such as Finder,
+// and selects it. On Linux, a file manager that cannot do this shows the folder
+// that contains it, and errors of the file manager are only logged.
+func (cx *App) RevealFile(path string) error {
+	full, err := existingPath(path)
+	if err == nil {
+		err = cx.native.RevealFile(full)
+	}
+	if err != nil {
+		return fmt.Errorf("reveal %q: %w", path, err)
+	}
+	return nil
+}
+
+// existingPath returns the absolute path of a file or folder. A link counts as
+// a file, even if its target is missing.
+func existingPath(path string) (string, error) {
+	if path == "" {
+		return "", errors.New("the path is empty")
+	}
+	full, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(full); err != nil {
+		return "", err
+	}
+	return full, nil
 }
 
 // escapeURL escapes the characters that macOS does not accept in an address,

@@ -9,6 +9,7 @@ package macos
 
 import (
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"syscall"
@@ -129,5 +130,19 @@ func (a *App) OpenURL(address string) error {
 	if !objc.Send[bool](class("NSWorkspace").Send(sel("sharedWorkspace")), sel("openURL:"), url) {
 		return errors.New("no app could open it")
 	}
+	return nil
+}
+
+// RevealFile shows a file or folder in Finder and selects it.
+func (a *App) RevealFile(path string) error {
+	info, err := os.Stat(path)
+	folder := err == nil && info.IsDir()
+	// Unlike an NSString, this can hold a path that is not UTF-8.
+	url := class("NSURL").Send(sel("fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:"), path, folder, objc.ID(0))
+	if url == 0 {
+		return errors.New("the path is not valid")
+	}
+	class("NSWorkspace").Send(sel("sharedWorkspace")).
+		Send(sel("activateFileViewerSelectingURLs:"), class("NSArray").Send(sel("arrayWithObject:"), url))
 	return nil
 }
