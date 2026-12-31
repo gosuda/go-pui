@@ -110,6 +110,11 @@ func (a *App) Open(options platform.WindowOptions) (*Window, error) {
 		native.Send(sel("setTitlebarAppearsTransparent:"), true)
 		native.Send(sel("setTitleVisibility:"), titleHidden)
 	}
+	if options.Transparent {
+		native.Send(sel("setOpaque:"), false)
+		// AppKit does not draw the shadow right with a fully clear color.
+		native.Send(sel("setBackgroundColor:"), class("NSColor").Send(sel("colorWithSRGBRed:green:blue:alpha:"), 0.0, 0.0, 0.0, 0.0001))
+	}
 	native.Send(sel("setDelegate:"), a.delegate)
 	w := &Window{native: native}
 	if options.Center {
@@ -136,7 +141,7 @@ func (a *App) addView(w *Window, frame rect) {
 	w.layer.Send(sel("setDevice:"), a.renderer.device)
 	w.layer.Send(sel("setPixelFormat:"), uint(pixelFormatBGRA8Unorm))
 	w.layer.Send(sel("setColorspace:"), class("NSColorSpace").Send(sel("sRGBColorSpace")).Send(sel("CGColorSpace")))
-	w.layer.Send(sel("setOpaque:"), true)
+	w.layer.Send(sel("setOpaque:"), objc.Send[bool](w.native, sel("isOpaque")))
 	w.layer.Send(sel("setPresentsWithTransaction:"), true)
 	w.layer.Send(sel("setNeedsDisplayOnBoundsChange:"), true)
 

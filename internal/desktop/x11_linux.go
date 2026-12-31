@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"unsafe"
 
 	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/ebitengine/purego"
+	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/xproto"
 )
 
 const (
@@ -161,6 +164,47 @@ func x11FilterEvent(e *x11Event) bool {
 	}
 	taken, _, _ := purego.SyscallN(filter, uintptr(unsafe.Pointer(e)), 0)
 	return int32(taken) != 0
+}
+
+// useAlpha gives new X11 windows an alpha channel until reset is called. It
+// reports false on Wayland and if the X11 server has no visual for it.
+//
+// The GPU API of SDL refuses windows with WINDOW_TRANSPARENT. On X11 the visual
+// is enough, but on Wayland SDL marks all other windows as opaque.
+//
+// The software renderer of Mesa 23.2 and older cannot draw in these windows.
+func useAlpha() (ok bool, reset func(), err error) {
+	reset = func() {}
+	if sdl.GetCurrentVideoDriver() != "x11" {
+		return false, reset, nil
+	}
+	visual, err := alphaVisual()
+	if err != nil || visual == 0 {
+		return false, reset, err
+	}
+	if err := sdl.SetHint(sdl.HINT_VIDEO_X11_WINDOW_VISUALID, strconv.Itoa(int(visual))); err != nil {
+		return false, reset, err
+	}
+	return true, func() { _ = sdl.ResetHint(sdl.HINT_VIDEO_X11_WINDOW_VISUALID) }, nil
+}
+
+// alphaVisual returns a visual with 8 bits for each color and for alpha, or
+// zero if the X11 server has none.
+func alphaVisual() (xproto.Visualid, error) {
+	conn, err := xgb.NewConn()
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	for _, depth := range xproto.Setup(conn).DefaultScreen(conn).AllowedDepths {
+		for _, v := range depth.Visuals {
+			if depth.Depth == 32 && v.Class == xproto.VisualClassTrueColor &&
+				v.RedMask == 0xff0000 && v.GreenMask == 0xff00 && v.BlueMask == 0xff {
+				return v.VisualId, nil
+			}
+		}
+	}
+	return 0, nil
 }
 
 // filterX11Events passes the X11 events of SDL through a buttonFilter and a

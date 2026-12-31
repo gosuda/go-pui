@@ -123,7 +123,7 @@ func (r *renderer) draw(layer objc.ID, s *scene.Scene) error {
 	if drawable == 0 {
 		return errors.New("no drawable is available")
 	}
-	commands, err := r.encode(drawable.Send(sel("texture")), s)
+	commands, err := r.encode(drawable.Send(sel("texture")), !objc.Send[bool](layer, sel("isOpaque")), s)
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,9 @@ func (r *renderer) draw(layer objc.ID, s *scene.Scene) error {
 }
 
 // encode records s into a new autoreleased command buffer that targets texture.
-func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
+// The texture starts out black, or transparent and then gets premultiplied
+// colors.
+func (r *renderer) encode(texture objc.ID, transparent bool, s *scene.Scene) (objc.ID, error) {
 	quads, err := newInstanceBuffer(r.device, s.Quads)
 	if err != nil {
 		return 0, err
@@ -177,7 +179,11 @@ func (r *renderer) encode(texture objc.ID, s *scene.Scene) (objc.ID, error) {
 	color.Send(sel("setTexture:"), texture)
 	color.Send(sel("setLoadAction:"), uint(loadActionClear))
 	color.Send(sel("setStoreAction:"), uint(storeActionStore))
-	color.Send(sel("setClearColor:"), clearColor{A: 1})
+	background := clearColor{A: 1}
+	if transparent {
+		background.A = 0
+	}
+	color.Send(sel("setClearColor:"), background)
 
 	commands := r.queue.Send(sel("commandBuffer"))
 	encoder := commands.Send(sel("renderCommandEncoderWithDescriptor:"), pass)

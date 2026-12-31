@@ -39,6 +39,7 @@ type Window struct {
 	dropped  []string // files of the current drop
 
 	filesInside bool // a drag of this app is over the window
+	transparent bool // where the content does not cover it
 
 	accessibility windowAccessibility
 
@@ -61,11 +62,19 @@ func (a *App) Open(options platform.WindowOptions) (*Window, error) {
 	if options.HideTitleBar {
 		flags |= sdl.WINDOW_BORDERLESS
 	}
+	transparent, reset := false, func() {}
+	if options.Transparent {
+		var err error
+		if transparent, reset, err = useAlpha(); err != nil {
+			return nil, fmt.Errorf("prepare a transparent window: %w", err)
+		}
+	}
 	native, err := sdl.CreateWindow(options.Title, int(math.Round(width)), int(math.Round(height)), flags)
+	reset()
 	if err != nil {
 		return nil, fmt.Errorf("create a window: %w", err)
 	}
-	w := &Window{app: a, native: native, refresh: true}
+	w := &Window{app: a, native: native, transparent: transparent, refresh: true}
 	if err := w.open(p, center); err != nil {
 		w.closeAccessible()
 		native.Destroy()
@@ -259,7 +268,7 @@ func (w *Window) present(s *scene.Scene) error {
 		return commands.Cancel()
 	}
 	// Commands with a texture of the window must be submitted even after an error.
-	err = w.app.renderer.encode(commands, target.Texture, target.Width, target.Height, s)
+	err = w.app.renderer.encode(commands, target.Texture, target.Width, target.Height, w.transparent, s)
 	if submitErr := commands.Submit(); err == nil {
 		err = submitErr
 	}

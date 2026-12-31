@@ -68,6 +68,16 @@ func render(t *testing.T, s *scene.Scene) func(x, y int) pixel {
 
 func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel {
 	t.Helper()
+	data := renderBytes(t, r, false, s)
+	return func(x, y int) pixel {
+		p := data[(y*side+x)*4:]
+		return pixel{int(p[2]), int(p[1]), int(p[0])}
+	}
+}
+
+// renderBytes returns the pixels as blue, green, red and alpha.
+func renderBytes(t *testing.T, r *renderer, transparent bool, s *scene.Scene) []byte {
+	t.Helper()
 	unclipped := scene.Rect{Width: side, Height: side}
 	for i := range s.Quads {
 		if s.Quads[i].ContentMask == (scene.Rect{}) {
@@ -96,7 +106,7 @@ func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel 
 	defer r.device.ReleaseTransferBuffer(result)
 	commands, err := r.device.AcquireCommandBuffer()
 	check(err)
-	check(r.encode(commands, texture, side, side, s))
+	check(r.encode(commands, texture, side, side, transparent, s))
 	pass := commands.BeginCopyPass()
 	pass.DownloadFromGPUTexture(&sdl.GPUTextureRegion{Texture: texture, W: side, H: side, D: 1}, &sdl.GPUTextureTransferInfo{TransferBuffer: result})
 	pass.End()
@@ -106,9 +116,33 @@ func renderWith(t *testing.T, r *renderer, s *scene.Scene) func(x, y int) pixel 
 	check(err)
 	data := append([]byte(nil), unsafe.Slice(*(**byte)(unsafe.Pointer(&address)), side*side*4)...)
 	r.device.UnmapTransferBuffer(result)
-	return func(x, y int) pixel {
-		p := data[(y*side+x)*4:]
-		return pixel{int(p[2]), int(p[1]), int(p[0])}
+	return data
+}
+
+func TestTransparentBackground(t *testing.T) {
+	r := newTestRenderer(t)
+	for _, transparent := range []bool{false, true} {
+		var s scene.Scene
+		s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: side / 2, Height: side}, Background: scene.Color{R: 1, A: 0.5}})
+		data := renderBytes(t, r, transparent, &s)
+		at := func(x int) [4]int {
+			p := data[(side/2*side+x)*4:]
+			return [4]int{int(p[2]), int(p[1]), int(p[0]), int(p[3])}
+		}
+		half, empty := [4]int{128, 0, 0, 255}, [4]int{0, 0, 0, 255}
+		if transparent { // the colors are premultiplied
+			half[3], empty[3] = 128, 0
+		}
+		got := at(side / 4)
+		for i := range got {
+			if d := got[i] - half[i]; d < -1 || d > 1 {
+				t.Errorf("transparent %v: half covered pixel %v, want %v", transparent, got, half)
+				break
+			}
+		}
+		if got := at(side * 3 / 4); got != empty {
+			t.Errorf("transparent %v: empty pixel %v, want %v", transparent, got, empty)
+		}
 	}
 }
 

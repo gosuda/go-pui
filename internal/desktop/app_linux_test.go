@@ -201,6 +201,63 @@ func init() {
 		}
 		return *failed
 	}
+	scenarios["a transparent window has an alpha channel"] = func() error {
+		conn, err := xgb.NewConn()
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		var failed *error
+		err = Run(func(a *App) error {
+			w, err := a.Open(platform.WindowOptions{
+				Title: "transparent", Placement: platform.Placement{X: 100, Y: 100, Width: 300, Height: 200}, Transparent: true,
+			})
+			if err != nil {
+				return err
+			}
+			w.OnDraw(func(s *scene.Scene, _, _, _ float64) {
+				all := scene.Rect{Width: 300, Height: 200}
+				s.AddQuad(scene.Quad{Bounds: scene.Rect{Width: 100, Height: 200}, ContentMask: all, Background: scene.Color{R: 1, A: 1}})
+				s.AddQuad(scene.Quad{Bounds: scene.Rect{X: 100, Width: 100, Height: 200}, ContentMask: all, Background: scene.Color{R: 1, A: 0.5}})
+			})
+			properties, err := w.native.Properties()
+			if err != nil {
+				return err
+			}
+			id := xproto.Drawable(properties.NumberProperty(sdl.PROP_WINDOW_X11_WINDOW_NUMBER, 0))
+			pixel := func(x int16) uint32 {
+				image, err := xproto.GetImage(conn, xproto.ImageFormatZPixmap, id, x, 100, 1, 1, 0xffffffff).Reply()
+				if err != nil || image.Depth != 32 {
+					return 1
+				}
+				return xgb.Get32(image.Data)
+			}
+			var other *Window
+			failed = runSteps(a, []step{
+				{"draw", func() {}, func() bool {
+					half := pixel(150)
+					return pixel(50) == 0xffff0000 && (half == 0x80800000 || half == 0x7f7f0000) && pixel(250) == 0
+				}},
+				{"open an opaque window", func() { other, _ = openWindow(a, "opaque", 200, 100) }, func() bool {
+					if other == nil || other.transparent {
+						return false
+					}
+					properties, err := other.native.Properties()
+					if err != nil {
+						return false
+					}
+					id := xproto.Drawable(properties.NumberProperty(sdl.PROP_WINDOW_X11_WINDOW_NUMBER, 0))
+					geometry, err := xproto.GetGeometry(conn, id).Reply()
+					return err == nil && geometry.Depth == 24
+				}},
+			})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return *failed
+	}
 	scenarios["interrupt"] = func() error {
 		return Run(func(a *App) error {
 			time.AfterFunc(200*time.Millisecond, func() { _ = syscall.Kill(os.Getpid(), syscall.SIGINT) })

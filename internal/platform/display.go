@@ -18,6 +18,7 @@ type WindowOptions struct {
 	Placement
 	Center       bool // instead of the position in Placement
 	HideTitleBar bool // the content area fills the window
+	Transparent  bool // where the content does not cover it
 }
 
 // Placement is where a window is and how it is shown. X and Y are the top left
