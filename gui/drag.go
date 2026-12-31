@@ -43,10 +43,10 @@ func (d *DivElement) OnDrag[T any](value T, preview func(value T) Element) *DivE
 // DragFiles lets the user drop a T dragged from the element on other apps, as
 // copies of the files that paths returns. Paths that are not absolute are left out.
 //
-// When the pointer leaves the window, paths is called once and macOS takes over
-// the drag, unless there are no paths. Icons of the files then replace the
+// When the pointer leaves the window, paths is called once and the system takes
+// over the drag, unless there are no paths. Icons of the files then replace the
 // preview. Over this window the drag still has its value, and over other windows
-// of the app it has FilePaths.
+// of the app it has FilePaths. On Linux, the drag stays in the window.
 func (d *DivElement) DragFiles[T any](paths func(value T) FilePaths) *DivElement {
 	d.interactivity.dragFiles = func(value any) FilePaths {
 		if value, ok := value.(T); ok {
@@ -175,7 +175,7 @@ func (w *Window) moveDrag(e MouseMoveEvent) {
 	}
 }
 
-// leaveWindow hands the drag to macOS if the pointer is outside the window.
+// leaveWindow hands the drag to the system if the pointer is outside the window.
 func (w *Window) leaveWindow() {
 	m := &w.mouse
 	p := m.position
