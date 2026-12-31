@@ -15,10 +15,12 @@ import (
 	"time"
 
 	"github.com/gosuda/go-pui/internal/platform"
+	"github.com/gosuda/go-pui/internal/scene"
 )
 
 func init() {
 	scenarios["files are dragged on Wayland"] = waylandScenario
+	scenarios["a window works on Wayland"] = waylandInputScenario
 }
 
 func TestWaylandAccepted(t *testing.T) {
@@ -146,8 +148,10 @@ func (m *virtualMouse) press(down bool) error {
 	return err
 }
 
-// TestWaylandDrag drags files in a compositor without a screen.
-func TestWaylandDrag(t *testing.T) {
+// startSway starts a compositor without a screen, which stops when the test
+// ends. It returns the environment for its apps.
+func startSway(t *testing.T, config string) []string {
+	t.Helper()
 	sway, err := exec.LookPath("sway")
 	if err != nil {
 		t.Skip("sway is not installed")
@@ -156,13 +160,7 @@ func TestWaylandDrag(t *testing.T) {
 		t.Skip("sway does not run as root")
 	}
 	dir := t.TempDir()
-	config := `output HEADLESS-1 resolution 1280x1024
-default_floating_border none
-for_window [title="^drag"] floating enable
-for_window [title="^drag0$"] move absolute position 100 100
-for_window [title="^drag1$"] move absolute position 500 100
-for_window [title="^drag2$"] move absolute position 100 500
-`
+	config = "output HEADLESS-1 resolution 1280x1024\ndefault_floating_border none\n" + config
 	if err := os.WriteFile(filepath.Join(dir, "config"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -177,21 +175,21 @@ for_window [title="^drag2$"] move absolute position 100 500
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer log.Close()
 	server := exec.Command(sway, "-c", filepath.Join(dir, "config"))
 	server.Env = append(slices.Clone(env), "WLR_BACKENDS=headless", "WLR_LIBINPUT_NO_DEVICES=1", "WLR_RENDERER=pixman")
 	server.Stdout, server.Stderr = log, log
 	if err := server.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_ = server.Process.Kill()
 		_ = server.Wait()
+		_ = log.Close()
 		if t.Failed() {
 			text, _ := os.ReadFile(log.Name())
 			t.Logf("sway: %s", text)
 		}
-	}()
+	})
 	var mouse *virtualMouse
 	socket := filepath.Join(dir, "wayland-1")
 	for range 100 {
@@ -204,20 +202,159 @@ for_window [title="^drag2$"] move absolute position 100 500
 		t.Fatal(err)
 	}
 	// SDL 3.4.0 crashes if the compositor has no input devices, so this one stays.
-	defer mouse.conn.Close()
+	t.Cleanup(func() { _ = mouse.conn.Close() })
+	return append(env, "WAYLAND_DISPLAY=wayland-1", "SDL_VIDEO_DRIVER=wayland")
+}
 
+func runWayland(t *testing.T, env []string, scenario, mode string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(slices.Clone(env), scenarioEnv+"="+scenario, "GOPUI_TEST_WAYLAND="+mode)
+	timer := time.AfterFunc(40*time.Second, func() { _ = cmd.Process.Kill() })
+	defer timer.Stop()
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+func TestWaylandDrag(t *testing.T) {
+	env := startSway(t, `for_window [title="^drag"] floating enable
+for_window [title="^drag0$"] move absolute position 100 100
+for_window [title="^drag1$"] move absolute position 500 100
+for_window [title="^drag2$"] move absolute position 100 500
+`)
 	for _, mode := range []string{"drop", "quit"} {
-		t.Run(mode, func(t *testing.T) {
-			cmd := exec.Command(os.Args[0])
-			cmd.Env = append(slices.Clone(env), "WAYLAND_DISPLAY=wayland-1", "SDL_VIDEO_DRIVER=wayland",
-				scenarioEnv+"=files are dragged on Wayland", "GOPUI_TEST_WAYLAND="+mode)
-			timer := time.AfterFunc(40*time.Second, func() { _ = cmd.Process.Kill() })
-			defer timer.Stop()
-			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("%v\n%s", err, out)
+		t.Run(mode, func(t *testing.T) { runWayland(t, env, "files are dragged on Wayland", mode) })
+	}
+}
+
+func TestWaylandInput(t *testing.T) {
+	for _, tool := range []string{"wtype", "wl-copy", "wl-paste", "grim", "convert"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " is not installed")
+		}
+	}
+	env := startSway(t, "for_window [title=\"^input$\"] floating enable, border none, move absolute position 100 100\n")
+	runWayland(t, append(env, "LC_ALL=C.UTF-8"), "a window works on Wayland", "input")
+}
+
+// waylandInputScenario checks drawing, the mouse, the keyboard, the clipboard
+// and sizes. Sway does not maximize floating windows.
+func waylandInputScenario() error {
+	if os.Getenv("GOPUI_TEST_WAYLAND") != "input" {
+		return nil // started by TestScenarios
+	}
+	mouse, err := newVirtualMouse(filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), os.Getenv("WAYLAND_DISPLAY")))
+	if err != nil {
+		return err
+	}
+	defer mouse.conn.Close()
+	var failed error
+	err = Run(func(a *App) error {
+		w, err := openWindow(a, "input", 300, 200)
+		if err != nil {
+			return err
+		}
+		f := &field{}
+		var keys, clicks []string
+		var drawn [2]float64
+		w.OnKey(func(e platform.KeyEvent) bool {
+			if e.Kind == platform.KeyDown {
+				keys = append(keys, fmt.Sprintf("%s %q %v", e.Key, e.Char, e.Control))
+			}
+			return e.Key == "x"
+		})
+		w.OnMouse(func(e platform.MouseEvent) {
+			if e.Kind == platform.MouseDown || e.Kind == platform.MouseUp {
+				clicks = append(clicks, fmt.Sprint(e.Kind, e.X, e.Y, e.Button, e.Clicks))
 			}
 		})
-	}
+		w.OnDraw(func(s *scene.Scene, width, height, scale float64) {
+			drawn = [2]float64{width, height}
+			w.SetInput(f)
+			all := scene.Rect{Width: float32(width * scale), Height: float32(height * scale)}
+			s.AddQuad(scene.Quad{Bounds: all, Background: scene.Color{R: 1, A: 1}, ContentMask: all})
+		})
+		do := func(fn func()) {
+			done := make(chan struct{})
+			a.Dispatch(func() { fn(); close(done) })
+			<-done
+		}
+		// expect waits until got returns want.
+		expect := func(what, want string, got func() string) error {
+			var last string
+			for range 150 {
+				if do(func() { last = got() }); last == want {
+					return nil
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			return fmt.Errorf("%s: got %s, want %s", what, last, want)
+		}
+		shell := func(command string) (string, error) {
+			out, err := exec.Command("timeout", "10", "sh", "-c", command).Output()
+			if err != nil {
+				err = fmt.Errorf("%s: %w", command, err)
+			}
+			return strings.TrimSpace(string(out)), err
+		}
+		size := func() string { return fmt.Sprint(drawn, w.IsFullscreen()) }
+		check := func() error {
+			if err := expect("open", "[300 200] false", size); err != nil {
+				return err
+			}
+			time.Sleep(500 * time.Millisecond)
+			color, err := shell("grim -t ppm - | convert - -crop 1x1+250+200 -depth 8 rgb:- | od -An -tu1 | xargs")
+			if err != nil || color != "255 0 0" {
+				return fmt.Errorf("the screen shows %q (%v)", color, err)
+			}
+
+			if err := errors.Join(mouse.move(130, 140), mouse.move(140, 130), mouse.press(true), mouse.press(false)); err != nil {
+				return err
+			}
+			if err := expect("click", "[0 40 30 0 1 1 40 30 0 1]", func() string { return fmt.Sprint(clicks) }); err != nil {
+				return err
+			}
+
+			if _, err := shell("wtype -s 300 a -s 100 x -s 100 B -s 100 -M ctrl c -m ctrl -s 100 -k Left -s 100 한 -s 300"); err != nil {
+				return err
+			}
+			if err := expect("keys", `[a "a" false x "x" false B "B" false c "" true left "" false 한 "한" false]`, func() string { return fmt.Sprint(keys) }); err != nil {
+				return err
+			}
+			if err := expect("text", `[replace <nil> "a" replace <nil> "B" replace <nil> "한"]`, func() string { return fmt.Sprint(f.log) }); err != nil {
+				return err
+			}
+
+			do(func() { WriteClipboard("한글 😀") })
+			if text, err := shell("wl-paste -n"); err != nil || text != "한글 😀" {
+				return fmt.Errorf("another app pasted %q (%v)", text, err)
+			}
+			if _, err := shell("printf '밖에서' | wl-copy >/dev/null 2>&1"); err != nil {
+				return err
+			}
+			if err := expect("paste", "밖에서", func() string { s, _ := ReadClipboard(); return s }); err != nil {
+				return err
+			}
+
+			do(func() { w.SetSize(400, 250) })
+			if err := expect("resize", "[400 250] false", size); err != nil {
+				return err
+			}
+			do(func() { w.SetFullscreen(true) })
+			if err := expect("full screen", "[1280 1024] true", size); err != nil {
+				return err
+			}
+			do(func() { w.SetFullscreen(false) })
+			return expect("end full screen", "[400 250] false", size)
+		}
+		go func() {
+			err := check()
+			a.Dispatch(func() { failed = err; a.Quit() })
+		}()
+		return nil
+	})
+	return errors.Join(err, failed)
 }
 
 // waylandScenario runs in the processes that TestWaylandDrag starts. The mode
