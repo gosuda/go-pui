@@ -4,6 +4,7 @@ package desktop
 
 import (
 	"fmt"
+	"log"
 	"time"
 	"unsafe"
 
@@ -25,16 +26,18 @@ func openWindow(a *App, title string, width, height float64) (*Window, error) {
 	return a.Open(platform.WindowOptions{Title: title, Placement: platform.Placement{Width: width, Height: height}, Center: true})
 }
 
-// runSteps runs the steps one after the other and then quits. The error it
-// returns is set once Run has returned.
+// runSteps runs the steps one after the other and then quits. It logs them, which
+// shows where a test hangs. The error it returns is set once Run has returned.
 func runSteps(a *App, steps []step) *error {
 	failed := new(error)
 	var next func(i int)
 	next = func(i int) {
 		if i == len(steps) {
+			log.Print("quit")
 			a.Quit()
 			return
 		}
+		log.Printf("step %q", steps[i].name)
 		steps[i].do()
 		start := time.Now()
 		var poll func()
@@ -44,6 +47,7 @@ func runSteps(a *App, steps []step) *error {
 				next(i + 1)
 			case time.Since(start) > 4*time.Second:
 				*failed = fmt.Errorf("%s: the window did not change", steps[i].name)
+				log.Printf("quit: %v", *failed)
 				a.Quit()
 			default:
 				time.AfterFunc(20*time.Millisecond, func() { a.Dispatch(poll) })
