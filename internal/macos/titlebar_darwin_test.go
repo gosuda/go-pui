@@ -10,6 +10,25 @@ import (
 )
 
 func init() {
+	scenarios["only a transparent window is not opaque"] = func() error {
+		return Run(func(a *App) error {
+			defer a.Dispatch(a.Quit)
+			for _, transparent := range []bool{false, true} {
+				w, err := a.Open(platform.WindowOptions{
+					Title: "transparent", Placement: platform.Placement{Width: 300, Height: 200}, Center: true, Transparent: transparent,
+				})
+				if err != nil {
+					return err
+				}
+				for _, object := range []objc.ID{w.native, w.layer} {
+					if opaque := objc.Send[bool](object, sel("isOpaque")); opaque == transparent {
+						return fmt.Errorf("transparent %v: opaque is %v", transparent, opaque)
+					}
+				}
+			}
+			return nil
+		})
+	}
 	scenarios["the content fills a window without a title bar"] = func() error {
 		var failed *error
 		var got []platform.MouseEvent

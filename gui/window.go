@@ -34,6 +34,11 @@ type WindowOptions struct {
 	// shows its three buttons in the top left corner, except in full screen. On
 	// Linux and Windows the app has to draw buttons itself.
 	HideTitleBar bool
+	// Transparent lets what is behind the window show through where the content
+	// does not cover it. It works on macOS, and on X11 if a compositor runs. On
+	// Wayland and Windows it has no effect: uncovered parts are black, as in
+	// other windows.
+	Transparent bool
 }
 
 // Window is an open window.
@@ -130,7 +135,7 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 }
 
 func (cx *App) openNative(options WindowOptions) (*system.Window, error) {
-	native := platform.WindowOptions{Title: options.Title, Center: true, HideTitleBar: options.HideTitleBar}
+	native := platform.WindowOptions{Title: options.Title, Center: true, HideTitleBar: options.HideTitleBar, Transparent: options.Transparent}
 	size := options.Size
 	if r := options.Restore; r != nil && r.Size.Width > 0 && r.Size.Height > 0 {
 		size = r.Size

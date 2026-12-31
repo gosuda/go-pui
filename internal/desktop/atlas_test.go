@@ -95,7 +95,7 @@ func TestGlyphsAreCopiedFromTheAtlas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := r.encode(unfinished, target, side, side, &s); err != nil {
+	if err := r.encode(unfinished, target, side, side, false, &s); err != nil {
 		t.Fatal(err)
 	}
 	draw("한", 60, 60, red)

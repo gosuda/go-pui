@@ -159,8 +159,9 @@ func (r *renderer) release() {
 	r.insetShadows.release(r.device)
 }
 
-// encode records s into commands. The texture has the given size in pixels.
-func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTexture, width, height uint32, s *scene.Scene) error {
+// encode records s into commands. The texture has the given size in pixels. It
+// starts out black, or transparent and then gets premultiplied colors.
+func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTexture, width, height uint32, transparent bool, s *scene.Scene) error {
 	// Uploads are not allowed inside a render pass.
 	if err := upload(r.device, commands, &r.quads, s.Quads); err != nil {
 		return err
@@ -188,9 +189,13 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 		return err
 	}
 	viewport := [1]viewport{{width: float32(width), height: float32(height)}}
+	background := sdl.FColor{A: 1}
+	if transparent {
+		background.A = 0
+	}
 	pass := commands.BeginRenderPass([]sdl.GPUColorTargetInfo{{
 		Texture:    texture,
-		ClearColor: sdl.FColor{A: 1},
+		ClearColor: background,
 		LoadOp:     sdl.GPU_LOADOP_CLEAR,
 		StoreOp:    sdl.GPU_STOREOP_STORE,
 	}}, nil)
