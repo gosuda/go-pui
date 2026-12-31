@@ -32,17 +32,11 @@ func (a *App) RevealFile(path string) error {
 func showItem(path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	session, err := dbus.SessionBusPrivateNoAutoStartup(dbus.WithContext(ctx))
+	session, err := sessionBus(ctx)
 	if err != nil {
 		return err
 	}
 	defer session.Close()
-	if err := session.Auth(nil); err != nil {
-		return err
-	}
-	if err := session.Hello(); err != nil {
-		return err
-	}
 	uri := (&url.URL{Scheme: "file", Path: path}).String()
 	return session.Object(fileManager, fileManagerPath).
 		CallWithContext(ctx, fileManager+".ShowItems", 0, []string{uri}, "").Err
