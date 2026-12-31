@@ -168,6 +168,15 @@ var scenarios = map[string]func() error{
 				failed = errors.New("the mouse did not end the last key")
 			}
 
+			// Losing the keyboard ends it too, or the next composition would replace the text.
+			w.updateInput()
+			f.marked = true
+			e.Type = sdl.EVENT_WINDOW_FOCUS_LOST
+			a.handle(&e)
+			if f.marked || w.native.TextInputActive() {
+				failed = errors.New("losing the keyboard did not end the composition")
+			}
+
 			// SDL has one cursor for all windows, so each sets its own on entry.
 			w.cursor = platform.CursorCrosshair
 			e.Type = sdl.EVENT_WINDOW_MOUSE_ENTER
