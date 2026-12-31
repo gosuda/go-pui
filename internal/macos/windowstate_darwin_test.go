@@ -170,3 +170,31 @@ func init() {
 		})
 	}
 }
+
+func init() {
+	scenarios["the window shows its document"] = func() error {
+		var failed *error
+		err := Run(func(a *App) error {
+			w, err := openWindow(a, "document", 300, 200)
+			if err != nil {
+				return err
+			}
+			edited := func() bool { return objc.Send[bool](w.native, sel("isDocumentEdited")) }
+			url := func() objc.ID { return w.native.Send(sel("representedURL")) }
+			failed = runSteps(a, []step{
+				{"edit", func() { w.SetEdited(true) }, edited},
+				{"save", func() { w.SetEdited(false) }, func() bool { return !edited() }},
+				{"set the file", func() { w.SetDocumentPath("/tmp/a #%.txt") }, func() bool {
+					return url() != 0 && goString(url().Send(sel("path"))) == "/tmp/a #%.txt"
+				}},
+				{"remove the file", func() { w.SetDocumentPath("") }, func() bool { return url() == 0 }},
+				{"after closing", func() { w.Close(); w.SetEdited(true); w.SetDocumentPath("/tmp") }, func() bool { return w.native == 0 }},
+			})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return *failed
+	}
+}

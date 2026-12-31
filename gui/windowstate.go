@@ -7,6 +7,15 @@ package gui
 // SetTitle changes the title of the window.
 func (w *Window) SetTitle(title string) { w.native.SetTitle(title) }
 
+// SetEdited marks the window as having unsaved changes, or removes the mark.
+// macOS shows a dot in the close button. It has no effect on Linux and Windows.
+func (w *Window) SetEdited(edited bool) { w.native.SetEdited(edited) }
+
+// SetDocumentPath tells the system which file the window shows. An empty path
+// means none. macOS shows the icon of the file next to the title, which the user
+// can drag. It has no effect on Linux and Windows.
+func (w *Window) SetDocumentPath(path string) { w.native.SetDocumentPath(path) }
+
 // SetSize changes the size of the content area, but not below
 // WindowOptions.MinSize. It does nothing while the window is maximized or in
 // full screen.

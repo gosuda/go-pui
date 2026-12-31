@@ -45,8 +45,15 @@ func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 		Child(button("Open files", open(gui.OpenFilesOptions{Multiple: true}))).
 		Child(button("Open a folder", open(gui.OpenFilesOptions{Folders: true}))).
 		Child(button("Save", func(w *gui.Window, _ *gui.App) {
-			w.SaveFile(gui.SaveFileOptions{Name: "notes.txt"}, func(path string, err error, cx *gui.App) { show(cx, err, path) })
+			w.SaveFile(gui.SaveFileOptions{Name: "notes.txt"}, func(path string, err error, cx *gui.App) {
+				if err == nil && path != "" {
+					w.SetDocumentPath(path)
+					w.SetEdited(false)
+				}
+				show(cx, err, path)
+			})
 		})).
+		Child(button("Mark as edited", func(w *gui.Window, _ *gui.App) { w.SetEdited(true) })).
 		Child(button("Ask", func(w *gui.Window, _ *gui.App) {
 			answers := []gui.PromptButton{{Label: "Save"}, {Label: "Don't save"}, {Label: "Cancel", Cancel: true}}
 			w.Prompt(gui.PromptOptions{
