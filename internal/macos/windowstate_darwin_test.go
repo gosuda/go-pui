@@ -122,6 +122,7 @@ func init() {
 			failed = runSteps(a, []step{
 				{"get the keyboard", notify("windowDidBecomeKey:", w.native), last(true)},
 				{"lose the keyboard", notify("windowDidResignKey:", 0), last(false)},
+				{"ask for attention", w.RequestAttention, func() bool { return !w.IsActive() }},
 			})
 			return nil
 		})
@@ -161,6 +162,7 @@ func init() {
 					w.Minimize()
 					w.SetMaximized(true)
 					w.SetFullscreen(true)
+					w.RequestAttention()
 					w.Activate()
 					return !w.IsMaximized() && !w.IsFullscreen() && !w.IsActive()
 				}},

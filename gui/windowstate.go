@@ -40,6 +40,12 @@ func (w *Window) IsFullscreen() bool { return w.native.IsFullscreen() }
 // Activate brings the window to the front and gives it the keyboard.
 func (w *Window) Activate() { w.native.Activate() }
 
+// RequestAttention asks the user to look at the window, without activating it.
+// The system decides how: Windows flashes the taskbar button, and macOS bounces
+// the Dock icon once if another app is active. It does nothing if the window is
+// active.
+func (w *Window) RequestAttention() { w.native.RequestAttention() }
+
 // IsActive reports whether the window has the keyboard. The window is drawn
 // again after a change, so views can use it for their style.
 func (w *Window) IsActive() bool { return w.native.IsActive() }

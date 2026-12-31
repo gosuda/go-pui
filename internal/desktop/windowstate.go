@@ -113,6 +113,13 @@ func (w *Window) activeChanged() {
 	}
 }
 
+// RequestAttention marks the window until it gets the keyboard.
+func (w *Window) RequestAttention() {
+	if !w.IsActive() {
+		w.change("ask for attention", func() error { return w.native.Flash(sdl.FLASH_UNTIL_FOCUSED) })
+	}
+}
+
 // Activate shows the window if it is minimized and brings it to the front.
 func (w *Window) Activate() {
 	w.change("activate the window", func() error {

@@ -1,10 +1,11 @@
 // Command dialogs asks for files and folders with the dialogs of the system, asks
-// a question, and opens a web page.
+// a question, opens a web page, and asks for attention.
 package main
 
 import (
 	"log"
 	"strings"
+	"time"
 
 	"github.com/gosuda/go-pui/gui"
 )
@@ -62,6 +63,9 @@ func (p *page) Render(_ *gui.Window, cx *gui.Context[page]) gui.Element {
 			if err := cx.OpenURL("https://github.com/gosuda/go-pui"); err != nil {
 				show(cx, err)
 			}
+		})).
+		Child(button("Ask for attention in 3 s", func(w *gui.Window, cx *gui.App) {
+			time.AfterFunc(3*time.Second, func() { cx.Dispatch(w.RequestAttention) })
 		}))
 	return gui.Div().Flex().FlexCol().SizeFull().Gap(gui.Px(16)).P(gui.Px(24)).Bg(gui.RGB(0xf9fafb)).
 		Child(buttons).

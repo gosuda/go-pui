@@ -2,7 +2,11 @@ package macos
 
 import "github.com/ebitengine/purego/objc"
 
-const styleFullScreen = 1 << 14
+const (
+	styleFullScreen = 1 << 14
+
+	informationalRequest = 10 // bounces the Dock icon once
+)
 
 // fullscreen is what a window's full screen state should be. AppKit animates
 // the change and ignores requests until that ends.
@@ -136,6 +140,15 @@ func activeChanged(_ objc.ID, _ objc.SEL, notification objc.ID) {
 			}
 		})
 	}
+}
+
+// RequestAttention bounces the Dock icon once if another app is active.
+func (w *Window) RequestAttention() {
+	w.later(func() {
+		if !w.IsActive() {
+			current.native.Send(sel("requestUserAttention:"), uint(informationalRequest))
+		}
+	})
 }
 
 // Activate shows the window if it is minimized and brings it to the front.
