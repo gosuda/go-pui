@@ -200,7 +200,10 @@ func (a *App) handle(e *sdl.Event) {
 	case sdl.EVENT_WINDOW_EXPOSED, sdl.EVENT_WINDOW_PIXEL_SIZE_CHANGED, sdl.EVENT_WINDOW_MAXIMIZED, sdl.EVENT_WINDOW_RESTORED,
 		sdl.EVENT_WINDOW_ENTER_FULLSCREEN, sdl.EVENT_WINDOW_LEAVE_FULLSCREEN:
 		w.Refresh()
-	case sdl.EVENT_WINDOW_FOCUS_GAINED, sdl.EVENT_WINDOW_FOCUS_LOST:
+	case sdl.EVENT_WINDOW_FOCUS_LOST:
+		w.endComposition()
+		w.focusAccessible()
+	case sdl.EVENT_WINDOW_FOCUS_GAINED:
 		w.focusAccessible()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 		w.RequestClose()

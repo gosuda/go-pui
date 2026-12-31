@@ -101,8 +101,9 @@ func (w *Window) insertLost() {
 	}
 }
 
-// endComposition keeps the marked text when the user clicks. Otherwise the input
-// method would go on with it at the new position.
+// endComposition keeps the marked text when the user clicks or the window loses
+// the keyboard. Otherwise the input method would go on with it at the new
+// position, or the next composition would replace it.
 func (w *Window) endComposition() {
 	w.insertLost()
 	w.marked = ""
