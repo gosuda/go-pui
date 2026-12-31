@@ -102,6 +102,7 @@ func nativeStateSteps(w *Window) []step {
 		{"other window", func() { other, _ = openWindow(w.app, "other", 200, 100) }, func() bool {
 			return other != nil && other.IsActive() && !w.IsActive()
 		}},
+		{"ask for attention", w.RequestAttention, func() bool { return other.IsActive() && !w.IsActive() }},
 		{"activate behind the other window", w.Activate, func() bool { return w.IsActive() && !other.IsActive() }},
 		{"minimize", w.Minimize, func() bool { return w.has(sdl.WINDOW_MINIMIZED) }},
 		{"restore the size of a minimized window", func() { w.SetMaximized(false) }, func() bool { return w.has(sdl.WINDOW_MINIMIZED) }},
@@ -128,6 +129,7 @@ func nativeStateSteps(w *Window) []step {
 			w.Minimize()
 			w.SetMaximized(true)
 			w.SetFullscreen(true)
+			w.RequestAttention()
 			w.Activate()
 			return !w.IsMaximized() && !w.IsFullscreen() && !w.IsActive()
 		}},

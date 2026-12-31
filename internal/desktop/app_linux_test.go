@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/Zyko0/go-sdl3/sdl"
+	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/xproto"
 
 	"github.com/gosuda/go-pui/internal/platform"
 	"github.com/gosuda/go-pui/internal/scene"
@@ -155,6 +157,49 @@ func init() {
 		}
 		defer stop()
 		return stateScenario(nativeStateSteps)
+	}
+	scenarios["a window behind another one asks for attention"] = func() error {
+		stop, err := startOpenbox()
+		if err != nil {
+			return err
+		}
+		defer stop()
+		conn, err := xgb.NewConn()
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		var failed *error
+		err = Run(func(a *App) error {
+			w, err := openWindow(a, "attention", 300, 200)
+			if err != nil {
+				return err
+			}
+			properties, err := w.native.Properties()
+			if err != nil {
+				return err
+			}
+			id := xproto.Window(properties.NumberProperty(sdl.PROP_WINDOW_X11_WINDOW_NUMBER, 0))
+			urgent := func(want bool) func() bool {
+				return func() bool {
+					hints, err := xproto.GetProperty(conn, false, id, xproto.AtomWmHints, xproto.AtomWmHints, 0, 1).Reply()
+					return err == nil && len(hints.Value) == 4 && xgb.Get32(hints.Value)&(1<<8) != 0 == want
+				}
+			}
+			var other *Window
+			failed = runSteps(a, []step{
+				{"open", func() {}, w.IsActive},
+				{"ask in the active window", w.RequestAttention, urgent(false)},
+				{"other window", func() { other, _ = openWindow(a, "other", 200, 100) }, func() bool { return other != nil && other.IsActive() }},
+				{"ask behind the other window", w.RequestAttention, func() bool { return urgent(true)() && other.IsActive() }},
+				{"activate", w.Activate, func() bool { return w.IsActive() && urgent(false)() }},
+			})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return *failed
 	}
 	scenarios["interrupt"] = func() error {
 		return Run(func(a *App) error {
