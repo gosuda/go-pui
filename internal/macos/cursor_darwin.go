@@ -68,3 +68,11 @@ func resetCursorRects(view objc.ID, _ objc.SEL) {
 		view.Send(sel("addCursorRect:cursor:"), objc.Send[rect](view, sel("bounds")), nativeCursor(w.cursor))
 	}
 }
+
+// hidePointer hides the pointer until the mouse moves if the user typed s, as
+// it often covers the text.
+func hidePointer(s string) {
+	if s != "" {
+		class("NSCursor").Send(sel("setHiddenUntilMouseMoves:"), true)
+	}
+}

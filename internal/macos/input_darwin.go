@@ -91,13 +91,17 @@ func selectedRange(view objc.ID, _ objc.SEL) nsRange {
 
 func insertText(view objc.ID, _ objc.SEL, text objc.ID, replaced nsRange) {
 	if input := inputOf(view); input != nil {
-		input.Replace(replaced.toRange(), goString(text))
+		s := goString(text)
+		hidePointer(s)
+		input.Replace(replaced.toRange(), s)
 	}
 }
 
 func setMarkedText(view objc.ID, _ objc.SEL, text objc.ID, selected, replaced nsRange) {
 	if input := inputOf(view); input != nil {
-		input.Mark(replaced.toRange(), goString(text), selected.toRange())
+		s := goString(text)
+		hidePointer(s)
+		input.Mark(replaced.toRange(), s, selected.toRange())
 	}
 }
 

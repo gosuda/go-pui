@@ -54,6 +54,7 @@ func (w *Window) text(s string) {
 	skip := w.skipText
 	w.skipText, w.lost = false, ""
 	if !skip && w.input != nil && s != "" {
+		w.app.hidePointer()
 		w.input.Replace(nil, s)
 	}
 }
@@ -77,6 +78,7 @@ func (w *Window) composing(s string, start, length int) {
 		}
 		return
 	}
+	w.app.hidePointer()
 	characters := []rune(s)
 	if start < 0 || start > len(characters) {
 		start = len(characters)
