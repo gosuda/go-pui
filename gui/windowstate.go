@@ -40,6 +40,25 @@ func (w *Window) IsFullscreen() bool { return w.native.IsFullscreen() }
 // Activate brings the window to the front and gives it the keyboard.
 func (w *Window) Activate() { w.native.Activate() }
 
+// IsActive reports whether the window has the keyboard. The window is drawn
+// again after a change, so views can use it for their style.
+func (w *Window) IsActive() bool { return w.native.IsActive() }
+
+// OnActiveChange sets the function called after the window has got or lost the
+// keyboard, also when it gets it for the first time. Closing the window does not
+// call fn.
+func (w *Window) OnActiveChange(fn func(active bool)) { w.onActive = fn }
+
+func (w *Window) setActive(active bool) {
+	if active == w.active {
+		return
+	}
+	w.active = active
+	if w.onActive != nil {
+		w.onActive(active)
+	}
+}
+
 // movesWindow reports whether a press of the left button at p moves the window.
 func (w *Window) movesWindow(p Point) bool {
 	if w.IsFullscreen() {

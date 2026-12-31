@@ -99,6 +99,20 @@ func (w *Window) has(flag sdl.WindowFlags) bool {
 	return w.native != nil && w.native.Flags()&flag != 0
 }
 
+// IsActive reports whether the window has the keyboard.
+func (w *Window) IsActive() bool { return w.has(sdl.WINDOW_INPUT_FOCUS) }
+
+// OnActiveChange sets the function called when the window may have got or lost
+// the keyboard.
+func (w *Window) OnActiveChange(fn func()) { w.onActive = fn }
+
+func (w *Window) activeChanged() {
+	w.focusAccessible()
+	if w.onActive != nil {
+		w.onActive()
+	}
+}
+
 // Activate shows the window if it is minimized and brings it to the front.
 func (w *Window) Activate() {
 	w.change("activate the window", func() error {

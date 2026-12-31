@@ -20,11 +20,15 @@ type controls struct {
 	renamed int
 }
 
-// titleBar moves the window. macOS shows its own buttons on the left of it.
+// titleBar moves the window and is dimmed while another window has the keyboard.
+// macOS shows its own buttons on the left of it.
 func (c *controls) titleBar(w *gui.Window, cx *gui.Context[controls]) gui.Element {
 	bar := gui.Div().Flex().ItemsCenter().JustifyCenter().Gap(gui.Px(12)).H(gui.Px(36)).Px(gui.Px(12)).
 		Bg(gui.RGB(0x111827)).MoveWindow().
 		Child(gui.Text(c.title))
+	if !w.IsActive() {
+		bar.TextColor(gui.RGB(0x9ca3af))
+	}
 	if runtime.GOOS != "darwin" {
 		bar.Child(c.button(cx, "Close", func(_ *controls, w *gui.Window) { w.Close() }))
 	}

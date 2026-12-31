@@ -21,6 +21,7 @@ type Window struct {
 	id       sdl.WindowID
 	canClose func() bool // nil means yes
 	onClose  func()
+	onActive func()
 	onDraw   platform.DrawFunc
 	onMouse  func(platform.MouseEvent)
 	onKey    func(platform.KeyEvent) bool

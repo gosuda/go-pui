@@ -94,6 +94,42 @@ func stateScenario(more func(w *Window) []step) error {
 }
 
 func init() {
+	scenarios["the window reports when it gets or loses the keyboard"] = func() error {
+		var failed *error
+		err := Run(func(a *App) error {
+			w, err := openWindow(a, "active", 300, 200)
+			if err != nil {
+				return err
+			}
+			// No window gets the keyboard while the screen is locked.
+			var key objc.ID
+			nativeKeyWindow = func(*App) objc.ID { return key }
+			var got []bool
+			w.OnActiveChange(func() { got = append(got, w.IsActive()) })
+			notify := func(method string, window objc.ID) func() {
+				return func() {
+					key, got = window, nil
+					n := class("NSNotification").Send(sel("notificationWithName:object:"), nsString("test"), w.native)
+					a.delegate.Send(sel(method), n)
+					if len(got) > 0 {
+						got = []bool{window == 0} // too early
+					}
+				}
+			}
+			last := func(want bool) func() bool {
+				return func() bool { return len(got) > 0 && got[len(got)-1] == want }
+			}
+			failed = runSteps(a, []step{
+				{"get the keyboard", notify("windowDidBecomeKey:", w.native), last(true)},
+				{"lose the keyboard", notify("windowDidResignKey:", 0), last(false)},
+			})
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return *failed
+	}
 	scenarios["the window changes its size and state"] = func() error {
 		return stateScenario(func(w *Window) []step {
 			interrupted := false
@@ -126,7 +162,7 @@ func init() {
 					w.SetMaximized(true)
 					w.SetFullscreen(true)
 					w.Activate()
-					return !w.IsMaximized() && !w.IsFullscreen()
+					return !w.IsMaximized() && !w.IsFullscreen() && !w.IsActive()
 				}},
 			}
 		})

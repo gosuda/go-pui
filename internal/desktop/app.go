@@ -202,9 +202,9 @@ func (a *App) handle(e *sdl.Event) {
 		w.Refresh()
 	case sdl.EVENT_WINDOW_FOCUS_LOST:
 		w.endComposition()
-		w.focusAccessible()
+		w.activeChanged()
 	case sdl.EVENT_WINDOW_FOCUS_GAINED:
-		w.focusAccessible()
+		w.activeChanged()
 	case sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 		w.RequestClose()
 	case sdl.EVENT_WINDOW_HIT_TEST:

@@ -48,6 +48,7 @@ type Window struct {
 	cursor     platform.Cursor
 	canClose   func() bool // nil means yes
 	onClose    func()
+	onActive   func()
 	onDraw     platform.DrawFunc
 	onMouse    func(platform.MouseEvent)
 	event      objc.ID // that onMouse is handling, or zero
