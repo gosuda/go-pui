@@ -346,6 +346,45 @@ fragment float4 shadow_fragment(ShadowFragmentInput input [[stage_in]],
   return float4(shadow.color.rgb, shadow.color.a * alpha);
 }
 
+struct InsetShadow {
+  float4 bounds;
+  float4 corner_radii;
+  float4 hole;
+  float4 hole_radii;
+  float4 color;
+  float4 content_mask;
+  float4 blur_radius; // only x is used
+};
+
+vertex ShadowFragmentInput inset_shadow_vertex(uint vertex_id [[vertex_id]],
+                                               uint shadow_id [[instance_id]],
+                                               constant InsetShadow *shadows [[buffer(0)]],
+                                               constant float2 &viewport_size [[buffer(1)]]) {
+  InsetShadow shadow = shadows[shadow_id];
+  float2 position = clipped_vertex(vertex_id, shadow.bounds, shadow.content_mask);
+  PreparedBlurredRoundedRect blur = prepare_blurred_rounded_rect(
+      shadow.hole.zw, shadow.hole_radii, shadow.blur_radius.x);
+  return ShadowFragmentInput{to_device_position(position, viewport_size),
+                             shadow_id, blur.shape, blur.r1, blur.exponent, blur.scale};
+}
+
+fragment float4 inset_shadow_fragment(ShadowFragmentInput input [[stage_in]],
+                                      constant InsetShadow *shadows [[buffer(0)]]) {
+  InsetShadow shadow = shadows[input.shadow_id];
+  float2 center_to_point = input.position.xy - shadow.bounds.xy - shadow.bounds.zw / 2.;
+  float inside = saturate(0.5 - quad_sdf(center_to_point, shadow.bounds.zw, shadow.corner_radii));
+  float2 hole_to_point = input.position.xy - shadow.hole.xy - shadow.hole.zw / 2.;
+  float alpha;
+  if (shadow.blur_radius.x == 0.) {
+    // Subtracting leaves nothing at the corners if the hole covers the shape.
+    alpha = max(inside - saturate(0.5 - quad_sdf(hole_to_point, shadow.hole.zw, shadow.hole_radii)), 0.);
+  } else {
+    alpha = inside * saturate(1. - blurred_rounded_rect(hole_to_point,
+        PreparedBlurredRoundedRect{input.blur_shape, input.blur_r1, input.blur_exponent, input.blur_scale}));
+  }
+  return float4(shadow.color.rgb, shadow.color.a * alpha);
+}
+
 struct Glyph {
   float4 bounds;
   float4 content_mask;

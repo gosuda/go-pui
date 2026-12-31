@@ -456,6 +456,69 @@ func TestShadowBlur(t *testing.T) {
 	expect(t, at, 14, 50, black)
 }
 
+func TestInsetShadow(t *testing.T) {
+	all := scene.Rect{Width: side, Height: side}
+	bounds := scene.Rect{X: 10, Y: 10, Width: 80, Height: 80}
+	var s scene.Scene
+	s.AddInsetShadow(scene.InsetShadow{Bounds: bounds, CornerRadii: scene.Corners{BottomLeft: 30},
+		Hole: scene.Rect{X: 15, Y: 25, Width: 70, Height: 70}, HoleRadii: scene.Corners{TopRight: 20}, Color: red, ContentMask: all})
+	at := render(t, &s)
+	r := pixel{R: 255}
+	for _, c := range []struct {
+		x, y int
+		want pixel
+	}{
+		{9, 50, black}, {10, 50, r}, {14, 50, r}, {15, 50, black}, // left
+		{84, 50, black}, {85, 50, r}, {89, 50, r}, {90, 50, black}, // right
+		{50, 9, black}, {50, 10, r}, {50, 24, r}, {50, 25, black}, // top
+		{50, 89, black}, {50, 90, black}, // the hole reaches past the bottom
+		{83, 26, r}, {16, 26, black}, // corners of the hole
+		{11, 88, black}, {88, 88, r}, // corners of the shape
+	} {
+		expect(t, at, c.x, c.y, c.want)
+	}
+
+	// Nothing is left at the corners of a hole that covers the shape.
+	round := scene.Corners{TopLeft: 30, TopRight: 30, BottomRight: 30, BottomLeft: 30}
+	s = scene.Scene{}
+	s.AddInsetShadow(scene.InsetShadow{Bounds: bounds, CornerRadii: round, Hole: bounds, HoleRadii: round, Color: red, ContentMask: all})
+	at = render(t, &s)
+	for y := range side {
+		for x := range side {
+			expect(t, at, x, y, black)
+		}
+	}
+
+	// The blur is half strength at the edge and stays inside the shape and the mask.
+	s = scene.Scene{}
+	s.AddInsetShadow(scene.InsetShadow{Bounds: bounds, Hole: bounds, Color: white, BlurRadius: 5,
+		ContentMask: scene.Rect{Width: side, Height: 60}})
+	at = render(t, &s)
+	expect(t, at, 9, 50, black)
+	if edge := at(10, 50).R; edge < 107 || edge > 128 {
+		t.Errorf("edge = %d, want a little less than 128", edge)
+	}
+	for x := 11; x < 50; x++ {
+		if at(x, 50).R > at(x-1, 50).R {
+			t.Errorf("brightness grows towards the center at x=%d", x)
+		}
+	}
+	expect(t, at, 50, 50, black)
+	if at(10, 59).R == 0 {
+		t.Error("nothing is drawn at the end of the mask")
+	}
+	expect(t, at, 10, 60, black)
+
+	// Rounded corners cut off a blurred shadow too.
+	s = scene.Scene{}
+	s.AddInsetShadow(scene.InsetShadow{Bounds: bounds, CornerRadii: round, Hole: bounds, HoleRadii: round, Color: white, BlurRadius: 5, ContentMask: all})
+	at = render(t, &s)
+	expect(t, at, 12, 12, black)
+	if at(11, 50).R == 0 {
+		t.Error("nothing is drawn at the edge of a rounded shape")
+	}
+}
+
 func TestEmptyScene(t *testing.T) {
 	expect(t, render(t, &scene.Scene{}), 50, 50, black)
 }

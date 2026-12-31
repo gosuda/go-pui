@@ -34,6 +34,7 @@ type BoxShadow struct {
 	Offset       Point
 	BlurRadius   Pixels
 	SpreadRadius Pixels // grows the shadow, or shrinks it when negative
+	Inset        bool   // draws it inside the edge instead, over the background and under the border
 }
 
 // Canvas draws one frame of a window. Later calls paint over earlier ones. It
@@ -128,8 +129,13 @@ func (c *Canvas) PaintQuad(q Quad) {
 	})
 }
 
-// PaintShadow draws the shadow of a rectangle. Paint it before the rectangle.
+// PaintShadow draws the shadow of a rectangle. Paint it before the rectangle, or
+// after it if the shadow is inset.
 func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
+	if shadow.Inset {
+		c.paintInsetShadow(bounds, radii, shadow)
+		return
+	}
 	spread := shadow.SpreadRadius
 	bounds.Origin.X += shadow.Offset.X - spread
 	bounds.Origin.Y += shadow.Offset.Y - spread
@@ -156,6 +162,37 @@ func (c *Canvas) PaintShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
 		Color:       color,
 		ContentMask: c.mask,
 		BlurRadius:  blur,
+	})
+}
+
+func (c *Canvas) paintInsetShadow(bounds Bounds, radii Corners, shadow BoxShadow) {
+	shape, color := c.scaleBounds(bounds, round), c.color(shadow.Color)
+	if empty(shape) || empty(intersect(shape, c.mask)) || color.A <= 0 {
+		return
+	}
+	corners, spread := c.scaleRadii(radii, shape), shadow.SpreadRadius
+	bounds.Origin.X += shadow.Offset.X + spread
+	bounds.Origin.Y += shadow.Offset.Y + spread
+	bounds.Size.Width -= 2 * spread
+	bounds.Size.Height -= 2 * spread
+	hole := c.scaleBounds(bounds, round)
+	if empty(hole) {
+		c.scene.AddQuad(scene.Quad{Bounds: shape, CornerRadii: corners, Background: color, ContentMask: c.mask})
+		return
+	}
+	c.scene.AddInsetShadow(scene.InsetShadow{
+		Bounds:      shape,
+		CornerRadii: corners,
+		Hole:        hole,
+		HoleRadii: c.scaleRadii(Corners{
+			TopLeft:     spreadRadius(radii.TopLeft, -spread),
+			TopRight:    spreadRadius(radii.TopRight, -spread),
+			BottomRight: spreadRadius(radii.BottomRight, -spread),
+			BottomLeft:  spreadRadius(radii.BottomLeft, -spread),
+		}, hole),
+		Color:       color,
+		ContentMask: c.mask,
+		BlurRadius:  max(0, float32(shadow.BlurRadius)*c.scale),
 	})
 }
 

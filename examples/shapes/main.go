@@ -56,11 +56,15 @@ func draw(c *gui.Canvas, bounds gui.Bounds) {
 			Oklab: oklab,
 		})
 	}
+
+	well := gui.Bounds{Origin: gui.Point{X: 72, Y: 248}, Size: gui.Size{Width: 360, Height: 32}}
+	c.PaintQuad(gui.Quad{Bounds: well, Background: gui.RGB(0xe5e7eb), CornerRadii: gui.AllCorners(8)})
+	c.PaintShadow(well, gui.AllCorners(8), gui.BoxShadow{Color: gui.RGBA(0x00000060), Offset: gui.Point{Y: 2}, BlurRadius: 3, Inset: true})
 }
 
 func main() {
 	err := gui.Run(func(cx *gui.App) error {
-		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Shapes", Size: gui.Size{Width: 520, Height: 320}}, func(*gui.Context[shapes]) *shapes {
+		w, err := gui.OpenWindow(cx, gui.WindowOptions{Title: "Shapes", Size: gui.Size{Width: 520, Height: 352}}, func(*gui.Context[shapes]) *shapes {
 			return &shapes{}
 		})
 		if err != nil {

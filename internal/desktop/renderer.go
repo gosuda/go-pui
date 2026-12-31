@@ -29,18 +29,19 @@ var shaders embed.FS
 const shaderFormats = sdl.GPU_SHADERFORMAT_SPIRV | sdl.GPU_SHADERFORMAT_DXIL
 
 type renderer struct {
-	device    *sdl.GPUDevice
-	pipelines [8]*sdl.GPUGraphicsPipeline // by scene.Kind
-	sampler   *sdl.GPUSampler             // for glyphs, whose shaders read single texels
-	smooth    *sdl.GPUSampler             // for images
-	atlas     *atlas
-	quads     instances
-	shadows   instances
-	glyphs    instances
-	images    instances
-	waves     instances
-	gradients instances
-	textures  textures
+	device       *sdl.GPUDevice
+	pipelines    [9]*sdl.GPUGraphicsPipeline // by scene.Kind
+	sampler      *sdl.GPUSampler             // for glyphs, whose shaders read single texels
+	smooth       *sdl.GPUSampler             // for images
+	atlas        *atlas
+	quads        instances
+	shadows      instances
+	glyphs       instances
+	images       instances
+	waves        instances
+	gradients    instances
+	insetShadows instances
+	textures     textures
 }
 
 func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer, error) {
@@ -49,14 +50,15 @@ func newRenderer(device *sdl.GPUDevice, format sdl.GPUTextureFormat) (*renderer,
 		vertex, fragment string
 		samplers         uint32
 	}{
-		scene.Quads:       {"quad", "quad", 0},
-		scene.Shadows:     {"shadow", "shadow", 0},
-		scene.Glyphs:      {"glyph", "glyph", 1},
-		scene.ColorGlyphs: {"glyph", "color_glyph", 1},
-		scene.Images:      {"image", "image", 1},
-		scene.Waves:       {"wave", "wave", 0},
-		scene.DashedQuads: {"quad", "dashed_quad", 0},
-		scene.Gradients:   {"gradient", "gradient", 0},
+		scene.Quads:        {"quad", "quad", 0},
+		scene.Shadows:      {"shadow", "shadow", 0},
+		scene.Glyphs:       {"glyph", "glyph", 1},
+		scene.ColorGlyphs:  {"glyph", "color_glyph", 1},
+		scene.Images:       {"image", "image", 1},
+		scene.Waves:        {"wave", "wave", 0},
+		scene.DashedQuads:  {"quad", "dashed_quad", 0},
+		scene.Gradients:    {"gradient", "gradient", 0},
+		scene.InsetShadows: {"inset_shadow", "inset_shadow", 0},
 	} {
 		pipeline, err := r.newPipeline(p.vertex, p.fragment, p.samplers, format)
 		if err != nil {
@@ -154,6 +156,7 @@ func (r *renderer) release() {
 	r.images.release(r.device)
 	r.waves.release(r.device)
 	r.gradients.release(r.device)
+	r.insetShadows.release(r.device)
 }
 
 // encode records s into commands. The texture has the given size in pixels.
@@ -175,6 +178,9 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 		return err
 	}
 	if err := upload(r.device, commands, &r.gradients, s.Gradients); err != nil {
+		return err
+	}
+	if err := upload(r.device, commands, &r.insetShadows, s.InsetShadows); err != nil {
 		return err
 	}
 	r.textures.add(r.device, commands, s.Textures)
@@ -200,6 +206,8 @@ func (r *renderer) encode(commands *sdl.GPUCommandBuffer, texture *sdl.GPUTextur
 			buffer = r.waves.buffer
 		case scene.Gradients:
 			buffer = r.gradients.buffer
+		case scene.InsetShadows:
+			buffer = r.insetShadows.buffer
 		case scene.Glyphs, scene.ColorGlyphs:
 			buffer = r.glyphs.buffer
 			page := r.atlas.pages[batch.Kind == scene.ColorGlyphs][batch.Page]

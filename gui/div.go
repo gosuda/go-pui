@@ -166,12 +166,19 @@ func (d *DivElement) paint(c *Canvas, bounds Bounds, textColor Color, children f
 		BottomLeft:  min(d.radii.BottomLeft, limit),
 	}
 	for _, shadow := range d.shadows {
-		c.PaintShadow(bounds, radii, shadow)
+		if !shadow.Inset {
+			c.PaintShadow(bounds, radii, shadow)
+		}
 	}
 	if d.gradient != nil {
 		c.PaintGradient(bounds, radii, *d.gradient)
 	} else {
 		c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
+	}
+	for _, shadow := range d.shadows {
+		if shadow.Inset {
+			c.PaintShadow(bounds, radii, shadow)
+		}
 	}
 	if d.image != nil {
 		c.PaintImage(d.image, bounds, d.fit, radii)

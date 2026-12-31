@@ -64,6 +64,49 @@ func TestPaintShadowSpread(t *testing.T) {
 	}
 }
 
+func TestPaintInsetShadow(t *testing.T) {
+	bounds, radii, color := Bounds{Point{10, 20}, Size{40, 20}}, AllCorners(5), RGBA(0x00000080)
+	draw := func(opacity float32, shadow BoxShadow) *scene.Scene {
+		var s scene.Scene
+		shadow.Inset = true
+		newCanvas(&s, Size{100, 100}, 2, nil).faded(opacity).PaintShadow(bounds, radii, shadow)
+		return &s
+	}
+	corners := func(r float32) scene.Corners {
+		return scene.Corners{TopLeft: r, TopRight: r, BottomRight: r, BottomLeft: r}
+	}
+	shape, mask := scene.Rect{X: 20, Y: 40, Width: 80, Height: 40}, scene.Rect{Width: 200, Height: 200}
+
+	want := scene.InsetShadow{Bounds: shape, CornerRadii: corners(10), Hole: scene.Rect{X: 26, Y: 48, Width: 72, Height: 32},
+		HoleRadii: corners(6), Color: scene.Color(color), ContentMask: mask, BlurRadius: 6}
+	s := draw(1, BoxShadow{Color: color, Offset: Point{1, 2}, BlurRadius: 3, SpreadRadius: 2})
+	if len(s.InsetShadows) != 1 || len(s.Shadows) != 0 || s.InsetShadows[0] != want {
+		t.Errorf("shadows %+v, want %+v", s.InsetShadows, want)
+	}
+	got := draw(0.5, BoxShadow{Color: color, SpreadRadius: -2}).InsetShadows[0]
+	if got.Hole != (scene.Rect{X: 16, Y: 36, Width: 88, Height: 48}) || got.HoleRadii != corners(14) || got.Color.A != color.A/2 {
+		t.Errorf("negative spread and opacity: %+v", got)
+	}
+
+	// Without a hole, the shadow covers everything.
+	s = draw(1, BoxShadow{Color: color, BlurRadius: 3, SpreadRadius: 10})
+	quad := scene.Quad{Bounds: shape, CornerRadii: corners(10), Background: scene.Color(color), ContentMask: mask}
+	if len(s.InsetShadows) != 0 || len(s.Quads) != 1 || s.Quads[0] != quad {
+		t.Errorf("no hole: %+v and quads %+v", s.InsetShadows, s.Quads)
+	}
+
+	for name, b := range map[string]Bounds{"outside": {Point{110, 0}, Size{10, 10}}, "empty": {Size: Size{Width: 10}}} {
+		bounds = b
+		if s := draw(1, BoxShadow{Color: color, SpreadRadius: -5}); len(s.Batches) != 0 {
+			t.Errorf("%s: %+v", name, s.Batches)
+		}
+	}
+	bounds = Bounds{Size: Size{10, 10}}
+	if s := draw(1, BoxShadow{BlurRadius: 3}); len(s.Batches) != 0 {
+		t.Errorf("transparent: %+v", s.Batches)
+	}
+}
+
 func TestRoundTiesTowardZero(t *testing.T) {
 	for in, want := range map[float32]float32{0: 0, 0.5: 0, 1.5: 1, 2.5: 2, 1.5001: 2, -1.5: -1, -1.5001: -2} {
 		if got := round(in); got != want {
