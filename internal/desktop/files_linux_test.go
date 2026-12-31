@@ -164,12 +164,12 @@ func dragScenario(quit bool) error {
 		return err
 	}
 	defer stop()
-	taker, err := openOtherApp(100, 450, true)
+	taker, err := openOtherApp(100, 380, true)
 	if err != nil {
 		return err
 	}
 	defer taker.conn.Close()
-	refuser, err := openOtherApp(300, 450, false)
+	refuser, err := openOtherApp(300, 380, false)
 	if err != nil {
 		return err
 	}
@@ -286,19 +286,19 @@ func dragScenario(quit bool) error {
 				func() error { return mouse("mouseup 1") },
 
 				start,
-				func() error { return mouse("mousemove 340 490 sleep 0.1 mousemove 350 500") },
+				func() error { return mouse("mousemove 340 420 sleep 0.1 mousemove 350 430") },
 				func() error { return wait("refuse", func() bool { return a.drag.refused }) },
-				func() error { return mouse("mousemove 140 490 sleep 0.1 mousemove 150 500") },
+				func() error { return mouse("mousemove 140 420 sleep 0.1 mousemove 150 430") },
 				func() error { return wait("accept", func() bool { return !a.drag.refused }) },
 				func() error { return messages("leave", refuser, "XdndEnter", "XdndPosition", "XdndLeave") },
 				func() error { return mouse("mouseup 1") },
 				func() error { return end("drop on another app", "[4] []") },
 				func() error {
-					return messages("drop on another app", taker, "XdndEnter", "XdndPosition", "XdndDrop at 150 500", "refused", string(fileList(paths)))
+					return messages("drop on another app", taker, "XdndEnter", "XdndPosition", "XdndDrop at 150 430", "refused", string(fileList(paths)))
 				},
 
 				start,
-				func() error { return mouse("mousemove 340 490 sleep 0.1 mousemove 350 500 sleep 0.1 mouseup 1") },
+				func() error { return mouse("mousemove 340 420 sleep 0.1 mousemove 350 430 sleep 0.1 mouseup 1") },
 				func() error { return end("drop where it is refused", "[4] []") },
 				func() error {
 					return messages("drop where it is refused", refuser, "XdndEnter", "XdndPosition", "XdndLeave")
@@ -329,7 +329,7 @@ func dragScenario(quit bool) error {
 	if quit && err == nil && failed == nil {
 		// The button is still pressed, but the source must have left.
 		time.Sleep(200 * time.Millisecond)
-		out, _ := exec.Command("xdotool", "mousemove", "150", "500", "sleep", "0.2", "mouseup", "1").CombinedOutput()
+		out, _ := exec.Command("xdotool", "mousemove", "150", "430", "sleep", "0.2", "mouseup", "1").CombinedOutput()
 		if got := taker.messages(); len(got) > 0 {
 			failed = fmt.Errorf("after the end another app got %s (%s)", strings.Join(got, " "), out)
 		}
