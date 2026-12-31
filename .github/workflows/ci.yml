@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool openbox imagemagick mesa-vulkan-drivers \
             libvulkan1 libx11-6 libxext6 libxcursor1 libxi6 libxrandr2 libxss1 libxfixes3 libxkbcommon0 \
-            fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji dbus at-spi2-core
+            fonts-dejavu-core fonts-noto-cjk fonts-noto-color-emoji dbus at-spi2-core sway
       - run: go vet ./...
       # One package at a time, as their windows would take the focus from each other.
       - run: xvfb-run -a -s "-screen 0 640x480x24" go test -p 1 -race ./...

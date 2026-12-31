@@ -61,6 +61,9 @@ func (w *Window) mouseButton(e *sdl.MouseButtonEvent) {
 		kind = platform.MouseDown
 		w.endComposition()
 	}
+	if e.Button == 1 {
+		w.leftButton(e.Down)
+	}
 	w.sendMouse(platform.MouseEvent{Kind: kind, Button: buttons[e.Button], Clicks: int(e.Clicks)}, e.X, e.Y)
 }
 
