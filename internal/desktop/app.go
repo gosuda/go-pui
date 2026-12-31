@@ -99,6 +99,9 @@ func (a *App) stop() {
 	a.mu.Lock()
 	a.done, a.pending = true, nil
 	a.mu.Unlock()
+	if a.drag != nil && a.drag.cancel != nil {
+		a.drag.cancel()
+	}
 	for _, w := range a.windows {
 		w.destroy()
 	}

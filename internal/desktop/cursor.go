@@ -47,6 +47,12 @@ func (w *Window) SetCursor(c platform.Cursor) {
 // whenever the pointer enters a window.
 func (w *Window) showCursor() {
 	shape := cursors[w.cursor]
+	if drag := w.app.drag; drag != nil {
+		shape = sdl.SYSTEM_CURSOR_DEFAULT
+		if drag.refused {
+			shape = sdl.SYSTEM_CURSOR_NOT_ALLOWED
+		}
+	}
 	cursor := w.app.cursors[shape]
 	if cursor == nil {
 		var err error

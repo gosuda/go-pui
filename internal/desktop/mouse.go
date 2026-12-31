@@ -30,7 +30,7 @@ func (w *Window) toPoints(x, y float32) (float64, float64) {
 }
 
 func (w *Window) sendMouse(e platform.MouseEvent, x, y float32) {
-	if w.onMouse == nil {
+	if w.onMouse == nil || w.app.drag != nil {
 		return
 	}
 	e.X, e.Y = w.toPoints(x, y)
