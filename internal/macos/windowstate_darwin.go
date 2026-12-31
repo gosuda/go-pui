@@ -13,6 +13,8 @@ type fullscreen struct {
 
 func windowStateMethods() []objc.MethodDef {
 	return []objc.MethodDef{
+		{Cmd: sel("windowDidBecomeKey:"), Fn: activeChanged},
+		{Cmd: sel("windowDidResignKey:"), Fn: activeChanged},
 		{Cmd: sel("windowShouldZoom:toFrame:"), Fn: windowShouldZoom},
 		{Cmd: sel("windowWillEnterFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, n objc.ID) { fullscreenStarts(n, true) }},
 		{Cmd: sel("windowWillExitFullScreen:"), Fn: func(_ objc.ID, _ objc.SEL, n objc.ID) { fullscreenStarts(n, false) }},
@@ -115,6 +117,25 @@ func (w *Window) updateFullscreen() {
 // IsFullscreen reports whether the window covers the whole screen.
 func (w *Window) IsFullscreen() bool {
 	return w.native != 0 && objc.Send[uint](w.native, sel("styleMask"))&styleFullScreen != 0
+}
+
+// IsActive reports whether the window has the keyboard.
+func (w *Window) IsActive() bool { return w.native != 0 && current.keyWindow() == w }
+
+// OnActiveChange sets the function called when the window may have got or lost
+// the keyboard.
+func (w *Window) OnActiveChange(fn func()) { w.onActive = fn }
+
+// activeChanged reports the change later, as AppKit also calls it while the app
+// opens or closes a window.
+func activeChanged(_ objc.ID, _ objc.SEL, notification objc.ID) {
+	if w := current.windows[notification.Send(sel("object"))]; w != nil {
+		w.later(func() {
+			if w.onActive != nil {
+				w.onActive()
+			}
+		})
+	}
 }
 
 // Activate shows the window if it is minimized and brings it to the front.

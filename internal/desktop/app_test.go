@@ -171,10 +171,18 @@ var scenarios = map[string]func() error{
 			// Losing the keyboard ends it too, or the next composition would replace the text.
 			w.updateInput()
 			f.marked = true
+			changes := 0
+			w.OnActiveChange(func() { changes++ })
 			e.Type = sdl.EVENT_WINDOW_FOCUS_LOST
 			a.handle(&e)
 			if f.marked || w.native.TextInputActive() {
 				failed = errors.New("losing the keyboard did not end the composition")
+			}
+
+			e.Type = sdl.EVENT_WINDOW_FOCUS_GAINED
+			a.handle(&e)
+			if changes != 2 {
+				failed = fmt.Errorf("losing and getting the keyboard was reported %d times", changes)
 			}
 
 			// SDL has one cursor for all windows, so each sets its own on entry.

@@ -45,6 +45,8 @@ type Window struct {
 	nativePrompt func(p platform.Prompt, done func(button int)) bool
 	prompts      []*prompt // drawn inside the window; only the first one shows
 	onClose      func()
+	onActive     func(active bool)
+	active       bool // what onActive was told last
 	canClose     func() bool
 	accessed     map[*entityState]struct{} // used by the last frame
 	closed       bool
@@ -93,6 +95,10 @@ func OpenWindow[T any, V Renderer[T]](cx AppContext, options WindowOptions, buil
 	native.OnCloseRequest(func() (ok bool) {
 		app.update(func() { ok = len(w.prompts) == 0 && (w.canClose == nil || w.canClose()) })
 		return ok
+	})
+	native.OnActiveChange(func() {
+		w.Refresh()
+		app.update(func() { w.setActive(w.IsActive()) })
 	})
 	content := View[T, V](root)
 	native.OnDraw(func(s *scene.Scene, width, height, scale float64) {

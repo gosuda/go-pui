@@ -100,9 +100,9 @@ func nativeStateSteps(w *Window) []step {
 	var other *Window
 	return []step{
 		{"other window", func() { other, _ = openWindow(w.app, "other", 200, 100) }, func() bool {
-			return other != nil && other.has(sdl.WINDOW_INPUT_FOCUS)
+			return other != nil && other.IsActive() && !w.IsActive()
 		}},
-		{"activate behind the other window", w.Activate, func() bool { return w.has(sdl.WINDOW_INPUT_FOCUS) }},
+		{"activate behind the other window", w.Activate, func() bool { return w.IsActive() && !other.IsActive() }},
 		{"minimize", w.Minimize, func() bool { return w.has(sdl.WINDOW_MINIMIZED) }},
 		{"restore the size of a minimized window", func() { w.SetMaximized(false) }, func() bool { return w.has(sdl.WINDOW_MINIMIZED) }},
 		{"activate", w.Activate, func() bool { return !w.has(sdl.WINDOW_MINIMIZED) && w.has(sdl.WINDOW_INPUT_FOCUS) }},
@@ -129,7 +129,7 @@ func nativeStateSteps(w *Window) []step {
 			w.SetMaximized(true)
 			w.SetFullscreen(true)
 			w.Activate()
-			return !w.IsMaximized() && !w.IsFullscreen()
+			return !w.IsMaximized() && !w.IsFullscreen() && !w.IsActive()
 		}},
 	}
 }
