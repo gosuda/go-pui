@@ -1,4 +1,4 @@
-// Command shapes draws rectangles, borders and shadows.
+// Command shapes draws rectangles, borders, shadows and gradients.
 package main
 
 import (
@@ -41,6 +41,19 @@ func draw(c *gui.Canvas, bounds gui.Bounds) {
 			CornerRadii:  gui.AllCorners(gui.Pixels(i) * 12),
 			BorderWidths: gui.AllEdges(gui.Pixels(i) * 2),
 			BorderColor:  gui.RGBA(0x00000060),
+		})
+	}
+
+	// The same colors, mixed in sRGB and in Oklab.
+	for i, oklab := range []bool{false, true} {
+		c.PaintGradient(gui.Bounds{
+			Origin: gui.Point{X: 72, Y: 168 + gui.Pixels(i)*40},
+			Size:   gui.Size{Width: 360, Height: 32},
+		}, gui.AllCorners(8), gui.LinearGradient{
+			Angle: 90,
+			From:  gui.ColorStop{Color: gui.RGB(0x2563eb), Position: 0},
+			To:    gui.ColorStop{Color: gui.RGB(0xfacc15), Position: 1},
+			Oklab: oklab,
 		})
 	}
 }

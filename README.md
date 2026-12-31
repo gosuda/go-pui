@@ -36,7 +36,7 @@ Each stage must run end to end before the next one starts.
 | Stage | Scope | State |
 |---|---|---|
 | Window | Native window and event loop on macOS | Working: title, size, minimum size, minimizing, maximizing, full screen, asking before closing, restoring windows on several screens, title bars drawn by the app, the system's dialogs for opening and saving files, questions with buttons, the menu bar of macOS, and the system's dark mode |
-| Renderer | Rectangles, borders and shadows with Metal | Working: also dashed borders |
+| Renderer | Rectangles, borders and shadows with Metal | Working: also dashed borders and linear gradients |
 | Layout | `Div`, flexbox, grid and styling methods | Working: flexbox, grid and block layout |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: wrapping, alignment, italics, straight and wavy underlines, fallback fonts, OpenType features, truncation at the start, middle or end, and several styles in one text, all in one font size |
 | State | Entities, contexts, notifications and subscriptions | Working: views, observers, typed events, globals and updates from goroutines |
@@ -51,7 +51,7 @@ To try the current stage on macOS, Linux or Windows, run this from a checkout. I
 go run ./examples/hello_world
 ```
 
-`./examples/window` draws its own title bar, changes the size and state of its window and restores it the next time, `./examples/input` has two text fields with key bindings, copy and paste, and a menu bar on macOS, `./examples/buttons` reacts to the mouse, `./examples/menu` opens a dropdown and a context menu, `./examples/tooltip` explains buttons, `./examples/drag` moves cards between columns, `./examples/files` lists files dropped from Finder and lets you drag them back, `./examples/dialogs` asks for files and folders, asks a question and opens a web page, `./examples/images` fits an image into boxes, `./examples/icons` draws SVG icons, `./examples/paths` draws a chart, curves and lines, `./examples/text` shows text styles, `./examples/scroll` shows a list of 100,000 rows, `./examples/list` shows messages of different heights, `./examples/zoom` follows a pinch on the trackpad, `./examples/counter` updates an entity from a goroutine, `./examples/theme` follows the system's dark mode and switches the theme of two windows, `./examples/animation` slides and pulses boxes, `./examples/layout` arranges boxes that follow the window size, `./examples/grid` places the parts of a page in a grid, and `./examples/shapes` draws directly on a canvas.
+`./examples/window` draws its own title bar, changes the size and state of its window and restores it the next time, `./examples/input` has two text fields with key bindings, copy and paste, and a menu bar on macOS, `./examples/buttons` reacts to the mouse, `./examples/menu` opens a dropdown and a context menu, `./examples/tooltip` explains buttons, `./examples/drag` moves cards between columns, `./examples/files` lists files dropped from Finder and lets you drag them back, `./examples/dialogs` asks for files and folders, asks a question and opens a web page, `./examples/images` fits an image into boxes, `./examples/icons` draws SVG icons, `./examples/paths` draws a chart, curves and lines, `./examples/shapes` draws rectangles, shadows and gradients directly on a canvas, `./examples/text` shows text styles, `./examples/scroll` shows a list of 100,000 rows, `./examples/list` shows messages of different heights, `./examples/zoom` follows a pinch on the trackpad, `./examples/counter` updates an entity from a goroutine, `./examples/theme` follows the system's dark mode and switches the theme of two windows, `./examples/animation` slides and pulses boxes, `./examples/layout` arranges boxes that follow the window size, and `./examples/grid` places the parts of a page in a grid.
 
 Native calls go through [purego](https://github.com/ebitengine/purego), so building needs no cgo or C toolchain. The module does not build on other operating systems yet. On Linux, file dialogs need the desktop portal or `zenity`, opening web pages needs `xdg-open`, and following the system's setting for less motion needs the desktop portal.
 
@@ -123,6 +123,7 @@ func main() {
 | `KeyBinding` | Runs an action, which is any Go value, when keys are pressed. Add it with `App.BindKeys` and handle the action with `OnAction`; `KeyContext` limits it to a part of the window |
 | `ScrollHandle` | Reads and changes the scroll position of an element |
 | `InputHandler[T]` | Text that input methods can edit; pass it to `HandleInput` while painting |
+| `LinearGradient` | A change from one color to another along a line, mixed in sRGB or Oklab. Pass it to `Div.BgGradient` or `Canvas.PaintGradient` |
 | `Path` | A shape made of lines and curves. `Canvas.FillPath` fills it and `Canvas.StrokePath` draws a solid or dashed line along it. The CPU draws its image, which is kept while the shape stays the same |
 
 ## Open questions

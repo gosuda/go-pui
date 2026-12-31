@@ -47,6 +47,19 @@ type Wave struct {
 	_           [3]float32
 }
 
+// Gradient is a rectangle whose color changes along a line. The share of To at a
+// point, relative to the origin of Bounds, is x*AxisX + y*AxisY + Offset,
+// limited to 0 to 1.
+type Gradient struct {
+	Bounds       Rect
+	CornerRadii  Corners
+	From, To     Color // with premultiplied alpha, and in Oklab if that is set
+	ContentMask  Rect
+	AxisX, AxisY float32
+	Offset       float32
+	Oklab        float32 // 1 to mix in Oklab, or 0
+}
+
 // Glyph is a copy of a glyph's image in the atlas.
 type Glyph struct {
 	Bounds      Rect // aligned to whole pixels
@@ -102,6 +115,7 @@ const (
 	Images
 	Waves
 	DashedQuads // stored in Scene.Quads too
+	Gradients
 )
 
 // Batch is a run of consecutive primitives of one kind.
@@ -112,13 +126,14 @@ type Batch struct {
 }
 
 type Scene struct {
-	Quads    []Quad
-	Shadows  []Shadow
-	Glyphs   []Glyph
-	Images   []Image
-	Waves    []Wave
-	Textures []*Texture
-	Batches  []Batch
+	Quads     []Quad
+	Shadows   []Shadow
+	Glyphs    []Glyph
+	Images    []Image
+	Waves     []Wave
+	Gradients []Gradient
+	Textures  []*Texture
+	Batches   []Batch
 }
 
 func (s *Scene) AddQuad(q Quad) {
@@ -140,6 +155,11 @@ func (s *Scene) AddShadow(shadow Shadow) {
 func (s *Scene) AddWave(w Wave) {
 	s.extend(Waves, 0, len(s.Waves))
 	s.Waves = append(s.Waves, w)
+}
+
+func (s *Scene) AddGradient(g Gradient) {
+	s.extend(Gradients, 0, len(s.Gradients))
+	s.Gradients = append(s.Gradients, g)
 }
 
 // AddGlyph adds a glyph whose image is on the given page of the atlas for kind,

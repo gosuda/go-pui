@@ -499,9 +499,15 @@ func (d *DivElement) OverflowHidden() *DivElement {
 	return d
 }
 
-// Bg sets the background color.
+// Bg sets the background color. It replaces a gradient.
 func (d *DivElement) Bg(c Color) *DivElement {
-	d.background = c
+	d.background, d.gradient = c, nil
+	return d
+}
+
+// BgGradient fills the background with a gradient. It replaces the color of Bg.
+func (d *DivElement) BgGradient(g LinearGradient) *DivElement {
+	d.gradient = &g
 	return d
 }
 

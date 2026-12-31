@@ -29,6 +29,7 @@ type DivElement struct {
 	border                 Edges
 
 	background  Color
+	gradient    *LinearGradient // replaces background unless nil
 	borderColor Color
 	dashed      bool
 	radii       Corners
@@ -167,7 +168,11 @@ func (d *DivElement) paint(c *Canvas, bounds Bounds, textColor Color, children f
 	for _, shadow := range d.shadows {
 		c.PaintShadow(bounds, radii, shadow)
 	}
-	c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
+	if d.gradient != nil {
+		c.PaintGradient(bounds, radii, *d.gradient)
+	} else {
+		c.PaintQuad(Quad{Bounds: bounds, Background: d.background, CornerRadii: radii})
+	}
 	if d.image != nil {
 		c.PaintImage(d.image, bounds, d.fit, radii)
 	}
