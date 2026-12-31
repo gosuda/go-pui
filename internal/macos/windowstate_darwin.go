@@ -72,6 +72,26 @@ func (w *Window) SetTitle(title string) {
 	}
 }
 
+// SetEdited shows or hides the dot for unsaved changes in the close button.
+func (w *Window) SetEdited(edited bool) {
+	if w.native != 0 {
+		w.native.Send(sel("setDocumentEdited:"), edited)
+	}
+}
+
+// SetDocumentPath sets the file whose icon the title bar shows, or none if the
+// path is empty.
+func (w *Window) SetDocumentPath(path string) {
+	if w.native == 0 {
+		return
+	}
+	var url objc.ID
+	if path != "" {
+		url = fileURL(path)
+	}
+	w.native.Send(sel("setRepresentedURL:"), url)
+}
+
 // SetSize changes the size of the content area, in points.
 func (w *Window) SetSize(width, height float64) {
 	w.later(func() { w.native.Send(sel("setContentSize:"), size{width, height}) })

@@ -135,14 +135,19 @@ func (a *App) OpenURL(address string) error {
 
 // RevealFile shows a file or folder in Finder and selects it.
 func (a *App) RevealFile(path string) error {
-	info, err := os.Stat(path)
-	folder := err == nil && info.IsDir()
-	// Unlike an NSString, this can hold a path that is not UTF-8.
-	url := class("NSURL").Send(sel("fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:"), path, folder, objc.ID(0))
+	url := fileURL(path)
 	if url == 0 {
 		return errors.New("the path is not valid")
 	}
 	class("NSWorkspace").Send(sel("sharedWorkspace")).
 		Send(sel("activateFileViewerSelectingURLs:"), class("NSArray").Send(sel("arrayWithObject:"), url))
 	return nil
+}
+
+// fileURL returns the NSURL of a file or folder.
+func fileURL(path string) objc.ID {
+	info, err := os.Stat(path)
+	folder := err == nil && info.IsDir()
+	// Unlike an NSString, this can hold a path that is not UTF-8.
+	return class("NSURL").Send(sel("fileURLWithFileSystemRepresentation:isDirectory:relativeToURL:"), path, folder, objc.ID(0))
 }

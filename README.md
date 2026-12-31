@@ -35,7 +35,7 @@ Each stage must run end to end before the next one starts.
 
 | Stage | Scope | State |
 |---|---|---|
-| Window | Native window and event loop on macOS | Working: title, size, minimum size, minimizing, maximizing, full screen, whether a window is active, asking for attention, asking before closing, restoring windows on several screens, title bars drawn by the app, transparent windows on macOS and X11, the system's dialogs for opening and saving files, showing a file in the file manager, questions with buttons, the menu bar of macOS, and the system's dark mode |
+| Window | Native window and event loop on macOS | Working: title, size, minimum size, minimizing, maximizing, full screen, whether a window is active, asking for attention, marking unsaved changes and the document of a window on macOS, asking before closing, restoring windows on several screens, title bars drawn by the app, transparent windows on macOS and X11, the system's dialogs for opening and saving files, showing a file in the file manager, questions with buttons, the menu bar of macOS, and the system's dark mode |
 | Renderer | Rectangles, borders and shadows with Metal | Working: also dashed borders, linear gradients and inset shadows |
 | Layout | `Div`, flexbox, grid and styling methods | Working: flexbox, grid and block layout |
 | Text | Shaping, glyph atlas and text elements; `hello_world` runs | Working: wrapping, alignment, italics, straight and wavy underlines, fallback fonts, fonts that come with the app, OpenType features, truncation at the start, middle or end, and several styles in one text, all in one font size |

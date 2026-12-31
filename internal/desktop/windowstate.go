@@ -36,6 +36,12 @@ func (w *Window) SetTitle(title string) {
 	w.updateAccessible()
 }
 
+// SetEdited does nothing, as only macOS marks windows with unsaved changes.
+func (w *Window) SetEdited(bool) {}
+
+// SetDocumentPath does nothing, as only macOS shows the file of a window.
+func (w *Window) SetDocumentPath(string) {}
+
 // SetSize changes the size of the content area, in points.
 func (w *Window) SetSize(width, height float64) {
 	w.change("resize the window", func() error {
