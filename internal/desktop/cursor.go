@@ -66,3 +66,26 @@ func (w *Window) showCursor() {
 		slog.Error("go-pui: set cursor", "error", err)
 	}
 }
+
+// hidePointer hides the pointer until the mouse is used, as it often covers the
+// text that the user types.
+func (a *App) hidePointer() {
+	if a.typing || !hidesPointer() {
+		return
+	}
+	if err := sdl.HideCursor(); err != nil {
+		slog.Error("go-pui: hide the pointer", "error", err)
+		return
+	}
+	a.typing = true
+}
+
+func (a *App) showPointer() {
+	if !a.typing {
+		return
+	}
+	a.typing = false
+	if err := sdl.ShowCursor(); err != nil {
+		slog.Error("go-pui: show the pointer", "error", err)
+	}
+}

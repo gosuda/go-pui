@@ -199,6 +199,7 @@ func (w *Window) Close() {
 }
 
 func (w *Window) destroy() {
+	w.app.showPointer()
 	w.last = w.Placement()
 	delete(w.app.windows, w.id)
 	w.closeAccessible()

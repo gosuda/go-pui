@@ -25,6 +25,7 @@ type App struct {
 	windows  map[sdl.WindowID]*Window
 	hitTests sdl.HitTest // calls hitTest
 	cursors  map[sdl.SystemCursor]*sdl.Cursor
+	typing   bool // the pointer is hidden until the mouse moves
 	quit     bool
 
 	onDarkMode   func()
@@ -192,6 +193,11 @@ func (a *App) handle(e *sdl.Event) {
 	case sdl.EVENT_TEXT_INPUT, sdl.EVENT_TEXT_EDITING:
 	default:
 		w.skipText = false // the last key did not type anything
+	}
+	switch e.Type {
+	case sdl.EVENT_MOUSE_MOTION, sdl.EVENT_MOUSE_BUTTON_DOWN, sdl.EVENT_WINDOW_MOUSE_ENTER, sdl.EVENT_WINDOW_MOUSE_LEAVE,
+		sdl.EVENT_WINDOW_FOCUS_LOST, sdl.EVENT_DROP_BEGIN:
+		w.app.showPointer()
 	}
 	switch e.Type {
 	case sdl.EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
