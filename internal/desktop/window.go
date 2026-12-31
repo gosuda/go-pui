@@ -139,16 +139,15 @@ func (w *Window) open(p platform.Placement, center bool) (err error) {
 
 // prepareDrawing creates what all windows share.
 func (a *App) prepareDrawing(format sdl.GPUTextureFormat) error {
-	system, err := NewTextSystem()
-	if err != nil {
+	if err := a.loadText(); err != nil {
 		return err
 	}
 	r, err := newRenderer(a.device, format)
 	if err != nil {
 		return err
 	}
-	system.atlas = r.atlas
-	a.renderer, a.text, a.format = r, system, format
+	a.text.atlas = r.atlas
+	a.renderer, a.format = r, format
 	return nil
 }
 

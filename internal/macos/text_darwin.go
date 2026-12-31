@@ -64,6 +64,10 @@ var (
 	ctFontGetGlyphBounds  func(font objc.ID, orientation uint32, glyphs *uint16, rects *rect, count int) rect
 	ctFontDrawGlyphs      func(font objc.ID, glyphs *uint16, positions *point, count uint, context uintptr)
 	ctParagraphCreate     func(settings *paragraphSetting, count uint) objc.ID
+	ctFontManagerRegister func(font objc.ID, nsErr *objc.ID) bool
+
+	cgDataProviderCreate func(data objc.ID) objc.ID
+	cgFontCreate         func(provider objc.ID) objc.ID
 
 	cgColorSpaceCreateRGB     func() uintptr
 	cgColorSpaceCreateGray    func() uintptr
@@ -93,22 +97,25 @@ var loadCoreText = sync.OnceValue(func() error {
 			"CFEqual": &cfEqual, "CFHash": &cfHash, "CFRelease": &cfRelease,
 		}},
 		{"CoreText.framework/CoreText", map[string]any{
-			"CTLineCreateWithAttributedString": &ctLineCreate,
-			"CTLineGetGlyphRuns":               &ctLineGetGlyphRuns,
-			"CTLineGetTypographicBounds":       &ctLineGetBounds,
-			"CTRunGetAttributes":               &ctRunGetAttributes,
-			"CTRunGetGlyphCount":               &ctRunGetGlyphCount,
-			"CTRunGetGlyphs":                   &ctRunGetGlyphs,
-			"CTRunGetPositions":                &ctRunGetPositions,
-			"CTRunGetStringIndices":            &ctRunGetStringIndices,
-			"CTFontGetAscent":                  &ctFontGetAscent,
-			"CTFontGetDescent":                 &ctFontGetDescent,
-			"CTFontGetSymbolicTraits":          &ctFontGetTraits,
-			"CTFontGetBoundingRectsForGlyphs":  &ctFontGetGlyphBounds,
-			"CTFontDrawGlyphs":                 &ctFontDrawGlyphs,
-			"CTParagraphStyleCreate":           &ctParagraphCreate,
+			"CTLineCreateWithAttributedString":  &ctLineCreate,
+			"CTLineGetGlyphRuns":                &ctLineGetGlyphRuns,
+			"CTLineGetTypographicBounds":        &ctLineGetBounds,
+			"CTRunGetAttributes":                &ctRunGetAttributes,
+			"CTRunGetGlyphCount":                &ctRunGetGlyphCount,
+			"CTRunGetGlyphs":                    &ctRunGetGlyphs,
+			"CTRunGetPositions":                 &ctRunGetPositions,
+			"CTRunGetStringIndices":             &ctRunGetStringIndices,
+			"CTFontGetAscent":                   &ctFontGetAscent,
+			"CTFontGetDescent":                  &ctFontGetDescent,
+			"CTFontGetSymbolicTraits":           &ctFontGetTraits,
+			"CTFontGetBoundingRectsForGlyphs":   &ctFontGetGlyphBounds,
+			"CTFontDrawGlyphs":                  &ctFontDrawGlyphs,
+			"CTParagraphStyleCreate":            &ctParagraphCreate,
+			"CTFontManagerRegisterGraphicsFont": &ctFontManagerRegister,
 		}},
 		{"CoreGraphics.framework/CoreGraphics", map[string]any{
+			"CGDataProviderCreateWithCFData":             &cgDataProviderCreate,
+			"CGFontCreateWithDataProvider":               &cgFontCreate,
 			"CGColorSpaceCreateDeviceRGB":                &cgColorSpaceCreateRGB,
 			"CGColorSpaceCreateDeviceGray":               &cgColorSpaceCreateGray,
 			"CGColorSpaceRelease":                        &cgColorSpaceRelease,

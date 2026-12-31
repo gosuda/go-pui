@@ -31,6 +31,12 @@ func (c *lineCache) nextFrame(system textSystem) {
 	}
 }
 
+// reset drops all lines, as a family name may stand for another font now.
+func (c *lineCache) reset() {
+	clear(c.current)
+	clear(c.previous)
+}
+
 func (c *lineCache) Shape(s string, font text.Font, size float32, changes ...text.FontChange) *text.Line {
 	key := lineKey{text: s, font: font, size: size}
 	if len(changes) > 0 {

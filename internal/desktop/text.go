@@ -48,6 +48,7 @@ type TextSystem struct {
 	fonts      []sizedFace // by FontID
 	ids        map[sizedFace]text.FontID
 	atlas      *atlas
+	added      int // fonts that do not come from the system
 }
 
 func NewTextSystem() (*TextSystem, error) {
