@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -372,6 +373,9 @@ func TestScenarios(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, os.Args[0])
+			// Go prints all stacks on SIGQUIT. Windows has no signals and waits for the kill.
+			cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGQUIT) }
+			cmd.WaitDelay = 5 * time.Second
 			cmd.Env = append(os.Environ(), scenarioEnv+"="+name)
 			out, err := cmd.CombinedOutput()
 			if name == "interrupt" {
