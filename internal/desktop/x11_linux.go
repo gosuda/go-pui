@@ -2,13 +2,16 @@ package desktop
 
 import (
 	"fmt"
+	"log/slog"
 	"slices"
+	"unsafe"
 
 	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/ebitengine/purego"
 )
 
 const (
+	x11KeyPress        = 2
 	x11GenericEvent    = 35
 	x11ButtonPressed   = 4 // XI_ButtonPress
 	x11ButtonReleased  = 5 // XI_ButtonRelease
@@ -37,6 +40,18 @@ type x11DeviceEvent struct {
 	time                   uintptr
 	device, source, detail int32
 	root, window           uintptr
+}
+
+// x11KeyEvent is XKeyEvent.
+type x11KeyEvent struct {
+	kind                    int32
+	serial                  uintptr
+	sent                    int32
+	display                 uintptr
+	window, root, subwindow uintptr
+	time                    uintptr
+	x, y, xRoot, yRoot      int32
+	state, keycode          uint32
 }
 
 // buttonChange identifies a press or release of a mouse button. The number of
@@ -95,8 +110,62 @@ func (f *buttonFilter) keep(e *x11DeviceEvent, moves bool) bool {
 	return false
 }
 
-// filterX11Events passes the X11 events of SDL through a buttonFilter. The
-// binding for SDL has no function for this. On Wayland it has no effect.
+// keyFilter keeps the first key after a window switch from skipping the input
+// method. libX11 announces text from the input method with a key press that has
+// no key code, and sets a flag so that its filter lets this press through. If
+// the window has lost the keyboard by then, the filter does not run and the flag
+// stays. The next real key would then be let through instead.
+type keyFilter struct {
+	stale bool // the flag may still be set
+}
+
+// keep reports whether SDL should handle the press of a key. takesText tells
+// whether the window has the keyboard and a text field. filter passes the press
+// to the input method and reports whether it took it.
+func (f *keyFilter) keep(keycode uint32, takesText bool, filter func() bool) bool {
+	if keycode == 0 {
+		f.stale = f.stale || !takesText
+		return true
+	}
+	if !f.stale || !takesText {
+		return true
+	}
+	f.stale = false
+	// If the flag was set, this only clears it, and SDL filters the press again.
+	return !filter()
+}
+
+// takesText reports whether the X11 window has the keyboard and a text field.
+func takesText(window uintptr) bool {
+	focused := sdl.GetKeyboardFocus()
+	if focused == nil || !focused.TextInputActive() {
+		return false
+	}
+	properties, err := focused.Properties()
+	return err == nil && uintptr(properties.NumberProperty(sdl.PROP_WINDOW_X11_WINDOW_NUMBER, 0)) == window
+}
+
+// x11FilterEvent calls XFilterEvent. SDL has loaded libX11 already if there are
+// X11 events.
+func x11FilterEvent(e *x11Event) bool {
+	handle, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW)
+	if err != nil {
+		slog.Error("go-pui: load libX11", "error", err)
+		return false
+	}
+	defer purego.Dlclose(handle)
+	filter, err := purego.Dlsym(handle, "XFilterEvent")
+	if err != nil {
+		slog.Error("go-pui: find XFilterEvent", "error", err)
+		return false
+	}
+	taken, _, _ := purego.SyscallN(filter, uintptr(unsafe.Pointer(e)), 0)
+	return int32(taken) != 0
+}
+
+// filterX11Events passes the X11 events of SDL through a buttonFilter and a
+// keyFilter. The binding for SDL has no function for this. On Wayland it has no
+// effect.
 func filterX11Events(library string) error {
 	handle, err := purego.Dlopen(library, purego.RTLD_NOW)
 	if err != nil {
@@ -106,8 +175,15 @@ func filterX11Events(library string) error {
 	if err != nil {
 		return fmt.Errorf("find the X11 event hook: %w", err)
 	}
-	filter := &buttonFilter{}
+	filter, keys := &buttonFilter{}, &keyFilter{}
 	purego.SyscallN(setHook, purego.NewCallback(func(_ uintptr, e *x11Event) uintptr {
+		if e.kind == x11KeyPress {
+			key := (*x11KeyEvent)(unsafe.Pointer(e))
+			if !keys.keep(key.keycode, takesText(key.window), func() bool { return x11FilterEvent(e) }) {
+				return 0
+			}
+			return 1
+		}
 		// SDL only uses the XInput extension, and has fetched the data already.
 		if e.kind == x11GenericEvent && (e.evtype == x11ButtonPressed || e.evtype == x11ButtonReleased) &&
 			e.data != nil && !filter.keep(e.data, lastHit != sdl.HITTEST_NORMAL) {

@@ -1,6 +1,9 @@
 package desktop
 
-import "testing"
+import (
+	"testing"
+	"unsafe"
+)
 
 func TestButtonFilter(t *testing.T) {
 	const mouse, pointer = 4, 2
@@ -71,5 +74,32 @@ func TestButtonFilterMovesWindow(t *testing.T) {
 		if got := f.keep(e, s.moves); got != s.keep {
 			t.Errorf("event %d: keep = %v, want %v", i, got, s.keep)
 		}
+	}
+}
+
+func TestKeyFilter(t *testing.T) {
+	type step struct {
+		keycode                      uint32
+		takesText, taken, asks, keep bool
+	}
+	for name, steps := range map[string][]step{
+		"typing":            {{39, true, true, false, true}, {0, true, true, false, true}, {39, true, true, false, true}},
+		"flag is set":       {{0, false, true, false, true}, {39, true, false, true, true}, {45, true, true, false, true}},
+		"flag is not set":   {{0, false, true, false, true}, {39, true, true, true, false}, {45, true, true, false, true}},
+		"key without field": {{0, false, true, false, true}, {39, false, true, false, true}, {45, true, true, true, false}},
+		"text in between":   {{0, false, true, false, true}, {0, true, true, false, true}, {39, true, true, true, false}},
+	} {
+		f := &keyFilter{}
+		for i, s := range steps {
+			asked := false
+			keep := f.keep(s.keycode, s.takesText, func() bool { asked = true; return s.taken })
+			if keep != s.keep || asked != s.asks {
+				t.Errorf("%s: press %d: keep = %v, asked = %v, want %v, %v", name, i, keep, asked, s.keep, s.asks)
+			}
+		}
+	}
+	var e x11KeyEvent
+	if window, keycode := unsafe.Offsetof(e.window), unsafe.Offsetof(e.keycode); window != 32 || keycode != 84 {
+		t.Errorf("window at %d, keycode at %d, want 32 and 84 as in XKeyEvent", window, keycode)
 	}
 }
